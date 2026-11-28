@@ -146,6 +146,7 @@ internal object LaunchThemeSync {
         LaunchThemes.forIcon(LauncherIcons.NIGHT) -> R.style.LaunchTheme_Night
         LaunchThemes.forIcon(LauncherIcons.FROST) -> R.style.LaunchTheme_Frost
         LaunchThemes.forIcon(LauncherIcons.INK) -> R.style.LaunchTheme_Ink
+        LaunchThemes.forIcon(LauncherIcons.LULU) -> R.style.LaunchTheme_Lulu
         // Back to the manifest's (blank).
         else -> Resources.ID_NULL
     }

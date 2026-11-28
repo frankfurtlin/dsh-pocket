@@ -558,7 +558,7 @@ class _CompanionVoicePageState extends ConsumerState<CompanionVoicePage> {
                 children: [
                   FormFieldBlock(
                     label: l10n.companionVoiceUrl,
-                    helper: l10n.companionVoiceUrlHelper,
+                    helper: l10n.companionVoiceUrlHelper('{text}'),
                     child: _text(_url, hint: 'https://tts.example.com/speak', url: true),
                   ),
                   FormFieldBlock(
@@ -577,7 +577,7 @@ class _CompanionVoicePageState extends ConsumerState<CompanionVoicePage> {
                   if (s.customPost)
                     FormFieldBlock(
                       label: l10n.companionVoiceBody,
-                      helper: l10n.companionVoiceBodyHelper,
+                      helper: l10n.companionVoiceBodyHelper('{text}'),
                       child: _text(_body, hint: '{"text": "{text}"}', lines: 3),
                     ),
                   FormFieldBlock(

@@ -2,6 +2,7 @@ package top.frankfurtlin.dshfusion.icons
 
 import top.frankfurtlin.dshfusion.icons.LauncherIcons.FROST
 import top.frankfurtlin.dshfusion.icons.LauncherIcons.INK
+import top.frankfurtlin.dshfusion.icons.LauncherIcons.LULU
 import top.frankfurtlin.dshfusion.icons.LauncherIcons.MIST
 import top.frankfurtlin.dshfusion.icons.LauncherIcons.MIST_ALT
 import top.frankfurtlin.dshfusion.icons.LauncherIcons.NIGHT
@@ -395,7 +396,7 @@ class LauncherIconsTest {
     }
 
     @Test fun everyVariantHasExactlyOneAliasBesidesTheOriginal() {
-        assertEquals(listOf(MIST, NIGHT, FROST, INK), LauncherIcons.variants)
+        assertEquals(listOf(MIST, NIGHT, FROST, INK, LULU), LauncherIcons.variants)
         for (variant in LauncherIcons.variants) {
             assertEquals(1, LauncherIcons.aliases.count { it.variant == variant && it !== ORIGINAL })
         }

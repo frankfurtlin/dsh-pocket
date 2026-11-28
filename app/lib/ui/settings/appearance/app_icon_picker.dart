@@ -15,15 +15,16 @@ import '../../common/pressable.dart';
 import '../../shell/brand_glyph.g.dart';
 import '../../theme/theme.dart';
 import '../../common/brief_notice.dart';
+import 'app_icon_lulu.g.dart';
 
-/// The four launcher icons in a row, drawn as the launcher draws them (the
+/// The five launcher icons in a row, drawn as the launcher draws them (the
 /// system's icon mask), the one on the phone ringed in the accent:
 ///
 /// ```
-///   ╭───╮      ╭───╮      ╭───╮      ╭───╮
-///  ( ◖● )     │ ◖● │     │ ◖● │     │ ◖● │    a ring [ringGap] off the chosen
-///   ╰───╯      ╰───╯      ╰───╯      ╰───╯    icon, in the icon's own shape
-///   雾蓝        夜幕        霜白         墨
+///   ╭───╮      ╭───╮      ╭───╮      ╭───╮      ╭───╮
+///  ( ◖● )     │ ◖● │     │ ◖● │     │ ◖● │     │ ◖● │   a ring [ringGap] off the chosen
+///   ╰───╯      ╰───╯      ╰───╯      ╰───╯      ╰───╯   icon, in the icon's own shape
+///   雾蓝        夜幕        霜白         墨         噜噜
 /// ```
 ///
 /// Equal columns [gap] apart, [padding] on every side; each icon is centred in
@@ -198,7 +199,7 @@ class _RingPainter extends CustomPainter {
 
 /// How each launcher icon is drawn: the gradient of its background layer
 /// (`res/drawable/ic_launcher[_<name>]_background.xml`, the same diagonal for
-/// all four) and its glyph.
+/// all of them) and its glyph.
 class AppIconArt {
   const AppIconArt._(this.from, this.to, this.glyph, [this.mono]);
 
@@ -221,11 +222,13 @@ class AppIconArt {
     AppIcon.night => const AppIconArt._(Color(0xFF2C3D6C), Color(0xFF0C122D), AppIconGlyph.glassDark),
     AppIcon.frost => const AppIconArt._(Color(0xFFFCFDFF), Color(0xFFDDE5F8), AppIconGlyph.glassLight),
     AppIcon.ink => const AppIconArt._(Color(0xFF292B30), Color(0xFF0D0E11), AppIconGlyph.mono, Color(0xFFF5F7FB)),
+    // 噜噜 on 雾蓝's own gradient: the pet's face, not the brand mark.
+    AppIcon.lulu => const AppIconArt._(Color(0xFF9AB0E8), Color(0xFF405AAD), AppIconGlyph.lulu),
   };
 }
 
-/// The brand glyph's three renderings (`assets/brand/glyph-*.svg`).
-enum AppIconGlyph { glassDark, glassLight, mono }
+/// The brand glyph's three renderings (`assets/brand/glyph-*.svg`), and 噜噜's face.
+enum AppIconGlyph { glassDark, glassLight, mono, lulu }
 
 /// [icon] as the launcher shows it: [size] square, cut to [mask] (an outline
 /// in 0…1, see [AppIconState.mask]; a rounded square when null), with a
@@ -272,6 +275,8 @@ class _IconPainter extends CustomPainter {
         canvas
           ..drawPath(BrandGlyph.body, paint)
           ..drawPath(BrandGlyph.bubble, paint);
+      case AppIconGlyph.lulu:
+        _paintLulu(canvas);
       case AppIconGlyph.glassDark || AppIconGlyph.glassLight:
         final dark = art.glyph == AppIconGlyph.glassDark;
         canvas
@@ -295,6 +300,44 @@ class _IconPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_IconPainter old) => old.icon != icon || old.mask != mask || old.edge != edge;
+}
+
+/// 噜噜's face, in the launcher's 108 grid (the canvas is already scaled to it): the traced
+/// head (`mipmap/ic_launcher_lulu_foreground.png`, see `app_icon_lulu.g.dart`), the muzzle
+/// the eyes sit on, and the orange on the crown — the same art, drawn not sampled.
+void _paintLulu(Canvas canvas) {
+  final head = LuluGlyph.head;
+  canvas
+    ..save()
+    ..clipPath(head)
+    ..drawRect(
+      const Rect.fromLTWH(0, 0, 108, 108),
+      Paint()
+        ..shader = ui.Gradient.linear(
+          const Offset(54, 26),
+          const Offset(54, 82),
+          [const Color(0xFFFDE39B), const Color(0xFFF0AE4E)],
+        ),
+    )
+    ..drawRRect(
+      RRect.fromRectAndRadius(LuluGlyph.muzzle, Radius.circular(LuluGlyph.muzzleRadius)),
+      Paint()..color = const Color(0xFFFD8515),
+    )
+    ..drawOval(LuluGlyph.fruit, Paint()..color = const Color(0xFFF79A1B))
+    ..drawRRect(
+      RRect.fromRectAndRadius(LuluGlyph.stem, const Radius.circular(1.2)),
+      Paint()..color = const Color(0xFFB4984B),
+    )
+    ..restore();
+  for (final eye in LuluGlyph.eyes) {
+    canvas
+      ..drawCircle(eye, LuluGlyph.eyeRadius, Paint()..color = const Color(0xFF241F1B))
+      ..drawCircle(
+        eye + const Offset(0.9, -1),
+        LuluGlyph.glintRadius,
+        Paint()..color = const Color(0xE6FFFFFF),
+      );
+  }
 }
 
 /// The launcher's icon shape at [side] × [side]: [mask] (a closed outline in
