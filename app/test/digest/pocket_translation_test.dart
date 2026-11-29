@@ -9,6 +9,7 @@
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
+import 'package:dsh_app/digest/digest_blocks.dart';
 import 'package:dsh_app/digest/pocket_translate_api.dart';
 import 'package:dsh_app/digest/pocket_translation.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -82,8 +83,11 @@ const _lang = 'zh';
 PocketTranslation _translation({
   required PocketTranslateApi api,
   required PocketTranslationCache cache,
-  int maxParagraphs = 60,
-}) => PocketTranslation(api: api, cache: cache, url: _url, targetLanguage: _lang, maxParagraphs: maxParagraphs);
+  int maxBlocks = 60,
+}) => PocketTranslation(api: api, cache: cache, url: _url, targetLanguage: _lang, maxBlocks: maxBlocks);
+
+/// 旧的测试都拿纯文本当正文：一段一行，换成段落块。
+DigestBody _body(String text) => DigestBody.fromText(text);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -93,7 +97,7 @@ void main() {
   test('translates every paragraph and writes the cache under sha256(url, language, text)', () async {
     final api = _FakeApi();
     final cache = PocketTranslationCache();
-    final run = await _translation(api: api, cache: cache).run('one\ntwo');
+    final run = await _translation(api: api, cache: cache).run(_body('one\ntwo'));
 
     expect(run.paragraphs, ['one', 'two']);
     expect(run.texts, ['译:one', '译:two']);
@@ -110,11 +114,11 @@ void main() {
   });
 
   test('a second run reads the cache: no request leaves the phone, even from a fresh cache object', () async {
-    await _translation(api: _FakeApi(), cache: PocketTranslationCache()).run('one\ntwo');
+    await _translation(api: _FakeApi(), cache: PocketTranslationCache()).run(_body('one\ntwo'));
 
     // 新实例 + 新假主机：内存里那份不在了，只剩 SharedPreferences。
     final api = _FakeApi();
-    final run = await _translation(api: api, cache: PocketTranslationCache()).run('one\ntwo');
+    final run = await _translation(api: api, cache: PocketTranslationCache()).run(_body('one\ntwo'));
 
     expect(api.calls, isEmpty, reason: '命中缓存就不再请求主机');
     expect(run.cached, 2);
@@ -123,7 +127,7 @@ void main() {
   });
 
   test('only the paragraph that failed is sent again, and it keeps its source', () async {
-    final first = await _translation(api: _FakeApi(bad: {'two'}), cache: PocketTranslationCache()).run('one\ntwo');
+    final first = await _translation(api: _FakeApi(bad: {'two'}), cache: PocketTranslationCache()).run(_body('one\ntwo'));
     expect(first.failed, {1});
     expect(first.texts, ['译:one', 'two'], reason: '失败那段保留原文');
     expect(first.partial, isTrue);
@@ -133,7 +137,7 @@ void main() {
 
     // 重试：第一段直接命中缓存，只有失败那段发出去；这次主机答应了。
     final api = _FakeApi();
-    final second = await _translation(api: api, cache: PocketTranslationCache()).run('one\ntwo');
+    final second = await _translation(api: api, cache: PocketTranslationCache()).run(_body('one\ntwo'));
     expect(api.calls, [
       ['two'],
     ]);
@@ -146,7 +150,7 @@ void main() {
     final run = await _translation(
       api: _FakeApi(failEverything: true, failure: PocketTranslateFailure.unreachable),
       cache: PocketTranslationCache(),
-    ).run('one\ntwo');
+    ).run(_body('one\ntwo'));
 
     expect(run.allFailed, isTrue);
     expect(run.texts, ['one', 'two']);
@@ -157,7 +161,7 @@ void main() {
     final run = await _translation(
       api: _FakeApi(throwUnavailable: true),
       cache: PocketTranslationCache(),
-    ).run('one');
+    ).run(_body('one'));
 
     expect(run.allFailed, isTrue);
     expect(run.failure, PocketTranslateFailure.unavailable);
@@ -170,7 +174,7 @@ void main() {
 
     final progress = <(int, int)>[];
     await _translation(api: _FakeApi(), cache: cache).run(
-      'one\ntwo\nthree',
+      _body('one\ntwo\nthree'),
       onProgress: (done, total) => progress.add((done, total)),
     );
 
@@ -188,7 +192,7 @@ void main() {
 
     final partials = <PocketTranslationRun>[];
     final run = await _translation(api: _FakeApi(), cache: cache).run(
-      'one\ntwo\nthree',
+      _body('one\ntwo\nthree'),
       onPartial: partials.add,
     );
 
@@ -208,9 +212,53 @@ void main() {
     expect(run.texts, ['译:one', '译:two', '译:three']);
   });
 
+  test('the block structure rides along: kinds and levels stay, a failure keeps its kind', () async {
+    const body = DigestBody([
+      DigestBlock(kind: DigestBlockKind.heading, text: '章节', level: 2),
+      DigestBlock(kind: DigestBlockKind.paragraph, text: '正文一'),
+      DigestBlock(kind: DigestBlockKind.listItem, text: '列表项', level: 1, ordered: true),
+      DigestBlock(kind: DigestBlockKind.code, text: 'void main() {}'),
+      DigestBlock(kind: DigestBlockKind.paragraph, text: '会失败的一段'),
+    ]);
+
+    final run = await _translation(
+      api: _FakeApi(bad: {'会失败的一段'}),
+      cache: PocketTranslationCache(),
+    ).run(body);
+
+    expect([for (final block in run.blocks) block.kind], [
+      DigestBlockKind.heading,
+      DigestBlockKind.paragraph,
+      DigestBlockKind.listItem,
+      DigestBlockKind.code,
+      DigestBlockKind.paragraph,
+    ]);
+    expect(run.blocks.first.level, 2);
+    expect(run.blocks[2].ordered, isTrue);
+    expect(run.failed, {4});
+    expect(run.texts[4], '会失败的一段', reason: '失败那块保留原文');
+    expect(run.blocks[4].kind, DigestBlockKind.paragraph, reason: '失败不改结构');
+    expect(run.texts[0], '译:章节');
+  });
+
+  test('the cache keys on text only: a heading with a cached text still renders as a heading', () async {
+    // 结构不进缓存：第一次是段落，第二次是标题，文字一样就直接命中缓存。
+    await _translation(api: _FakeApi(), cache: PocketTranslationCache()).run(_body('标题'));
+
+    final api = _FakeApi();
+    final run = await _translation(api: api, cache: PocketTranslationCache()).run(
+      const DigestBody([DigestBlock(kind: DigestBlockKind.heading, text: '标题', level: 2)]),
+    );
+
+    expect(api.calls, isEmpty, reason: '缓存只认 url + 语言 + 块文本');
+    expect(run.blocks.single.kind, DigestBlockKind.heading);
+    expect(run.blocks.single.level, 2);
+    expect(run.texts.single, '译:标题');
+  });
+
   test('an empty page asks the host for nothing', () async {
     final api = _FakeApi();
-    final run = await _translation(api: api, cache: PocketTranslationCache()).run('  \n\n ');
+    final run = await _translation(api: api, cache: PocketTranslationCache()).run(_body('  \n\n '));
     expect(run.isEmpty, isTrue);
     expect(api.calls, isEmpty);
   });
@@ -219,8 +267,8 @@ void main() {
     final run = await _translation(
       api: _FakeApi(),
       cache: PocketTranslationCache(),
-      maxParagraphs: 2,
-    ).run('one\ntwo\nthree');
+      maxBlocks: 2,
+    ).run(_body('one\ntwo\nthree'));
 
     expect(run.paragraphs, ['one', 'two']);
     expect(run.truncated, isTrue);

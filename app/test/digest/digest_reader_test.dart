@@ -14,6 +14,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:dsh_app/digest/digest_api.dart';
+import 'package:dsh_app/digest/digest_blocks.dart';
 import 'package:dsh_app/digest/digest_history_page.dart';
 import 'package:dsh_app/digest/digest_reader_page.dart';
 import 'package:dsh_app/digest/digest_tile.dart';
@@ -745,17 +746,24 @@ void main() {
       expect(find.textContaining('译：第三段'), findsOneWidget);
     });
 
-    testWidgets('the first tap reads document.body.innerText from the page itself', (tester) async {
+    testWidgets('the first tap runs the block-extraction script in the page itself', (tester) async {
       SharedPreferences.setMockInitialValues({DigestReaderPage.noticeKey: true});
       final api = _FakeTranslateApi();
       await tester.pumpWidget(_app(DigestReaderPage(item: _item(), translateApi: api)));
       await tester.pumpAndSettle();
-      fake.controller!.jsResult = '标题\n正文一';
+      fake.controller!.jsResult = jsonEncode([
+        {'kind': 'h2', 'level': 2, 'text': '标题'},
+        {'kind': 'p', 'text': '正文一'},
+      ]);
 
       await tester.tap(find.text(zh.digestTranslate));
       await tester.pumpAndSettle();
 
-      expect(fake.controller!.scripts, contains('document.body.innerText'));
+      // 注入的是按块抽取的那段脚本，不是一坨 innerText。
+      expect(fake.controller!.scripts, contains(digestBlocksScript));
+      // 抽取脚本自己有 innerText 兜底，但「整页只读 innerText」那条路不该再跑了。
+      expect(fake.controller!.scripts.where((script) => script == 'document.body.innerText'), isEmpty,
+          reason: '纯文本那条路已经换掉了');
       expect(find.text('译：正文一'), findsOneWidget);
       expect(find.text('译：标题'), findsOneWidget);
       expect(find.text(zh.digestTranslateNotice), findsNothing, reason: '提示看过就不再问');
@@ -881,6 +889,136 @@ void main() {
 
       expect(second.calls, isEmpty, reason: '命中缓存，一段都没发出去');
       expect(find.text('译：段落一'), findsOneWidget);
+    });
+
+    group('结构化译文', () {
+      /// 真机上的正文形状：一个 h2、一段正文、两个列表项、一个代码块。
+      final body = <Map<String, Object?>>[
+        {'kind': 'h2', 'level': 2, 'text': '章节标题'},
+        {'kind': 'p', 'text': '第一段正文'},
+        {'kind': 'li', 'level': 1, 'text': '列表甲'},
+        {'kind': 'li', 'level': 1, 'text': '列表乙'},
+        {'kind': 'pre', 'text': 'void main() {\n  print("hi");\n}'},
+      ];
+
+      /// 长块切块发送：每块最多 8 个字符，译文原样大写（拼回去要逐字符对得上）。
+      /// [sent] 记下主机实际收到的每一批，用来证明长块真的被切开了。
+      HostPocketTranslateApi tinyPieces(List<List<String>> sent) {
+        Future<Object?> call(String endpoint, Map<String, Object?> args, [Duration? timeout]) async {
+          if (endpoint == 'pocketTranslate/limits') {
+            return <String, Object?>{
+              'available': true,
+              'maxTexts': 32,
+              'maxTotalChars': 40000,
+              'maxTextChars': 8,
+            };
+          }
+          final texts = (args['texts'] as List).cast<String>();
+          sent.add(texts);
+          return [for (final text in texts) text.toUpperCase()];
+        }
+
+        return HostPocketTranslateApi(call);
+      }
+
+      /// 打开阅读器、让假 WebView 交出 [blocks]、按一次「译」。
+      Future<void> open(WidgetTester tester, List<Map<String, Object?>> blocks, {PocketTranslateApi? api}) async {
+        SharedPreferences.setMockInitialValues({DigestReaderPage.noticeKey: true});
+        // 一屏放下五块：顺序断言要每一块都真的挂上来。
+        tester.view.physicalSize = const Size(1200, 3600);
+        tester.view.devicePixelRatio = 3;
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(_app(DigestReaderPage(item: _item(), translateApi: api ?? _FakeTranslateApi())));
+        await tester.pumpAndSettle();
+        fake.controller!.jsResult = jsonEncode(blocks);
+        await tester.tap(find.text(zh.digestTranslate));
+        await tester.pumpAndSettle();
+      }
+
+      Finder inBlock(int index, Finder finder) =>
+          find.descendant(of: find.byKey(DigestTranslationView.blockKey(index)), matching: finder);
+
+      testWidgets('a heading keeps the heading style: bold and larger than the body', (tester) async {
+        await open(tester, body);
+
+        final heading = tester.widget<SelectableText>(inBlock(0, find.byType(SelectableText)));
+        final paragraph = tester.widget<SelectableText>(inBlock(1, find.byType(SelectableText)));
+        expect(find.text('译：章节标题'), findsOneWidget);
+        expect(heading.style?.fontWeight, FontWeight.bold);
+        expect(heading.style!.fontSize!, greaterThan(paragraph.style!.fontSize!), reason: '标题的字号来自主题，比正文大');
+        expect(paragraph.style?.fontWeight, isNot(FontWeight.bold), reason: '正文不加粗');
+      });
+
+      testWidgets('both list items render, each with a bullet', (tester) async {
+        await open(tester, body);
+
+        expect(find.text('译：列表甲'), findsOneWidget);
+        expect(find.text('译：列表乙'), findsOneWidget);
+        expect(inBlock(2, find.text('• ')), findsOneWidget);
+        expect(inBlock(3, find.text('• ')), findsOneWidget);
+      });
+
+      testWidgets('an ordered list is numbered down the list', (tester) async {
+        await open(tester, [
+          {'kind': 'li', 'level': 1, 'ordered': true, 'text': '第一步'},
+          {'kind': 'li', 'level': 1, 'ordered': true, 'text': '第二步'},
+          {'kind': 'li', 'level': 2, 'ordered': true, 'text': '子步骤'},
+        ]);
+
+        expect(inBlock(0, find.text('1. ')), findsOneWidget);
+        expect(inBlock(1, find.text('2. ')), findsOneWidget);
+        expect(inBlock(2, find.text('1. ')), findsOneWidget, reason: '嵌套那层重新从 1 数');
+      });
+
+      testWidgets('the code block is set in the app monospace face, newlines kept', (tester) async {
+        await open(tester, body);
+
+        final code = tester.widget<SelectableText>(inBlock(4, find.byType(SelectableText)));
+        expect(code.style?.fontFamily, AppType.monoFamily);
+        expect(code.data, contains('print("hi")'));
+        expect(code.data, contains('\n'), reason: '块内换行还在，不是被压成一行');
+      });
+
+      testWidgets('the blocks are laid out in the order the page gave them', (tester) async {
+        await open(tester, body);
+
+        final tops = [
+          for (var index = 0; index < body.length; index++) tester.getTopLeft(find.byKey(DigestTranslationView.blockKey(index))).dy,
+        ];
+        for (var index = 1; index < tops.length; index++) {
+          expect(tops[index], greaterThan(tops[index - 1]), reason: '第 $index 块在第 ${index - 1} 块下面');
+        }
+      });
+
+      testWidgets('a long block is split for the host but stays one block on screen', (tester) async {
+        final sent = <List<String>>[];
+        await open(tester, [
+          {'kind': 'p', 'text': 'alpha beta gamma delta'},
+        ], api: tinyPieces(sent));
+
+        final pieces = sent.expand((batch) => batch).toList();
+        expect(pieces.length, greaterThan(1), reason: '22 个字符按 8 切，确实分几块发出去');
+        expect(pieces.every((piece) => piece.length <= 8), isTrue);
+        expect(find.text('ALPHA BETA GAMMA DELTA'), findsOneWidget, reason: '切块拼回同一块');
+        expect(
+          find.descendant(of: find.byType(DigestTranslationView), matching: find.byType(SelectableText)),
+          findsOneWidget,
+          reason: '切块发送不等于切成多段',
+        );
+      });
+
+      testWidgets('a block that fails keeps its source, its kind and the 未译 mark', (tester) async {
+        await open(tester, [
+          {'kind': 'h2', 'level': 2, 'text': '会失败的标题'},
+          {'kind': 'p', 'text': '好的正文'},
+        ], api: _FakeTranslateApi(bad: {'会失败的标题'}));
+
+        expect(find.text('会失败的标题'), findsOneWidget, reason: '失败那块保留原文');
+        expect(find.text(zh.digestTranslateUntranslated), findsOneWidget);
+        final heading = tester.widget<SelectableText>(inBlock(0, find.byType(SelectableText)));
+        expect(heading.style?.fontWeight, FontWeight.bold, reason: '没译出来也还是标题的样子');
+        expect(find.text('译：好的正文'), findsOneWidget);
+      });
     });
   });
 }

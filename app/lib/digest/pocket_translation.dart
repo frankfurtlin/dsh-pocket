@@ -1,10 +1,14 @@
-// 阅读器翻译的「编排」层：正文 → 段落 → 缓存 → 分批 → 逐段落位。
+// 阅读器翻译的「编排」层：正文块 → 缓存 → 分批 → 逐块落位。
 //
 // 它与 [PocketTranslateApi] 分开，是为了让缓存和失败归类可以被单独测：API 只
 // 负责线上调用（切块 / 分批也在那里，因为限流参数来自 `limits`），这一层决定
-// 「哪些段要发出去、发出去的结果放哪、哪一段保留了原文」。
+// 「哪些块要发出去、发出去的结果放哪、哪一块保留了原文」。
 //
-// 缓存键 = sha256(url + targetLanguage + 段文本)。同一篇文章、同一种目标语言、
+// 块（[DigestBlock]）带着类型与层级：翻译按块送、渲染按块画，译文层因此能保留
+// 原文的标题、列表、代码块。**结构不进缓存**：缓存键只有 url + 目标语言 + 块文本，
+// 命中与否只看文字；块类型每次按当次抽取重建，站点改版不会被旧结构钉住。
+//
+// 缓存键 = sha256(url + targetLanguage + 块文本)。同一篇文章、同一种目标语言、
 // 同一段文字，译文永远一样，所以没有 TTL；失效靠三件事：
 //   * 键前缀带版本号（`digest.translate.v1.`），换模型 / 换提示词时改版本；
 //   * 超过 [PocketTranslationCache.maxEntries] 条时整批清掉（宁可重译，也不要
@@ -16,6 +20,7 @@ import 'dart:convert';
 import 'package:crypto/crypto.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'digest_blocks.dart';
 import 'pocket_translate_api.dart';
 
 /// 译文缓存：SharedPreferences 里的一堆 key，外加一层内存，避免一页里反复读盘。
@@ -106,7 +111,7 @@ class PocketTranslationCache {
 /// 一次翻译的完整结果，直接给阅读器渲染。
 class PocketTranslationRun {
   const PocketTranslationRun({
-    required this.paragraphs,
+    required this.blocks,
     required this.texts,
     this.failed = const {},
     this.cached = 0,
@@ -114,41 +119,46 @@ class PocketTranslationRun {
     this.truncated = false,
   });
 
-  /// 原文段落（与 [texts] 等长）。
-  final List<String> paragraphs;
+  /// 原文的块（与 [texts] 等长）：类型、层级、文本都在这里。
+  ///
+  /// 结构每次按当次抽取重建，不进缓存；缓存只认文字（[paragraphs]）。
+  final List<DigestBlock> blocks;
 
-  /// 译文；失败的那段是原文。
+  /// 译文；失败的那块是原文。
   final List<String> texts;
 
-  /// 没译出来的段落下标。
+  /// 没译出来的块下标。
   final Set<int> failed;
 
-  /// 有多少段直接命中了缓存（没发请求）。
+  /// 有多少块直接命中了缓存（没发请求）。
   final int cached;
 
   /// 见过的最严重的失败种类。
   final PocketTranslateFailure? failure;
 
-  /// 原文段落超过上限、只译了前面一部分。
+  /// 原文块数超过上限、只译了前面一部分。
   final bool truncated;
 
-  bool get isEmpty => paragraphs.isEmpty;
+  /// 块的原文（与 [texts] 等长）。缓存键、复制、日志都按文字走。
+  List<String> get paragraphs => [for (final block in blocks) block.text];
 
-  /// 一段都没译出来（整页失败，给「重试」）。
-  bool get allFailed => paragraphs.isNotEmpty && failed.length == paragraphs.length;
+  bool get isEmpty => blocks.isEmpty;
+
+  /// 一块都没译出来（整页失败，给「重试」）。
+  bool get allFailed => blocks.isNotEmpty && failed.length == blocks.length;
 
   /// 有没有失败（整页或部分）。
   bool get partial => failed.isNotEmpty && !allFailed;
 }
 
-/// 把一页正文翻成译文：先读缓存，只把没命中的段落发出去。
+/// 把一页正文翻成译文：先读缓存，只把没命中的块发出去。
 class PocketTranslation {
   const PocketTranslation({
     required this.api,
     required this.cache,
     required this.url,
     required this.targetLanguage,
-    this.maxParagraphs = 60,
+    this.maxBlocks = 60,
   });
 
   final PocketTranslateApi api;
@@ -156,26 +166,33 @@ class PocketTranslation {
   final String url;
   final String targetLanguage;
 
-  /// 一页最多译多少段（见 [splitBodyParagraphs]）。
-  final int maxParagraphs;
+  /// 一页最多译多少块。60 块够一篇长文：一页 500 块就是 500 次模型调用，没人等
+  /// 也没必要；超出的截掉，结果里 [PocketTranslationRun.truncated] 置位。
+  final int maxBlocks;
 
-  /// 翻一页正文；[onProgress] 报「已译 done / 共 total 段」。
+  /// 翻一页正文；[onProgress] 报「已译 done / 共 total 块」。
+  ///
+  /// 块是翻译与渲染的最小单位：一个标题、一段正文、一个列表项各算一块。长块
+  /// （超过主机的 `maxTextChars`）由 [PocketTranslateApi] 切开发送、再拼回同一条，
+  /// 所以译文层里它仍然是一个标题 / 一个代码块，不会被拆成好几段。
   ///
   /// [onPartial] 是「翻到一半能给屏的东西」：每有一批结果回来，就把已经译出来的
-  /// 那几段按原文顺序拼成一份 [PocketTranslationRun] 交出去（还没回来的段不在
-  /// 里面——别拿原文冒充译文）。一篇 60 段的文章第一批回来就有字可读，不用等
+  /// 那几块按原文顺序拼成一份 [PocketTranslationRun] 交出去（还没回来的块不在
+  /// 里面——别拿原文冒充译文）。一篇 60 块的文章第一批回来就有字可读，不用等
   /// 第二批跑完；否则真机上就是「进度 32/60、正文一片空白」。
   Future<PocketTranslationRun> run(
-    String body, {
+    DigestBody body, {
     void Function(int done, int total)? onProgress,
     void Function(PocketTranslationRun run)? onPartial,
   }) async {
-    final split = splitBodyParagraphs(body, maxParagraphs: maxParagraphs);
-    final paragraphs = split.paragraphs;
-    if (paragraphs.isEmpty) {
-      return PocketTranslationRun(paragraphs: const [], texts: const [], truncated: split.truncated);
+    final extracted = body.blocks;
+    final truncated = extracted.length > maxBlocks;
+    final blocks = truncated ? extracted.sublist(0, maxBlocks) : extracted;
+    if (blocks.isEmpty) {
+      return PocketTranslationRun(blocks: const [], texts: const []);
     }
 
+    final paragraphs = [for (final block in blocks) block.text];
     final cached = await cache.readMany(url, targetLanguage, paragraphs);
     final texts = [for (var index = 0; index < paragraphs.length; index++) cached[index] ?? paragraphs[index]];
     final missing = [
@@ -183,22 +200,22 @@ class PocketTranslation {
         if (cached[index] == null) index,
     ];
     final hits = paragraphs.length - missing.length;
-    // 已经有译文（缓存命中或这一批刚回来）的段。
+    // 已经有译文（缓存命中或这一批刚回来）的块。
     final ready = <int>{
       for (var index = 0; index < paragraphs.length; index++)
         if (cached[index] != null) index,
     };
 
-    /// 把「已经有译文的段」按原文顺序拼成一份能直接渲染的结果。
+    /// 把「已经有译文的块」按原文顺序拼成一份能直接渲染的结果（结构照原样带上）。
     void publish() {
       if (onPartial == null || ready.isEmpty) return;
       final order = [for (var index = 0; index < paragraphs.length; index++) if (ready.contains(index)) index];
       onPartial(
         PocketTranslationRun(
-          paragraphs: [for (final index in order) paragraphs[index]],
+          blocks: [for (final index in order) blocks[index]],
           texts: [for (final index in order) texts[index]],
           cached: order.where((index) => cached[index] != null).length,
-          // 截断与否由整次调用结束时的那份结果来说：半路上说「只译了前 N 段」，
+          // 截断与否由整次调用结束时的那份结果来说：半路上说「只译了前 N 块」，
           // 读起来像已经放弃了。
         ),
       );
@@ -207,7 +224,7 @@ class PocketTranslation {
     onProgress?.call(hits, paragraphs.length);
     publish();
     if (missing.isEmpty) {
-      return PocketTranslationRun(paragraphs: paragraphs, texts: texts, cached: hits, truncated: split.truncated);
+      return PocketTranslationRun(blocks: blocks, texts: texts, cached: hits, truncated: truncated);
     }
 
     final PocketTranslateResult result;
@@ -228,15 +245,15 @@ class PocketTranslation {
         },
       );
     } on PocketTranslateException catch (error) {
-      // 插件不可用（或压根连不上）：整页失败，一段都没译。已经靠缓存 / 中途结果
-      // 拿到译文的段不算失败——它们本来就是能读的。
+      // 插件不可用（或压根连不上）：整页失败，一块都没译。已经靠缓存 / 中途结果
+      // 拿到译文的块不算失败——它们本来就是能读的。
       return PocketTranslationRun(
-        paragraphs: paragraphs,
+        blocks: blocks,
         texts: texts,
         failed: {for (final index in missing) if (!ready.contains(index)) index},
         cached: hits,
         failure: error.failure,
-        truncated: split.truncated,
+        truncated: truncated,
       );
     }
 
@@ -253,12 +270,12 @@ class PocketTranslation {
     }
     onProgress?.call(paragraphs.length - failed.length, paragraphs.length);
     return PocketTranslationRun(
-      paragraphs: paragraphs,
+      blocks: blocks,
       texts: texts,
       failed: failed,
       cached: hits,
       failure: result.failure,
-      truncated: split.truncated,
+      truncated: truncated,
     );
   }
 }

@@ -2,9 +2,10 @@
 // （[WebViewPage]：玻璃顶栏、只放行 http(s)、加载失败重试、renderer 崩溃恢复、
 // 深色与字号跟随），顶栏第二行写「来源 · 日期」，右侧留着「在浏览器打开」。
 //
-// 这一版多了「译 / 原文」：点「译」先把网页正文读出来（`document.body.innerText`），
-// 交给主机上那个自研插件（`dsh-pocket-translate`，模型 qwen3.8-flash）逐段翻成
-// App 当前语言，再用段落式译文盖住网页。翻译只走主机 RPC，**不是** DSH 自带的
+// 这一版多了「译 / 原文」：点「译」先让网页把正文**按块**抽出来（`digest_blocks.dart`
+// 里那段注入脚本：标题 / 段落 / 列表项 / 引用 / 代码 / 图注），交给主机上那个自研
+// 插件（`dsh-pocket-translate`，模型 qwen3.8-flash）逐块翻成 App 当前语言，再用
+// 保留块结构的译文盖住网页。翻译只走主机 RPC，**不是** DSH 自带的
 // `cotTranslation`（那是思考过程的机器翻译，与阅读器无关）。
 //
 // 不传 dshWeb：这是别人的网页，不是 DSH Web，按普通站点处理（禁用本地文件、
@@ -14,7 +15,6 @@
 // （见 [DigestTile]），这里再兜一层，别的 scheme 不进 WebView。
 
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/material.dart';
@@ -31,6 +31,7 @@ import '../ui/theme/app_icons.dart';
 import '../ui/theme/theme.dart';
 import '../ui/web/web_view_page.dart';
 import 'digest_api.dart';
+import 'digest_blocks.dart';
 import 'digest_translation_view.dart';
 import 'pocket_translate_api.dart';
 import 'pocket_translation.dart';
@@ -44,15 +45,15 @@ class DigestReaderPage extends StatefulWidget {
   /// 假的实现，免得连真主机。
   final PocketTranslateApi? translateApi;
 
-  /// 网页正文；null 用 `document.body.innerText` 从 WebView 里读。测试用它
-  /// 代替真实网页（测试宿主上没有 WebView）。
+  /// 网页正文（纯文本）；null 用注入脚本从 WebView 里按块读。测试用它代替真实
+  /// 网页（测试宿主上没有 WebView）：给一段纯文本，按行变成段落块。
   final Future<String> Function()? bodyTextProvider;
 
   /// 译文缓存；null 用 SharedPreferences 里那份。
   final PocketTranslationCache? cache;
 
-  /// 一页最多译多少段：多了既慢又费 token。
-  static const maxParagraphs = 60;
+  /// 一页最多译多少块（标题 / 段落 / 列表项各算一块）：多了既慢又费 token。
+  static const maxBlocks = 60;
 
   /// 一次性提示「正文会发送到你连接的主机」记在这里。
   static const noticeKey = 'digest.translate.notice';
@@ -348,7 +349,7 @@ class _DigestReaderPageState extends State<DigestReaderPage> {
             cache: _cache,
             url: _url,
             targetLanguage: _targetLanguage,
-            maxParagraphs: DigestReaderPage.maxParagraphs,
+            maxBlocks: DigestReaderPage.maxBlocks,
           ).run(
             body,
             onProgress: (done, total) {
@@ -370,13 +371,13 @@ class _DigestReaderPageState extends State<DigestReaderPage> {
       if (!mounted) return;
       setState(() {
         _run = run;
-        _done = run.paragraphs.length - run.failed.length;
-        _total = run.paragraphs.length;
+        _done = run.blocks.length - run.failed.length;
+        _total = run.blocks.length;
         _failure = _failureOf(run);
         _openOnce();
       });
       PocketLog.instance.log('digest_translate', {
-        'paragraphs': run.paragraphs.length,
+        'blocks': run.blocks.length,
         'cached': run.cached,
         'failed': run.failed.length,
         'failure': run.failure?.name ?? '',
@@ -431,38 +432,25 @@ class _DigestReaderPageState extends State<DigestReaderPage> {
     _noticed = true;
   }
 
-  /// 网页正文：注入的 provider 优先，否则读 `document.body.innerText`。
+  /// 网页正文：注入的 provider 优先，否则让页面按块抽（[digestBlocksScript]）。
   ///
-  /// Android 上 `runJavaScriptReturningResult` 把结果按 JSON 编码给回来（字符串
-  /// 带引号），这里两种形态都认。页面可能还没绘完，读空了就再等一次。
-  Future<String> _readBody() async {
-    if (widget.bodyTextProvider case final provider?) return provider();
+  /// 页面可能还没绘完（脚本跑在一屏空白上），一块都没抽到就再等一次。抽取本身
+  /// 失败（脚本报错）就不再等：那是页面结构问题，等多久都一样。
+  Future<DigestBody> _readBody() async {
+    if (widget.bodyTextProvider case final provider?) return DigestBody.fromText(await provider());
     final controller = _web;
-    if (controller == null) return '';
+    if (controller == null) return const DigestBody([]);
     for (var attempt = 0; ; attempt++) {
-      String text;
+      final DigestBody body;
       try {
-        text = _asText(await controller.runJavaScriptReturningResult('document.body.innerText'));
+        body = DigestBody.fromJs(await controller.runJavaScriptReturningResult(digestBlocksScript)) ?? const DigestBody([]);
       } on Object catch (error) {
         PocketLog.instance.log('digest_translate_js_error', {'error': '$error'});
-        return '';
+        return const DigestBody([]);
       }
-      if (text.trim().isNotEmpty || attempt >= 1) return text;
+      if (!body.isEmpty || attempt >= 1) return body;
       await Future<void>.delayed(const Duration(milliseconds: 400));
     }
-  }
-
-  static String _asText(Object? value) {
-    if (value is! String) return value == null ? '' : '$value';
-    if (value.length >= 2 && value.startsWith('"') && value.endsWith('"')) {
-      try {
-        final decoded = jsonDecode(value);
-        if (decoded is String) return decoded;
-      } on FormatException {
-        // 不是 JSON，就当原样文本。
-      }
-    }
-    return value;
   }
 }
 

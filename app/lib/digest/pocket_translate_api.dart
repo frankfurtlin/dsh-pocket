@@ -159,8 +159,9 @@ List<TranslationPiece> splitTranslationPieces(String text, int maxTextChars) {
 
 /// 网页正文 [body] 拆成的段落（每行一段，空行丢掉），最多 [maxParagraphs] 段。
 ///
-/// `document.body.innerText` 把每个块级元素放在单独一行，所以按行拆就是按自然
-/// 段拆；超长的行交给 [splitTranslationPieces] 再切。
+/// 阅读器现在走结构化抽取（`digest_blocks.dart` 里那段注入脚本），这条路留给
+/// 只有纯文本的场合：脚本一块都没认出来的老站点、测试直接喂的一段文字。
+/// `innerText` 把每个块级元素放在单独一行，所以按行拆就是按自然段拆。
 class BodyText {
   const BodyText({required this.paragraphs, required this.truncated});
 
