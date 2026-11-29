@@ -28728,6 +28728,30 @@ abstract class L10n {
   /// **'第 {step} 步，共 {steps} 步'**
   String shellOnboardingStep(int step, int steps);
 
+  /// No description provided for @shellTabChats.
+  ///
+  /// In zh, this message translates to:
+  /// **'对话'**
+  String get shellTabChats;
+
+  /// No description provided for @shellTabMessages.
+  ///
+  /// In zh, this message translates to:
+  /// **'消息'**
+  String get shellTabMessages;
+
+  /// No description provided for @shellTabSettings.
+  ///
+  /// In zh, this message translates to:
+  /// **'设置'**
+  String get shellTabSettings;
+
+  /// No description provided for @shellTabMessagesHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'兴趣推送即将在这里'**
+  String get shellTabMessagesHint;
+
   /// No description provided for @shellSearchChats.
   ///
   /// In zh, this message translates to:

@@ -15807,6 +15807,18 @@ class L10nZh extends L10n {
   }
 
   @override
+  String get shellTabChats => '对话';
+
+  @override
+  String get shellTabMessages => '消息';
+
+  @override
+  String get shellTabSettings => '设置';
+
+  @override
+  String get shellTabMessagesHint => '兴趣推送即将在这里';
+
+  @override
   String get shellSearchChats => '搜索对话';
 
   @override

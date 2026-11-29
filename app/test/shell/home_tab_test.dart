@@ -1,0 +1,245 @@
+// The phone shell's three level-1 tabs: 对话 / 消息 / 设置.
+//
+// A stand-in for the chat keeps everything else in the shell out of the way;
+// the pages under the other two tabs are the real ones (the messages one is
+// the slice-1 placeholder). Providers that would talk to a host resolve to
+// their "not connected" values, as in the golden tests.
+
+import 'dart:ui' show Tristate;
+
+import 'package:dsh_app/digest/digest_tab_placeholder.dart';
+import 'package:dsh_app/l10n/l10n.dart';
+import 'package:dsh_app/state/android_features.dart';
+import 'package:dsh_app/state/home_tab_state.dart';
+import 'package:dsh_app/ui/settings/settings_screen.dart';
+import 'package:dsh_app/ui/shell/home_shell.dart';
+import 'package:dsh_app/ui/shell/home_tab_bar.dart';
+import 'package:dsh_app/ui/theme/theme.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// What the chat tab draws instead of the real screen. It stands on the
+/// bottom of the column, so a test can tell where the content gives way.
+const _chat = 'chat-stand-in';
+
+/// A 360×800 logical phone.
+const _phone = Size(360, 800);
+
+/// A 840×800 logical window: the narrowest wide layout, which folds the list
+/// into the rail (a sidebar needs more room).
+const _railWindow = Size(840, 800);
+
+/// A 1200×800 logical window: wide enough for the sidebar.
+const _sidebarWindow = Size(1200, 800);
+
+const _dpr = 3.0;
+
+final _zh = lookupL10n(AppLocale.zhCN);
+
+Future<void> _pumpShell(WidgetTester tester, {Size logical = _phone, bool drawerOpen = false}) async {
+  tester.view.physicalSize = logical * _dpr;
+  tester.view.devicePixelRatio = _dpr;
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [operatingSystemProvider.overrideWithValue('android')],
+      child: MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: buildLightTheme(),
+        locale: AppLocale.zhCN,
+        supportedLocales: AppLocale.supported,
+        localizationsDelegates: L10n.localizationsDelegates,
+        home: HomeShell(chatBuilder: (_) => const _ChatStub(), initiallyOpen: drawerOpen),
+      ),
+    ),
+  );
+  // The layout settles, and the async providers that have nothing to read
+  // report it; fixed frames, never real time.
+  for (var i = 0; i < 12; i++) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+}
+
+HomeTab _tab(WidgetTester tester) =>
+    ProviderScope.containerOf(tester.element(find.byType(HomeShell))).read(homeTabProvider);
+
+/// The tab's own semantic node: one button, its name, selected or not.
+SemanticsNode _tabNode(WidgetTester tester, HomeTab tab) =>
+    tester.getSemantics(find.byKey(HomeTabBar.keyFor(tab)));
+
+/// The chat stand-in: its text sits on the column's bottom edge.
+class _ChatStub extends StatelessWidget {
+  const _ChatStub();
+
+  @override
+  Widget build(BuildContext context) => const Align(alignment: Alignment.bottomLeft, child: Text(_chat));
+}
+
+void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  testWidgets('opens on 对话, with the bar naming all three tabs', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await _pumpShell(tester);
+
+    expect(find.text(_chat), findsOneWidget);
+    expect(find.byKey(DigestTabPlaceholder.pageKey), findsNothing);
+    expect(find.byType(SettingsScreen), findsNothing);
+    expect(find.byKey(HomeTabBar.barKey), findsOneWidget);
+    expect(_tab(tester), HomeTab.chats);
+    // The page gives the bar its strip: the content's bottom is the bar's top.
+    final barTop = tester.getTopLeft(find.byKey(HomeTabBar.barKey)).dy;
+    expect(tester.getBottomLeft(find.text(_chat)).dy, barTop);
+
+    for (final (tab, label) in [
+      (HomeTab.chats, _zh.shellTabChats),
+      (HomeTab.messages, _zh.shellTabMessages),
+      (HomeTab.settings, _zh.shellTabSettings),
+    ]) {
+      expect(find.byKey(HomeTabBar.keyFor(tab)), findsOneWidget);
+      final node = _tabNode(tester, tab);
+      expect(node.label, label, reason: '${tab.name} is announced by name');
+      expect(node.flagsCollection.isButton, isTrue);
+      expect(
+        node.flagsCollection.isSelected == Tristate.isTrue,
+        tab == HomeTab.chats,
+        reason: '${tab.name} selection',
+      );
+    }
+    semantics.dispose();
+  });
+
+  testWidgets('消息 shows its placeholder, and 对话 comes back', (tester) async {
+    await _pumpShell(tester);
+
+    await tester.tap(find.byKey(HomeTabBar.keyFor(HomeTab.messages)));
+    await tester.pumpAndSettle();
+
+    expect(_tab(tester), HomeTab.messages);
+    expect(find.byKey(DigestTabPlaceholder.pageKey), findsOneWidget);
+    expect(find.text(_chat), findsNothing);
+    // The bar stays: it is how one leaves this tab again.
+    expect(find.byKey(HomeTabBar.barKey), findsOneWidget);
+
+    await tester.tap(find.byKey(HomeTabBar.keyFor(HomeTab.chats)));
+    await tester.pumpAndSettle();
+
+    expect(_tab(tester), HomeTab.chats);
+    expect(find.text(_chat), findsOneWidget);
+    expect(find.byKey(DigestTabPlaceholder.pageKey), findsNothing);
+  });
+
+  testWidgets('设置 is a root page under the bar, not a pushed one', (tester) async {
+    await _pumpShell(tester);
+
+    await tester.tap(find.byKey(HomeTabBar.keyFor(HomeTab.settings)));
+    await tester.pumpAndSettle();
+
+    expect(_tab(tester), HomeTab.settings);
+    expect(find.byType(SettingsScreen), findsOneWidget);
+    expect(find.text(_chat), findsNothing);
+    // The hub itself, not an empty frame.
+    expect(find.byKey(const ValueKey('settings-search')), findsOneWidget);
+    // Shown in place: nothing was pushed, so the root route is still the shell.
+    expect(find.byType(HomeShell), findsOneWidget);
+    expect(Navigator.of(tester.element(find.byType(HomeShell))).canPop(), isFalse);
+  });
+
+  testWidgets('back on another tab returns to 对话 first', (tester) async {
+    await _pumpShell(tester);
+
+    await tester.tap(find.byKey(HomeTabBar.keyFor(HomeTab.settings)));
+    await tester.pumpAndSettle();
+    expect(_tab(tester), HomeTab.settings);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    expect(_tab(tester), HomeTab.chats);
+    expect(find.text(_chat), findsOneWidget);
+    expect(find.byType(SettingsScreen), findsNothing);
+    // The shell itself stays: the pop was intercepted, not the route popped.
+    expect(find.byType(HomeShell), findsOneWidget);
+  });
+
+  testWidgets('back on another tab comes before the drawer left open over it', (tester) async {
+    await _pumpShell(tester, drawerOpen: true);
+    // A tab other than 对话 with something pulled over it (a deep link would).
+    ProviderScope.containerOf(tester.element(find.byType(HomeShell))).read(homeTabProvider.notifier).select(
+      HomeTab.settings,
+    );
+    await tester.pumpAndSettle();
+    expect(_tab(tester), HomeTab.settings);
+    expect(find.byType(SettingsScreen), findsOneWidget);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    // The tab step wins: the drawer is still over the conversation.
+    expect(_tab(tester), HomeTab.chats);
+    expect(find.byTooltip(_zh.commonSettings), findsOneWidget);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    // Now the usual order has its turn.
+    expect(_tab(tester), HomeTab.chats);
+    expect(find.byTooltip(_zh.commonSettings), findsNothing);
+  });
+
+  testWidgets('the bar shows on a phone and is gone on a wide window', (tester) async {
+    await _pumpShell(tester);
+    expect(find.byKey(HomeTabBar.barKey), findsOneWidget);
+
+    // ≥840: the left column is the level-1 navigation (rail here, the
+    // sidebar at 1200), so the bar is not drawn.
+    await _pumpShell(tester, logical: _railWindow);
+    expect(find.byKey(HomeTabBar.barKey), findsNothing);
+    expect(find.byKey(const ValueKey('rail-settings')), findsOneWidget);
+    expect(find.text(_chat), findsOneWidget);
+
+    await _pumpShell(tester, logical: _sidebarWindow);
+    expect(find.byKey(HomeTabBar.barKey), findsNothing);
+    expect(find.byKey(const ValueKey('persistent-sidebar')), findsOneWidget);
+  });
+
+  testWidgets('the rail\'s ⚙ switches to the 设置 tab', (tester) async {
+    await _pumpShell(tester, logical: _railWindow);
+
+    await tester.tap(find.byKey(const ValueKey('rail-settings')));
+    await tester.pumpAndSettle();
+
+    expect(_tab(tester), HomeTab.settings);
+    expect(find.byType(SettingsScreen), findsOneWidget);
+  });
+
+  testWidgets('the drawer\'s 设置 entry switches tab instead of pushing a page', (tester) async {
+    await _pumpShell(tester, drawerOpen: true);
+    expect(_tab(tester), HomeTab.chats);
+
+    await tester.tap(find.byTooltip(_zh.commonSettings));
+    await tester.pumpAndSettle();
+
+    expect(_tab(tester), HomeTab.settings);
+    expect(find.byType(SettingsScreen), findsOneWidget);
+    // In place under the shell: nothing on the navigator to pop.
+    expect(Navigator.of(tester.element(find.byType(HomeShell))).canPop(), isFalse);
+  });
+
+  testWidgets('the keyboard takes the bar away, and gives it back', (tester) async {
+    await _pumpShell(tester);
+    expect(find.byKey(HomeTabBar.barKey), findsOneWidget);
+
+    // The Scaffold doesn't resize for the keyboard; the bar makes room itself.
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300 * _dpr);
+    await tester.pumpAndSettle();
+    expect(find.byKey(HomeTabBar.barKey), findsNothing);
+
+    tester.view.resetViewInsets();
+    await tester.pumpAndSettle();
+    expect(find.byKey(HomeTabBar.barKey), findsOneWidget);
+  });
+}

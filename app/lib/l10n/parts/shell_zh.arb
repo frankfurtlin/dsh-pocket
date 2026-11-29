@@ -23,6 +23,10 @@
       }
     }
   },
+  "shellTabChats": "对话",
+  "shellTabMessages": "消息",
+  "shellTabSettings": "设置",
+  "shellTabMessagesHint": "兴趣推送即将在这里",
   "shellSearchChats": "搜索对话",
   "shellCollapseChatList": "收起对话列表",
   "shellExpandChatList": "展开对话列表",

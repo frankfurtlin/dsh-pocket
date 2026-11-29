@@ -17515,6 +17515,18 @@ class L10nEn extends L10n {
   }
 
   @override
+  String get shellTabChats => 'Chats';
+
+  @override
+  String get shellTabMessages => 'Messages';
+
+  @override
+  String get shellTabSettings => 'Settings';
+
+  @override
+  String get shellTabMessagesHint => 'Interest updates will appear here';
+
+  @override
   String get shellSearchChats => 'Search chats';
 
   @override

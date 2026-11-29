@@ -17,8 +17,10 @@ import '../../pets/pet_overlay_bridge.dart';
 import '../../state/adaptive_layout_state.dart';
 import '../../state/android_features.dart';
 import '../../state/drawer_view_state.dart' show drawerSelectionProvider;
+import '../../state/home_tab_state.dart';
 import '../../state/quick_panel_state.dart';
 import '../../state/sessions_state.dart' show currentSessionProvider;
+import '../../digest/digest_tab_placeholder.dart';
 import '../bots/bot_alerts.dart';
 import '../chat/chat_screen.dart';
 import '../chat/composer_toast.dart' show composerToastGap;
@@ -41,6 +43,7 @@ import 'adaptive/adaptive_layout.dart';
 import 'adaptive/adaptive_rail.dart';
 import 'adaptive/adaptive_scaffold.dart';
 import 'drawer_drag.dart';
+import 'home_tab_bar.dart';
 import 'quick_panel.dart';
 import 'session_search_page.dart' show showSessionSearch;
 import 'sessions_drawer.dart';
@@ -57,6 +60,11 @@ import '../update/update_launch_check.dart';
 /// From 840dp wide ([AdaptiveLayout]) the list stays on screen as a rail or a
 /// sidebar and 对话详情 is a column beside the chat; ≡ then folds and unfolds
 /// the list, and the drawer is only pulled over when the sidebar doesn't fit.
+/// Narrower than that, the shell also has a bar of three level-1 tabs (对话 /
+/// 消息 / 设置, [HomeTabBar]) at the bottom; from 840dp the rail (or the
+/// sidebar's identity bar) is the level-1 navigation instead, so the bar goes.
+/// The drawer and the quick panel lie over whichever tab shows, and back on
+/// another tab returns to 对话 first.
 ///
 /// A left swipe pulls [QuickPanel] over from the right the same way, wherever
 /// the drawer's swipe works and what's under the finger has no horizontal drag
@@ -153,7 +161,8 @@ class _HomeShellState extends ConsumerState<HomeShell> with TickerProviderStateM
 
   void _closeQuickPanel() => _slideClosed(_quickPanel);
 
-  void _revealChat(bool animate) {
+  /// Closes the pulled-over sides ([animate] false: at once).
+  void _closePanels({required bool animate}) {
     for (final side in [_drawer, _quickPanel]) {
       if (side.value == 0) continue;
       if (animate) {
@@ -162,6 +171,13 @@ class _HomeShellState extends ConsumerState<HomeShell> with TickerProviderStateM
         side.value = 0;
       }
     }
+  }
+
+  /// The conversation is what to see: close the sides and show its tab (a
+  /// notification tap, a share, a launcher shortcut).
+  void _revealChat(bool animate) {
+    ref.read(homeTabProvider.notifier).showChats();
+    _closePanels(animate: animate);
   }
 
   /// The columns as last built; what ≡ does depends on them.
@@ -234,12 +250,20 @@ class _HomeShellState extends ConsumerState<HomeShell> with TickerProviderStateM
       });
       return;
     }
+    if (destination == DrawerDestination.settings) {
+      // 设置 is the third tab now: it shows in place, under the same shell,
+      // instead of as a pushed page over it. The bar and back stay put.
+      ref.read(homeTabProvider.notifier).select(HomeTab.settings);
+      _closePanels(animate: true);
+      return;
+    }
     final Widget? page = switch (destination) {
       // web 已在上面的分支里打开当前主机的 DSH Web。
       DrawerDestination.web => null,
       DrawerDestination.remote => const RemoteScreen(),
       DrawerDestination.plugins => const PluginsScreen(),
-      DrawerDestination.settings => const SettingsScreen(),
+      // Handled above: it switches tabs instead of pushing a page.
+      DrawerDestination.settings => null,
       DrawerDestination.settingsSearch => const SettingsSearchPage(),
       DrawerDestination.features => const AllFeaturesPage(),
     };
@@ -310,14 +334,35 @@ class _HomeShellState extends ConsumerState<HomeShell> with TickerProviderStateM
         if (mounted) _quickPanel.value = 0;
       });
     }
-    final chat = widget.chatBuilder?.call(_onMenu) ?? ChatScreen(onOpenDrawer: _onMenu, backdrop: false);
+    // The level-1 tab on show. A wide window keeps its navigation on the rail
+    // (or the sidebar's identity bar), so the bar is a narrow-window thing;
+    // with the keyboard up the conversation needs the room under it, so the
+    // bar gives way rather than the composer (the Scaffold doesn't resize).
+    final tab = ref.watch(homeTabProvider);
+    final barShown = !layout.isExpanded && MediaQuery.viewInsetsOf(context).bottom == 0;
+    final content = switch (tab) {
+      HomeTab.chats => widget.chatBuilder?.call(_onMenu) ?? ChatScreen(onOpenDrawer: _onMenu, backdrop: false),
+      HomeTab.messages => const DigestTabPlaceholder(),
+      HomeTab.settings => const SettingsScreen(),
+    };
     // The floating pet outside the app hears every pet state.
     ref.listen<void>(petOverlayBridgeProvider, (_, _) {});
+    // A conversation picked anywhere (the drawer, the persistent sidebar, a
+    // search, a notification) is what to see: back to 对话, from any tab.
+    ref.listen<String?>(currentSessionProvider, (previous, next) {
+      if (previous != next) ref.read(homeTabProvider.notifier).showChats();
+    });
     return PhoneStopWatcher(
       child: PopScope(
-        canPop: !_open && !_quickPanelOpen && !(selecting && sidebar),
+        canPop: tab == HomeTab.chats && !_open && !_quickPanelOpen && !(selecting && sidebar),
         onPopInvokedWithResult: (didPop, _) {
           if (didPop) return;
+          // Another tab: back goes to the conversation first, before the
+          // quick panel, multi-select and the drawer.
+          if (tab != HomeTab.chats) {
+            ref.read(homeTabProvider.notifier).showChats();
+            return;
+          }
           final selection = ref.read(drawerSelectionProvider.notifier);
           if (_quickPanelOpen) {
             _closeQuickPanel();
@@ -372,14 +417,20 @@ class _HomeShellState extends ConsumerState<HomeShell> with TickerProviderStateM
                           layout: layout,
                           // Stored choices arriving at launch snap into place.
                           animate: prefs.loaded,
-                          body: RawGestureDetector(
-                            // translucent: join the hit chain without swallowing taps
-                            // meant for the chat; wraps the whole chat column so empty
-                            // areas still drag. Not 对话详情 beside it: its tabs swipe.
-                            // No drawer to pull while the sidebar shows.
-                            behavior: HitTestBehavior.translucent,
-                            gestures: {if (!sidebar) ..._drawerGestures, if (quickPanelOn) ..._quickPanelGestures},
-                            child: chat,
+                          body: Padding(
+                            // The bar floats over the page: its strip stays the
+                            // page's. The chat composer pays the system inset
+                            // itself, so the two land exactly together.
+                            padding: EdgeInsets.only(bottom: barShown ? HomeTabBar.barHeight : 0),
+                            child: RawGestureDetector(
+                              // translucent: join the hit chain without swallowing taps
+                              // meant for the page on show; wraps the whole column so
+                              // empty areas still drag. Not 对话详情 beside it: its tabs swipe.
+                              // No drawer to pull while the sidebar shows.
+                              behavior: HitTestBehavior.translucent,
+                              gestures: {if (!sidebar) ..._drawerGestures, if (quickPanelOn) ..._quickPanelGestures},
+                              child: content,
+                            ),
                           ),
                           sidebar: SessionsDrawer(
                             key: const ValueKey('persistent-sidebar'),
@@ -402,6 +453,20 @@ class _HomeShellState extends ConsumerState<HomeShell> with TickerProviderStateM
                         ),
                       ),
                     ),
+                    // The tabs: over the page, under the sides pulled over it
+                    // (the drawer and the quick panel must cover the bar).
+                    if (barShown)
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        child: ExcludeSemantics(
+                          // Behind an open side the bar is covered, as the page
+                          // under it is; a tap closes the side instead.
+                          excluding: _open || _quickPanelOpen,
+                          child: const HomeTabBar(),
+                        ),
+                      ),
                     Positioned.fill(
                       // The open drawer and its scrim take the swipe that pushes it
                       // back; closed, nothing here is hit.
