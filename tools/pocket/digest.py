@@ -6,10 +6,8 @@
     /root/scripts/pocket/digest.py
 
 产出（原子写）：
-    /srv/hermes/pocket/<secret>/digest.json              公网可读，路径不可枚举
-    /srv/hermes/pocket/<secret>/history/<id>.json        每一轮的存档（App 的「推送历史」）
-    /srv/hermes/pocket/<secret>/history/index.json       批次清单（最新在前，含标题摘要）
-    /srv/hermes/pocket/<secret>/index.html               ?（不做页面，只给 App 用）
+    /srv/hermes/pocket/<secret>/digest.json     公网可读，路径不可枚举
+    /srv/hermes/pocket/<secret>/index.html      ?（不做页面，只给 App 用）
 
 设计约束（来自用户画像与项目约定）：
 - 行情/投资类内容**不在这里现算**，只把既有日报管线的产物指过去；不猜、不补数据。
@@ -19,6 +17,7 @@
 """
 from __future__ import annotations
 
+import gzip
 import json
 import os
 import random
@@ -35,13 +34,8 @@ from datetime import datetime, timedelta, timezone
 HOME = os.path.expanduser('~')
 PUBLISH_ROOT = os.environ.get('POCKET_PUBLISH_ROOT', '/srv/hermes/pocket')
 CONFIG = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'interests.json')
-UA = 'dsh-pocket-digest/1.0 (+https://github.com/frankfurtlin/dsh-pocket)'
+UA = 'dsh-pocket-digest/1.0 (+https://github.com/frankfurtlin/dsh-fusion)'
 TZ = timezone(timedelta(hours=8))
-
-#: 历史留档：每天 4 轮 × 30 天 = 120 批，索引里最多留这么多条。
-HISTORY_DIR = 'history'
-HISTORY_KEEP_DAYS = 30
-HISTORY_MAX_BATCHES = 240
 
 # 兴趣权重：来自画像（DSH 插件与前端 / agent 基建 / A 股资源板块 / AI 工程）
 DEFAULT_INTERESTS = {
@@ -82,10 +76,18 @@ def load_config() -> dict:
 
 
 def fetch(url: str, timeout: int = 15) -> bytes | None:
-    req = urllib.request.Request(url, headers={'User-Agent': UA, 'Accept': '*/*'})
+    # aihot 要求请求带压缩（否则 406 Compression required），这里统一要 gzip 并自己解压。
+    req = urllib.request.Request(url, headers={
+        'User-Agent': UA,
+        'Accept': '*/*',
+        'Accept-Encoding': 'gzip',
+    })
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
-            return resp.read()
+            raw = resp.read()
+            if (resp.headers.get('Content-Encoding') or '').lower() == 'gzip':
+                raw = gzip.decompress(raw)
+            return raw
     except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError, OSError) as exc:
         print(f'[warn] {url} -> {exc}', file=sys.stderr)
         return None
@@ -157,7 +159,8 @@ def from_aihot(cfg: dict) -> list[dict]:
             'title': title,
             'summary': summary[:280],
             'source': (source or {}).get('name') if isinstance(source, dict) else 'AI HOT',
-            'url': link,
+            # arXiv 只给 http 的 abs 链接；App 内阅读器不放行明文（也会被系统拦），统一升 https。
+            'url': link.replace('http://', 'https://', 1) if link.startswith('http://') else link,
             'publishedAt': it.get('publishedAt') or '',
             'tags': tags,
             'score': s,
@@ -236,81 +239,9 @@ def from_market(cfg: dict) -> list[dict]:
 
 def _glob_reports():
     import glob
-    for pattern in ('/root/workspace/market-report/data/reports/*.html',
+    for pattern in ('/root/scripts/market-report/data/reports/*.html',
                     '/root/workspace/kb-data/**/*.html'):
         yield from glob.glob(pattern, recursive=True)
-
-
-
-def write_history(base: str, payload: dict) -> str:
-    """把这一轮存进 history/，并维护 index.json；返回 index 路径。
-
-    为什么要有：digest.json 每 6 小时被覆盖，App 端也只留最新一份，翻不到几天前
-    推过什么。这里每轮另存一份，App 的历史页按 index 列出批次、需要时再取详情。
-
-    - 文件名就是批次 id：`YYYYMMDD-HHMM`（用 generatedAt，同一分钟重跑覆盖同一批）
-    - index.json：`{schema, generatedAt, batches:[{id, at, count, titles}]}`，最新在前
-    - 只留 HISTORY_KEEP_DAYS 天、最多 HISTORY_MAX_BATCHES 条；旧文件一起删
-    """
-    hist_dir = os.path.join(base, HISTORY_DIR)
-    os.makedirs(hist_dir, exist_ok=True)
-    os.chmod(hist_dir, 0o755)
-    at = payload.get('generatedAt') or now().isoformat()
-    batch_id = at[:16].replace('-', '').replace('T', '-').replace(':', '')
-    items = payload.get('items') or []
-    batch = {
-        'schema': payload.get('schema', 1),
-        'generatedAt': at,
-        'topics': payload.get('topics') or [],
-        'items': items,
-    }
-    batch_path = os.path.join(hist_dir, f'{batch_id}.json')
-    tmp = batch_path + '.tmp'
-    with open(tmp, 'w', encoding='utf-8') as f:
-        json.dump(batch, f, ensure_ascii=False, indent=1)
-    os.replace(tmp, batch_path)
-    os.chmod(batch_path, 0o644)
-
-    index_path = os.path.join(hist_dir, 'index.json')
-    batches = []
-    try:
-        with open(index_path, encoding='utf-8') as f:
-            old = json.load(f)
-        if isinstance(old, dict) and isinstance(old.get('batches'), list):
-            batches = [b for b in old['batches'] if isinstance(b, dict) and isinstance(b.get('id'), str)]
-    except (FileNotFoundError, json.JSONDecodeError, OSError):
-        batches = []
-    entry = {
-        'id': batch_id,
-        'at': at,
-        'count': len(items),
-        'titles': [str(it.get('title') or '')[:120] for it in items if it.get('title')],
-    }
-    batches = [b for b in batches if b.get('id') != batch_id]
-    batches.append(entry)
-    batches.sort(key=lambda b: str(b.get('id') or ''), reverse=True)
-
-    cutoff = (now() - timedelta(days=HISTORY_KEEP_DAYS)).strftime('%Y%m%d')
-    kept = [b for b in batches if str(b.get('id') or '')[:8] >= cutoff][:HISTORY_MAX_BATCHES]
-    for stale in batches:
-        if stale in kept:
-            continue
-        try:
-            os.remove(os.path.join(hist_dir, f"{stale.get('id')}.json"))
-        except OSError:
-            pass
-
-    index = {
-        'schema': 1,
-        'generatedAt': now().isoformat(),
-        'batches': kept,
-    }
-    tmp = index_path + '.tmp'
-    with open(tmp, 'w', encoding='utf-8') as f:
-        json.dump(index, f, ensure_ascii=False, indent=1)
-    os.replace(tmp, index_path)
-    os.chmod(index_path, 0o644)
-    return index_path
 
 
 def main() -> int:
@@ -339,13 +270,26 @@ def main() -> int:
     unique = capped[:cfg['max_items']]
 
     secret_path = _secret_dir()
+    target = os.path.join(PUBLISH_ROOT, secret_path, 'digest.json')
+    if not unique:
+        # 上游抖动/被限流时不要用空列表覆盖已有内容——用户看到的是「上一批」而不是白板。
+        prev = 0
+        try:
+            with open(target, encoding='utf-8') as f:
+                prev = len(json.load(f).get('items') or [])
+        except Exception:
+            pass
+        if prev:
+            print(f'[warn] 本轮 0 条，保留上一份 {prev} 条（{target} 未改动）', file=sys.stderr)
+            return 0
+        print('[warn] 本轮 0 条且无历史内容，仍写入空清单', file=sys.stderr)
+
     payload = {
         'schema': 1,
         'generatedAt': now().isoformat(),
         'items': unique,
         'topics': [t['label'] for t in cfg['topics']],
     }
-    target = os.path.join(PUBLISH_ROOT, secret_path, 'digest.json')
     os.makedirs(os.path.dirname(target), exist_ok=True)
     tmp = target + '.tmp'
     with open(tmp, 'w', encoding='utf-8') as f:
@@ -353,8 +297,6 @@ def main() -> int:
     os.replace(tmp, target)
     os.chmod(target, 0o644)
     print(f'{len(unique)} 条 → {target}')
-    index_path = write_history(os.path.dirname(target), payload)
-    print(f'历史 {HISTORY_DIR}/ ← {index_path}')
     return 0
 
 
