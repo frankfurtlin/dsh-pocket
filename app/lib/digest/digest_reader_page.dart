@@ -58,10 +58,20 @@ class DigestReaderPage extends StatefulWidget {
   static const noticeKey = 'digest.translate.notice';
 
   /// 这一条要打开的地址：只认 http(s) 且带主机名，其余返回 null。
+  ///
+  /// `http` 升到 `https` 再交给 WebView：Android 侧的网络安全配置只给回环
+  /// 地址放行明文（`android/app/src/main/res/xml/network_security_config.xml`），
+  /// 内嵌页拿到 http 只会得到 `net::ERR_CLEARTEXT_NOT_PERMITTED` —— 服务端抓来的
+  /// 链接就有这种（arXiv 一直是 `http://arxiv.org/abs/...`）。站点几乎都同时
+  /// 提供 https；只认明文的站点交给阅读器的「在浏览器打开」这个出口。
   static Uri? uriOf(DigestItem item) {
     final uri = Uri.tryParse(item.url.trim());
     if (uri == null || uri.host.isEmpty) return null;
-    return uri.scheme == 'http' || uri.scheme == 'https' ? uri : null;
+    return switch (uri.scheme) {
+      'https' => uri,
+      'http' => uri.replace(scheme: 'https', port: uri.hasPort && uri.port != 80 ? uri.port : null),
+      _ => null,
+    };
   }
 
   /// 顶栏第二行：来源 · 日期，缺哪个就只写另一个（都没有时是空串）。

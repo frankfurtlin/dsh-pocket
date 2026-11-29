@@ -6081,6 +6081,8 @@
   "webReopen": "Reopen",
   "webPageNotOpened": "Couldn’t open the page",
   "webCheckConnection": "Check your network or engine status and try again",
+  "webSiteSlow": "Still opening",
+  "webSiteNotEmbeddable": "This site didn’t open here (it may need a proxy, or not allow embedding). You can open it in your browser.",
   "webTargetSessionMissing": "Couldn’t find this chat in DSH Web. You’re on the home page.",
   "webTargetNotLoaded": "DSH Web hasn’t finished loading",
   "webTargetSettingsMissing": "Couldn’t find these settings. You may need to sign in or enable the plugin.",

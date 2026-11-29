@@ -20270,6 +20270,12 @@ class L10nZh extends L10n {
   String get webCheckConnection => '检查网络或引擎状态后再试';
 
   @override
+  String get webSiteSlow => '打开得有点慢';
+
+  @override
+  String get webSiteNotEmbeddable => '这个站点没能在这里打开（可能需要代理，或不允许内嵌）· 可以在浏览器打开';
+
+  @override
   String get webTargetSessionMissing => '网页版里没找到这个对话，已停在首页';
 
   @override

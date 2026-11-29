@@ -225,6 +225,14 @@ abstract final class WebChromeMetrics {
   /// Bottom inset while the system reports none and the keyboard is down:
   /// some ROMs (vivo in landscape) draw the gesture handle without an inset.
   static const gestureFloor = 12.0;
+
+  /// Another site's first screen that is still out after this long says so,
+  /// with the way out to the browser: a host the network cannot reach (or one
+  /// that refuses to be framed) leaves the WebView white for a minute or more
+  /// — Chromium's own network timeouts — and a blank page reads as a bug.
+  /// One-shot per load; nothing runs while a page is on screen. DSH Web never
+  /// takes it (its page is the app's own and the bar already reports it).
+  static const slowLoadAfter = Duration(seconds: 8);
 }
 
 /// Where a page's content sits and how much room the app's controls take,
@@ -664,6 +672,16 @@ class _WebViewPageState extends State<WebViewPage> {
   /// unusable and the page says so until it is reopened.
   bool _gone = false;
 
+  /// The page's first screen is settled: it loaded, or it failed
+  /// ([_error]). Later loads (a link inside the page) never bring the
+  /// starting cover back.
+  bool _firstLoadDone = false;
+
+  /// The first screen is still out after [WebChromeMetrics.slowLoadAfter]:
+  /// say so instead of leaving a white page ([_loadingCover]).
+  bool _slow = false;
+  Timer? _slowTimer;
+
   /// Each reopen is a new WebView (a new platform view).
   int _generation = 0;
 
@@ -689,7 +707,26 @@ class _WebViewPageState extends State<WebViewPage> {
     _error = null;
     _appliedInsets = null;
     _sidebarOpen = false;
+    _firstLoadDone = false;
+    _startSlowTimer();
     unawaited(_setUp(controller));
+  }
+
+  /// The page's first screen is still out: what [_loadingCover] reports.
+  bool get _pending => _loading && !_firstLoadDone && !_gone && _error == null;
+
+  /// One shot per attempt: if the first screen is not settled by then, the
+  /// cover turns into the explanation and the browser way out. Nothing runs
+  /// while a page is on screen (or once it reported), and DSH Web — the app's
+  /// own page — never takes it.
+  void _startSlowTimer() {
+    _slowTimer?.cancel();
+    _slow = false;
+    if (widget.dshWeb) return;
+    _slowTimer = Timer(WebChromeMetrics.slowLoadAfter, () {
+      if (!mounted || !_pending) return;
+      setState(() => _slow = true);
+    });
   }
 
   Future<void> _setUp(WebViewController controller) async {
@@ -714,6 +751,12 @@ class _WebViewPageState extends State<WebViewPage> {
             onPageStarted: (_) {
               if (!mounted || _gone || controller != _controller) return;
               _files.invalidate();
+              // A new attempt after a failure starts over: cover and its
+              // slow-load note again, not a second blank wait.
+              if (_error != null) {
+                _firstLoadDone = false;
+                _startSlowTimer();
+              }
               _set(() {
                 _loading = true;
                 _error = null;
@@ -725,6 +768,8 @@ class _WebViewPageState extends State<WebViewPage> {
             },
             onPageFinished: (_) {
               if (!mounted || _gone || controller != _controller) return;
+              _firstLoadDone = true;
+              _slowTimer?.cancel();
               _set(() => _loading = false);
               _appliedInsets = null;
               _applyInsets();
@@ -746,6 +791,10 @@ class _WebViewPageState extends State<WebViewPage> {
                 );
               }
               if (error.isForMainFrame ?? true) {
+                // The WebView is showing its own error page: the first
+                // screen is settled (as far as this page is concerned).
+                _firstLoadDone = true;
+                _slowTimer?.cancel();
                 _set(() {
                   _loading = false;
                   _error = error.description;
@@ -779,6 +828,7 @@ class _WebViewPageState extends State<WebViewPage> {
   void _onRendererGone(bool crashed) {
     if (_gone || !mounted) return;
     _files.invalidate();
+    _slowTimer?.cancel();
     setState(() {
       _gone = true;
       _loading = false;
@@ -1053,6 +1103,7 @@ class _WebViewPageState extends State<WebViewPage> {
   void dispose() {
     widget.link?._detach(this);
     _keyboardRest?.cancel();
+    _slowTimer?.cancel();
     _files.dispose();
     _guard.dispose();
     _lifecycle.dispose();
@@ -1163,6 +1214,12 @@ class _WebViewPageState extends State<WebViewPage> {
                     ),
                   ),
                 ),
+              // Another site's first screen, still out: a white WebView with
+              // only the 2dp bar above reads as「打不开」. A spinner at once,
+              // and after [WebChromeMetrics.slowLoadAfter] the reason and the
+              // way out. Under the caller's overlay, so a reader's own view of
+              // the page stays on top.
+              if (!widget.dshWeb && _pending) Positioned.fill(child: _loadingCover(context)),
               // A caller's view of what the page holds (the digest reader's
               // translations), over the page but under the controls.
               if (widget.overlay case final overlay?) Positioned.fill(child: overlay),
@@ -1193,7 +1250,13 @@ class _WebViewPageState extends State<WebViewPage> {
                         padding.right,
                         insets.layerBottom + shrink,
                       ),
-                      child: _LoadError(detail: error, onRetry: () => unawaited(_controller.loadRequest(widget.url))),
+                      child: _LoadError(
+                        detail: error,
+                        onRetry: () => unawaited(_controller.loadRequest(widget.url)),
+                        // Another site: the page may simply refuse to be
+                        // framed (or be unreachable). Offer the browser.
+                        onOpenExternal: widget.allowOpenExternal ? () => unawaited(_openExternal()) : null,
+                      ),
                     ),
                   ),
                 ),
@@ -1217,6 +1280,38 @@ class _WebViewPageState extends State<WebViewPage> {
               },
             ],
           ),
+        ),
+      ),
+    );
+  }
+
+  /// Another site's first screen while it is still out: a spinner, and after
+  /// [WebChromeMetrics.slowLoadAfter] what may be wrong plus the way out to
+  /// the browser. The page never sits as a blank white rectangle.
+  Widget _loadingCover(BuildContext context) {
+    final l10n = context.l10n;
+    if (!_slow) {
+      return const Center(
+        child: SizedBox.square(dimension: 28, child: CircularProgressIndicator(strokeWidth: 2.5)),
+      );
+    }
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(vertical: 24),
+        child: EmptyView(
+          icon: AppIcons.browser,
+          title: l10n.webSiteSlow,
+          message: l10n.webSiteNotEmbeddable,
+          action: widget.allowOpenExternal
+              ? OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 44),
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                  ),
+                  onPressed: () => unawaited(_openExternal()),
+                  child: Text(l10n.webOpenInBrowser),
+                )
+              : null,
         ),
       ),
     );
@@ -1420,13 +1515,18 @@ class RendererGone extends StatelessWidget {
   }
 }
 
-/// The page didn't load: one line, one button, and the WebView's own
-/// error text behind 「详情」.
+/// The page didn't load: one line, the way out (retry, and for another site
+/// the browser), and the WebView's own error text behind 「详情」.
 class _LoadError extends StatefulWidget {
-  const _LoadError({required this.detail, required this.onRetry});
+  const _LoadError({required this.detail, required this.onRetry, this.onOpenExternal});
 
   final String detail;
   final VoidCallback onRetry;
+
+  /// Another site that may not allow being framed, or that this network
+  /// cannot reach: the browser is the way out (the digest reader). Null for
+  /// DSH Web — its own page is reachable exactly when the host is.
+  final VoidCallback? onOpenExternal;
 
   @override
   State<_LoadError> createState() => _LoadErrorState();
@@ -1438,6 +1538,7 @@ class _LoadErrorState extends State<_LoadError> {
   @override
   Widget build(BuildContext context) {
     final colors = DshColors.of(context);
+    final external = widget.onOpenExternal;
     return Center(
       child: SingleChildScrollView(
         padding: const EdgeInsets.symmetric(vertical: 24),
@@ -1447,11 +1548,26 @@ class _LoadErrorState extends State<_LoadError> {
             EmptyView(
               icon: AppIcons.offline,
               title: context.l10n.webPageNotOpened,
-              message: context.l10n.webCheckConnection,
-              action: FilledButton(
-                style: FilledButton.styleFrom(minimumSize: const Size(120, 44)),
-                onPressed: widget.onRetry,
-                child: Text(context.l10n.commonRetry),
+              // 自己的网页版：查网络 / 引擎；别人的网页：站点可能不让内嵌、或者
+              // 这个网络到不了，说清楚并给出「在浏览器打开」。
+              message: external == null ? context.l10n.webCheckConnection : context.l10n.webSiteNotEmbeddable,
+              action: Wrap(
+                spacing: 12,
+                runSpacing: 8,
+                alignment: WrapAlignment.center,
+                children: [
+                  FilledButton(
+                    style: FilledButton.styleFrom(minimumSize: const Size(120, 44)),
+                    onPressed: widget.onRetry,
+                    child: Text(context.l10n.commonRetry),
+                  ),
+                  if (external != null)
+                    OutlinedButton(
+                      style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44)),
+                      onPressed: external,
+                      child: Text(context.l10n.webOpenInBrowser),
+                    ),
+                ],
               ),
             ),
             if (widget.detail.trim().isNotEmpty) ...[

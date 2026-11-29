@@ -36622,6 +36622,18 @@ abstract class L10n {
   /// **'检查网络或引擎状态后再试'**
   String get webCheckConnection;
 
+  /// No description provided for @webSiteSlow.
+  ///
+  /// In zh, this message translates to:
+  /// **'打开得有点慢'**
+  String get webSiteSlow;
+
+  /// No description provided for @webSiteNotEmbeddable.
+  ///
+  /// In zh, this message translates to:
+  /// **'这个站点没能在这里打开（可能需要代理，或不允许内嵌）· 可以在浏览器打开'**
+  String get webSiteNotEmbeddable;
+
   /// No description provided for @webTargetSessionMissing.
   ///
   /// In zh, this message translates to:

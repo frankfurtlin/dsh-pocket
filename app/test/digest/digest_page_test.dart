@@ -5,6 +5,7 @@ import 'dart:convert';
 
 import 'package:dsh_app/digest/digest_api.dart';
 import 'package:dsh_app/digest/digest_page.dart';
+import 'package:dsh_app/digest/digest_tile.dart';
 import 'package:dsh_app/l10n/l10n.dart';
 import 'package:dsh_app/ui/theme/theme.dart';
 import 'package:flutter/material.dart';
@@ -14,6 +15,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const _channel = MethodChannel('top.frankfurtlin.dshfusion/digest');
+
+/// 一部 360×800 的手机（AppPage 的左右留白在这一档是 0，页面自己的栅格
+/// 才是唯一的左右内边距）。
+const _phone = Size(1080, 2400);
+const _dpr = 3.0;
 
 /// 首次读到的缓存：一条，开关是关着的。
 Map<String, Object?> _cached() => {
@@ -71,6 +77,9 @@ void main() {
   });
 
   Future<void> pumpPage(WidgetTester tester) async {
+    tester.view.physicalSize = _phone;
+    tester.view.devicePixelRatio = _dpr;
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(
       ProviderScope(
         child: MaterialApp(
@@ -93,6 +102,24 @@ void main() {
     expect(tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value, isFalse);
     // 根路由：不摆一个按了没反应的后退键（push 上来时才有）。
     expect(find.byTooltip(lookupL10n(AppLocale.zhCN).commonBack), findsNothing);
+  });
+
+  testWidgets('the switch row starts on the same column as the item cards', (tester) async {
+    // 这一页是根内容，AppPage 在手机宽度上不给左右内边距；留白归这一页自己
+    // （AppSpace.gutter）。开关行和卡片必须从同一条竖线开始，否则开关行就贴着
+    // 屏幕边（真机反馈）。
+    await pumpPage(tester);
+
+    final row = tester.getTopLeft(
+      find.descendant(of: find.byType(SwitchListTile), matching: find.text(lookupL10n(AppLocale.zhCN).digestPushTitle)),
+    );
+    final card = tester.getTopLeft(
+      find.descendant(of: find.byType(DigestTile), matching: find.text('缓存里的这一条')),
+    );
+
+    expect(row.dx, card.dx, reason: '开关行和卡片要同一条竖线');
+    expect(row.dx, AppSpace.gutter, reason: '左右内边距就是项目的页面栅格');
+    expect(card.dx, AppSpace.gutter);
   });
 
   testWidgets('refresh brings the new items and leaves the switch alone', (tester) async {

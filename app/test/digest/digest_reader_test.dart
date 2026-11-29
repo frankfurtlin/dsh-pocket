@@ -62,9 +62,13 @@ Widget _app(Widget home) => MaterialApp(
 class _FakeWebViewPlatform extends WebViewPlatform {
   _FakeController? controller;
 
+  /// 新控制器要不要自己回「加载完成」。关掉它，页面就停在一屏空白 + 加载中
+  /// 那一帧 —— 真机上网络卡住时的样子。
+  bool autoFinish = true;
+
   @override
   PlatformWebViewController createPlatformWebViewController(PlatformWebViewControllerCreationParams params) =>
-      controller = _FakeController(params);
+      controller = _FakeController(params)..autoFinish = autoFinish;
 
   @override
   PlatformNavigationDelegate createPlatformNavigationDelegate(PlatformNavigationDelegateCreationParams params) =>
@@ -91,11 +95,19 @@ class _FakeController extends PlatformWebViewController {
     this.delegate = delegate as _FakeNavigationDelegate;
   }
 
+  /// 让假的平台自己把「加载完成」回给页面；关掉它就能停在「一直加载中」
+  /// 那一帧（真机上网络卡住就是那样）。
+  bool autoFinish = true;
+
   @override
   Future<void> loadRequest(LoadRequestParams params) async {
     loads.add(params.uri);
-    // 主框架加载完成：页面收起加载条，测试里的 pumpAndSettle 也停得下来。
-    scheduleMicrotask(() => delegate?.finished?.call(params.uri.toString()));
+    // 真的 WebView 会先报 onPageStarted，再报加载完成：页面收起加载条、错误页
+    // 让位，测试里的 pumpAndSettle 也停得下来。
+    scheduleMicrotask(() {
+      delegate?.started?.call(params.uri.toString());
+      if (autoFinish) delegate?.finished?.call(params.uri.toString());
+    });
   }
 
   @override
@@ -136,13 +148,14 @@ class _FakeNavigationDelegate extends PlatformNavigationDelegate {
   _FakeNavigationDelegate(super.params) : super.implementation();
 
   PageEventCallback? finished;
+  PageEventCallback? started;
   WebResourceErrorCallback? failed;
 
   @override
   Future<void> setOnNavigationRequest(NavigationRequestCallback onNavigationRequest) async {}
 
   @override
-  Future<void> setOnPageStarted(PageEventCallback onPageStarted) async {}
+  Future<void> setOnPageStarted(PageEventCallback onPageStarted) async => started = onPageStarted;
 
   @override
   Future<void> setOnPageFinished(PageEventCallback onPageFinished) async => finished = onPageFinished;
@@ -310,6 +323,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     launched.clear();
     fake.controller = null;
+    fake.autoFinish = true;
     savedOverrides = HttpOverrides.current;
     messenger.setMockMethodCallHandler(_launchChannel, (call) async {
       if (call.method == 'launch') launched.add((call.arguments as Map).cast<String, Object?>());
@@ -331,9 +345,82 @@ void main() {
     expect(DigestReaderPage.uriOf(_item(url: 'file:///etc/passwd')), isNull);
     expect(DigestReaderPage.uriOf(_item(url: 'https://')), isNull);
 
+    expect(DigestReaderPage.uriOf(_item(url: 'http://arxiv.org/abs/2611.34813v1')), Uri.parse('https://arxiv.org/abs/2611.34813v1'));
+    // 显式 :80 丢掉（https 上的 80 是错的端口），别的端口照留。
+    expect(DigestReaderPage.uriOf(_item(url: 'http://example.com:80/x')), Uri.parse('https://example.com/x'));
+    expect(DigestReaderPage.uriOf(_item(url: 'http://example.com:8080/x')), Uri.parse('https://example.com:8080/x'));
+
     expect(DigestReaderPage.subtitleOf(_item()), 'arXiv · 2026-11-29');
     expect(DigestReaderPage.subtitleOf(_item(source: '')), '2026-11-29');
     expect(DigestReaderPage.subtitleOf(_item(source: '', publishedAt: '')), isEmpty);
+  });
+
+  testWidgets('the reader really asks the web view for its url, once', (tester) async {
+    await tester.pumpWidget(_app(DigestReaderPage(item: _item())));
+    await tester.pumpAndSettle();
+
+    // 这条守的是阅读器的骨头：WebViewPage 挂了三个可选钩子（顶栏动作、译文层、
+    // controller 回调），钩子在不在这条路上都得把地址真的交给 WebView。
+    expect(fake.controller?.loads, [Uri.parse(_url)], reason: '进阅读器后 loadRequest 必须发出，且只有一条');
+    expect(fake.controller?.loads.single.toString(), _url);
+  });
+
+  testWidgets('an http entry is opened over https in the reader', (tester) async {
+    // 服务端抓来的链接有明文 http（arXiv 一直是 http://arxiv.org/abs/…），而
+    // Android 的网络安全配置只给回环地址放行明文：直接塞给 WebView 只会得到
+    // net::ERR_CLEARTEXT_NOT_PERMITTED（真机日志）。所以阅读器升到 https。
+    const url = 'http://arxiv.org/abs/2611.34813v1';
+    await tester.pumpWidget(_app(DigestReaderPage(item: _item(url: url))));
+    await tester.pumpAndSettle();
+
+    expect(tester.widget<WebViewPage>(find.byType(WebViewPage)).url, Uri.parse('https://arxiv.org/abs/2611.34813v1'));
+    expect(fake.controller?.loads, [Uri.parse('https://arxiv.org/abs/2611.34813v1')]);
+  });
+
+  testWidgets('a page that never arrives says so, and offers the browser', (tester) async {
+    // 站点被墙 / 不让内嵌时，Chromium 自己的网络超时要一分多钟才报错；在那之前
+    // 不能是一屏白。先转圈，过了 slowLoadAfter 换成能读的一句话和出口。
+    fake.autoFinish = false;
+    await tester.pumpWidget(_app(DigestReaderPage(item: _item())));
+    await tester.pump();
+
+    expect(fake.controller?.loads, [Uri.parse(_url)], reason: '加载真的在跑，只是没有结果');
+    expect(find.byType(CircularProgressIndicator), findsWidgets, reason: '头几秒是转圈，不是空白');
+    expect(find.text(zh.webSiteSlow), findsNothing);
+
+    await tester.pump(WebChromeMetrics.slowLoadAfter);
+    await tester.pump();
+    expect(find.text(zh.webSiteSlow), findsOneWidget);
+    expect(find.text(zh.webSiteNotEmbeddable), findsOneWidget);
+
+    await tester.tap(find.text(zh.webOpenInBrowser));
+    await tester.pump();
+    expect(launched.single['url'], _url, reason: '卡住时页面上的出口能直接把浏览器拉起来');
+    expect(fake.controller?.loads, [Uri.parse(_url)], reason: '不会被「在浏览器打开」带着再加载一次');
+  });
+
+  testWidgets('a retry after a failure starts from the loading cover again', (tester) async {
+    await tester.pumpWidget(_app(DigestReaderPage(item: _item())));
+    await tester.pumpAndSettle();
+
+    // 第一次失败：错误页。「重试」再打一次，而这一次又迟迟没有结果 —— 不能
+    // 从错误页直接跳回一屏白（错误页刚消失、新结果还没来那一段）。
+    fake.controller!.autoFinish = false;
+    fake.controller?.delegate?.failed?.call(
+      const WebResourceError(errorCode: -2, description: 'net::ERR_CONNECTION_CLOSED', isForMainFrame: true),
+    );
+    await tester.pump();
+    expect(find.text(zh.webPageNotOpened), findsOneWidget);
+
+    await tester.tap(find.text(zh.commonRetry));
+    await tester.pump();
+    expect(fake.controller?.loads, [Uri.parse(_url), Uri.parse(_url)], reason: '重试是再发一次同样的地址');
+    expect(find.text(zh.webPageNotOpened), findsNothing);
+    expect(find.byType(CircularProgressIndicator), findsWidgets, reason: '重试后先回到转圈，不是白屏');
+
+    await tester.pump(WebChromeMetrics.slowLoadAfter);
+    await tester.pump();
+    expect(find.text(zh.webSiteSlow), findsOneWidget);
   });
 
   testWidgets('a card opens the reader in the app, never the system browser', (tester) async {
@@ -422,9 +509,15 @@ void main() {
     );
     await tester.pump();
     expect(find.text(zh.webPageNotOpened), findsOneWidget);
+    // 别人的网页：「检查网络或引擎状态」这种话没用，要说清可能是站点不让内嵌 /
+    // 这个网络到不了，并且把出口摆在页面上。
+    expect(find.text(zh.webSiteNotEmbeddable), findsOneWidget);
+    expect(find.text(zh.webCheckConnection), findsNothing);
+    // 顶栏那个出口还在。
+    expect(find.byTooltip(zh.webOpenInBrowser), findsOneWidget);
 
-    // 错误页只盖住页面本身；顶栏的「在浏览器打开」还在，且仍然可用。
-    await tester.tap(find.byTooltip(zh.webOpenInBrowser));
+    // 错误页自己的「在浏览器打开」也真的把系统浏览器拉起来。
+    await tester.tap(find.text(zh.webOpenInBrowser));
     await tester.pump();
     expect(launched.single['url'], _url);
     expect(launched.single['useWebView'], isFalse, reason: '走的是系统浏览器，不是内嵌页');

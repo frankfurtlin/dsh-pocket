@@ -129,7 +129,9 @@ class _BatchTile extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: theme.textTheme.bodySmall,
             ),
-      childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+      // 卡片自己不带左右内边距（见 [DigestTile]），这里的 24 补回它原来那层
+      // 12：ListView 的 8 + 24 = 32，和改之前卡片文字的位置一样。
+      childrenPadding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
       children: [
         FutureBuilder<List<DigestItem>>(
           future: load(),

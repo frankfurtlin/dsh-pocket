@@ -22655,6 +22655,13 @@ class L10nEn extends L10n {
       'Check your network or engine status and try again';
 
   @override
+  String get webSiteSlow => 'Still opening';
+
+  @override
+  String get webSiteNotEmbeddable =>
+      'This site didn’t open here (it may need a proxy, or not allow embedding). You can open it in your browser.';
+
+  @override
   String get webTargetSessionMissing =>
       'Couldn’t find this chat in DSH Web. You’re on the home page.';
 

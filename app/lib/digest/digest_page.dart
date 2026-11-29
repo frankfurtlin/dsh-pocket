@@ -142,28 +142,37 @@ class _DigestPageState extends State<DigestPage> {
               child: Center(child: CircularProgressIndicator()),
             )
           else
-            SliverList.list(
-              children: [
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  value: _snapshot.enabled,
-                  onChanged: _toggle,
-                  title: Text(l10n.digestPushTitle),
-                  subtitle: Text(l10n.digestPushSubtitle),
-                ),
-                if (_error != null)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: Text(l10n.digestError, style: Theme.of(context).textTheme.bodySmall),
+            // 这一页是根内容，[AppPage] 的 slivers 只在宽窗口里居中、手机上
+            // 左右是 0（`AppPage.sideFor`），所以内容自己留出项目的页面栅格
+            // [AppSpace.gutter]。开关行和条目卡片都在这一层里，左右同宽
+            // （卡片自己的左右内边距因此是 0，见 [DigestTile]）。
+            SliverPadding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.gutter),
+              sliver: SliverList.list(
+                children: [
+                  // 左右留白由上面那层 SliverPadding 给；这里再给就是双份，
+                  // 开关行会比卡片多缩进一截。
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    value: _snapshot.enabled,
+                    onChanged: _toggle,
+                    title: Text(l10n.digestPushTitle),
+                    subtitle: Text(l10n.digestPushSubtitle),
                   ),
-                if (_snapshot.items.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 40),
-                    child: EmptyView(title: l10n.digestEmptyTitle, message: l10n.digestEmptyDetail),
-                  )
-                else
-                  for (final item in _snapshot.items) DigestTile(item: item),
-              ],
+                  if (_error != null)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: Text(l10n.digestError, style: Theme.of(context).textTheme.bodySmall),
+                    ),
+                  if (_snapshot.items.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 40),
+                      child: EmptyView(title: l10n.digestEmptyTitle, message: l10n.digestEmptyDetail),
+                    )
+                  else
+                    for (final item in _snapshot.items) DigestTile(item: item),
+                ],
+              ),
             ),
         ],
       ),

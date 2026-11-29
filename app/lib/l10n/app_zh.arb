@@ -12369,6 +12369,8 @@
   "webReopen": "重新打开",
   "webPageNotOpened": "页面没有打开",
   "webCheckConnection": "检查网络或引擎状态后再试",
+  "webSiteSlow": "打开得有点慢",
+  "webSiteNotEmbeddable": "这个站点没能在这里打开（可能需要代理，或不允许内嵌）· 可以在浏览器打开",
   "webTargetSessionMissing": "网页版里没找到这个对话，已停在首页",
   "webTargetNotLoaded": "网页版没有加载完成",
   "webTargetSettingsMissing": "没找到这页设置，可能需要先登录或开启对应插件",
