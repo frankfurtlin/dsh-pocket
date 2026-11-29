@@ -281,6 +281,7 @@ class _FakeTranslateApi implements PocketTranslateApi {
     List<String> texts, {
     required String targetLanguage,
     void Function(int done, int total)? onProgress,
+    PocketTranslatePartial? onPartial,
   }) async {
     calls.add(List.of(texts));
     targets.add(targetLanguage);
@@ -303,6 +304,17 @@ class _FakeTranslateApi implements PocketTranslateApi {
       failure: failed.isEmpty ? null : PocketTranslateFailure.rejected,
     );
   }
+}
+
+/// 假主机那一头的线上调用：记下每一批发出去的原文，并把第一批之后的批次卡住
+/// ——真机上第二批要跑很久，而第一批的结果应该先上屏。
+class FakeTranslateWire {
+  final batches = <List<String>>[];
+
+  /// 设了它就卡在这一批上（第一批永远照常回来，进度才能像真机那样走到中途）。
+  Completer<void>? hold;
+
+  Completer<void>? gateOf(int batch) => batch <= 1 ? null : hold;
 }
 
 void main() {
@@ -621,6 +633,116 @@ void main() {
       // 那句话只出现一次，已经记住了。
       final prefs = await SharedPreferences.getInstance();
       expect(prefs.getBool(DigestReaderPage.noticeKey), isTrue);
+    });
+
+    /// 真机那条路的假主机：切段 / 分批都走真的 [HostPocketTranslateApi]，只把
+    /// 那两次线上调用换掉。
+    ///
+    /// claude.com 那篇文章 60 段，一批上限 32 段：第一批回来时进度就到 32/60，
+    /// 第二批还在主机上。这里把上限压到 2 段，形状一样。
+    HostPocketTranslateApi twoPerBatch(FakeTranslateWire wire) {
+      Future<Object?> call(String endpoint, Map<String, Object?> args, [Duration? timeout]) async {
+        if (endpoint == 'pocketTranslate/limits') {
+          return <String, Object?>{
+            'available': true,
+            'maxTexts': 2,
+            'maxTotalChars': 40000,
+            'maxTextChars': 4000,
+          };
+        }
+        final texts = (args['texts'] as List).cast<String>();
+        wire.batches.add(texts);
+        await wire.gateOf(wire.batches.length)?.future;
+        return [for (final text in texts) '译：$text'];
+      }
+
+      return HostPocketTranslateApi(call);
+    }
+
+    testWidgets('paragraphs the host has already sent are on screen while the rest is still translating', (
+      tester,
+    ) async {
+      // 真机上卡在这一帧：进度走到 32/60（第一批回来了），正文区一个字都没有，
+      // 因为阅读器只认「整篇翻完」那一个结果。这里断言已经回来的两段能读到。
+      SharedPreferences.setMockInitialValues({DigestReaderPage.noticeKey: true});
+      final wire = FakeTranslateWire()..hold = Completer<void>();
+      await tester.pumpWidget(
+        _app(
+          DigestReaderPage(
+            item: _item(),
+            translateApi: twoPerBatch(wire),
+            bodyTextProvider: () async => '第一段\n\n第二段\n\n第三段',
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text(zh.digestTranslate));
+      for (var frame = 0; frame < 8; frame++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+
+      // 第一批（两段）已经回到手机上：这两段必须已经能读到，进度说 2/3。
+      expect(inView(find.text(zh.digestTranslateProgress(2, 3))), findsOneWidget);
+      expect(find.textContaining('译：第一段'), findsOneWidget);
+      expect(find.textContaining('译：第二段'), findsOneWidget);
+      expect(find.textContaining('译：第三段'), findsNothing, reason: '第三段还在路上，不能先拿原文冒充译文');
+      // 不是「有字但布局成 0 高」：那和空白是同一个画面。
+      final first = tester.getRect(find.textContaining('译：第一段'));
+      expect(first.width, greaterThan(0));
+      expect(first.height, greaterThan(0));
+
+      wire.hold!.complete();
+      await tester.pumpAndSettle();
+      expect(find.textContaining('译：第三段'), findsOneWidget);
+      expect(
+        inView(find.text(zh.digestTranslateProgress(3, 3))),
+        findsNothing,
+        reason: '翻完了就不必一直占着进度那一行',
+      );
+    });
+
+    testWidgets('switching to 原文 and back mid-run still shows the translated paragraphs', (tester) async {
+      // 翻译还在跑时回网页看一眼再切回来：译文层是重新建的一层，不能只有第一次
+      // 进入时有字。
+      SharedPreferences.setMockInitialValues({DigestReaderPage.noticeKey: true});
+      final wire = FakeTranslateWire()..hold = Completer<void>();
+      final api = twoPerBatch(wire);
+      await tester.pumpWidget(
+        _app(
+          DigestReaderPage(
+            item: _item(),
+            translateApi: api,
+            bodyTextProvider: () async => '第一段\n\n第二段\n\n第三段',
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text(zh.digestTranslate));
+      // 翻译跑着的时候顶栏的转圈一直在排帧，pumpAndSettle 会把假时钟推到通话
+      // 超时，只能按帧推。
+      for (var frame = 0; frame < 8; frame++) {
+        await tester.pump(const Duration(milliseconds: 20));
+      }
+      expect(find.textContaining('译：第一段'), findsOneWidget);
+
+      await tester.tap(inView(find.text(zh.digestTranslateOriginal)));
+      await tester.pump(const Duration(milliseconds: 20));
+      expect(find.byType(DigestTranslationView), findsNothing);
+
+      await tester.tap(find.text(zh.digestTranslate));
+      await tester.pump(const Duration(milliseconds: 20));
+      expect(find.byType(DigestTranslationView), findsOneWidget);
+      expect(find.textContaining('译：第一段'), findsOneWidget);
+      expect(find.textContaining('译：第二段'), findsOneWidget, reason: '切回来是重新建的一层，也要有字');
+      expect(wire.batches, hasLength(2), reason: '切回原文不该把翻译再发一遍');
+
+      wire.hold!.complete();
+      for (var frame = 0; frame < 8; frame++) {
+        await tester.pump(const Duration(milliseconds: 20));
+      }
+      expect(find.textContaining('译：第三段'), findsOneWidget);
     });
 
     testWidgets('the first tap reads document.body.innerText from the page itself', (tester) async {

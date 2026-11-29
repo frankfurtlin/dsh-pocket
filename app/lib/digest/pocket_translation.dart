@@ -160,7 +160,16 @@ class PocketTranslation {
   final int maxParagraphs;
 
   /// 翻一页正文；[onProgress] 报「已译 done / 共 total 段」。
-  Future<PocketTranslationRun> run(String body, {void Function(int done, int total)? onProgress}) async {
+  ///
+  /// [onPartial] 是「翻到一半能给屏的东西」：每有一批结果回来，就把已经译出来的
+  /// 那几段按原文顺序拼成一份 [PocketTranslationRun] 交出去（还没回来的段不在
+  /// 里面——别拿原文冒充译文）。一篇 60 段的文章第一批回来就有字可读，不用等
+  /// 第二批跑完；否则真机上就是「进度 32/60、正文一片空白」。
+  Future<PocketTranslationRun> run(
+    String body, {
+    void Function(int done, int total)? onProgress,
+    void Function(PocketTranslationRun run)? onPartial,
+  }) async {
     final split = splitBodyParagraphs(body, maxParagraphs: maxParagraphs);
     final paragraphs = split.paragraphs;
     if (paragraphs.isEmpty) {
@@ -174,7 +183,29 @@ class PocketTranslation {
         if (cached[index] == null) index,
     ];
     final hits = paragraphs.length - missing.length;
+    // 已经有译文（缓存命中或这一批刚回来）的段。
+    final ready = <int>{
+      for (var index = 0; index < paragraphs.length; index++)
+        if (cached[index] != null) index,
+    };
+
+    /// 把「已经有译文的段」按原文顺序拼成一份能直接渲染的结果。
+    void publish() {
+      if (onPartial == null || ready.isEmpty) return;
+      final order = [for (var index = 0; index < paragraphs.length; index++) if (ready.contains(index)) index];
+      onPartial(
+        PocketTranslationRun(
+          paragraphs: [for (final index in order) paragraphs[index]],
+          texts: [for (final index in order) texts[index]],
+          cached: order.where((index) => cached[index] != null).length,
+          // 截断与否由整次调用结束时的那份结果来说：半路上说「只译了前 N 段」，
+          // 读起来像已经放弃了。
+        ),
+      );
+    }
+
     onProgress?.call(hits, paragraphs.length);
+    publish();
     if (missing.isEmpty) {
       return PocketTranslationRun(paragraphs: paragraphs, texts: texts, cached: hits, truncated: split.truncated);
     }
@@ -185,13 +216,24 @@ class PocketTranslation {
         [for (final index in missing) paragraphs[index]],
         targetLanguage: targetLanguage,
         onProgress: (done, _) => onProgress?.call(hits + done, paragraphs.length),
+        // 主机逐条回来的译文先落进 texts，再把「到现在为止能读的」交出去。
+        onPartial: (partial) {
+          for (var at = 0; at < missing.length && at < partial.length; at++) {
+            final text = partial[at];
+            if (text == null) continue;
+            ready.add(missing[at]);
+            texts[missing[at]] = text;
+          }
+          publish();
+        },
       );
     } on PocketTranslateException catch (error) {
-      // 插件不可用（或压根连不上）：整页失败，一段都没译。
+      // 插件不可用（或压根连不上）：整页失败，一段都没译。已经靠缓存 / 中途结果
+      // 拿到译文的段不算失败——它们本来就是能读的。
       return PocketTranslationRun(
         paragraphs: paragraphs,
         texts: texts,
-        failed: missing.toSet(),
+        failed: {for (final index in missing) if (!ready.contains(index)) index},
         cached: hits,
         failure: error.failure,
         truncated: split.truncated,

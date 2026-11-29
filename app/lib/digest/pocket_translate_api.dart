@@ -188,6 +188,12 @@ BodyText splitBodyParagraphs(String body, {int maxParagraphs = 60}) {
   return BodyText(paragraphs: paragraphs, truncated: false);
 }
 
+/// 中途结果：与入参等长，**还没译完的那条是 null**（原文不算译文，别拿它冒充）。
+///
+/// 一页正文常常要发两批：第一批回来、第二批还在主机上时，进度已经走到一半。
+/// 阅读器靠这个把已经回来的段立刻放上屏，而不是等整篇翻完才第一次有字。
+typedef PocketTranslatePartial = void Function(List<String?> texts);
+
 /// 一次 `translate` 的结果：与入参等长的译文数组 + 失败下标。
 class PocketTranslateResult {
   const PocketTranslateResult({required this.texts, this.failed = const {}, this.failure});
@@ -214,12 +220,17 @@ abstract interface class PocketTranslateApi {
   /// 优先进 `texts` 批量发；单条超长按 `maxTextChars` 切块；条目数 / 总字符超上限
   /// 时再分批，逐批串行。单条失败只影响那一条（批量失败会退成逐条重试来定位）。
   ///
+  /// [onProgress] 报「已译 done / 共 total 条」；[onPartial] 在每批回来时把
+  /// 「到此刻为止译完的条」交出去——两者分开，是因为进度管进度，文字管文字：
+  /// 只有进度没有文字，真机上就是一屏空白加一个数字。
+  ///
   /// 只有「插件不可用」会抛 [PocketTranslateException]；其余失败都落在结果的
   /// [PocketTranslateResult.failed] 里，UI 能把它们逐段标出来。
   Future<PocketTranslateResult> translate(
     List<String> texts, {
     required String targetLanguage,
     void Function(int done, int total)? onProgress,
+    PocketTranslatePartial? onPartial,
   });
 }
 
@@ -263,6 +274,7 @@ class HostPocketTranslateApi implements PocketTranslateApi {
     List<String> texts, {
     required String targetLanguage,
     void Function(int done, int total)? onProgress,
+    PocketTranslatePartial? onPartial,
   }) async {
     if (texts.isEmpty) return const PocketTranslateResult(texts: []);
     final limits = await this.limits();
@@ -294,6 +306,13 @@ class HostPocketTranslateApi implements PocketTranslateApi {
     PocketTranslateFailure? failure;
     var stop = false;
     var cursor = 0;
+    // 每批（以及逐条重试的每一条）回来就报一次：进度和已经译完的文字一起给
+    // 出去，阅读器才能一边翻一边显示。
+    void report() {
+      onProgress?.call(_entriesDone(pieces, translated, texts.length), texts.length);
+      onPartial?.call(_partial(pieces, translated, texts.length));
+    }
+
     while (cursor < pending.length && !stop) {
       final batch = <int>[];
       var chars = 0;
@@ -327,6 +346,8 @@ class HostPocketTranslateApi implements PocketTranslateApi {
             try {
               final one = await _call(pieces, [index], targetLanguage);
               translated[index] = one.single;
+              // 逐条重试每救回一条就先上屏一条：一批 28 条要跑好几分钟。
+              report();
             } on PocketTranslateException catch (single) {
               failure = _worse(failure, single.failure);
               if (single.failure == PocketTranslateFailure.unavailable ||
@@ -339,7 +360,7 @@ class HostPocketTranslateApi implements PocketTranslateApi {
           if (stop) break;
         }
       }
-      onProgress?.call(_entriesDone(pieces, translated, texts.length), texts.length);
+      report();
     }
 
     // 拼回每个条目；任何一块失败就整条保留原文并标出来。
@@ -356,7 +377,7 @@ class HostPocketTranslateApi implements PocketTranslateApi {
       }
       out[entry] = [for (final index in own) '${translated[index]}${pieces[index].$2.suffix}'].join();
     }
-    onProgress?.call(_entriesDone(pieces, translated, texts.length), texts.length);
+    report();
     // 逐条重试全救回来了就不算失败，别让 UI 以为出过事。
     return PocketTranslateResult(texts: out, failed: failed, failure: failed.isEmpty ? null : failure);
   }
@@ -407,6 +428,25 @@ int _entriesLeft(List<(int, TranslationPiece)> pieces, List<String?> translated)
 
 int _entriesDone(List<(int, TranslationPiece)> pieces, List<String?> translated, int total) =>
     total - _entriesLeft(pieces, translated);
+
+/// 到此刻为止逐条拼好的译文：整条的每一块都回来了才给，否则是 null。
+///
+/// 拼一半的译文不上屏（半句话比没有更糟）；失败的那条也不在这里——失败要等
+/// 整次调用结束、确定是「没译出来」而不是「还在路上」才算。
+List<String?> _partial(List<(int, TranslationPiece)> pieces, List<String?> translated, int total) {
+  final complete = List<bool>.filled(total, true);
+  for (var index = 0; index < pieces.length; index++) {
+    if (translated[index] == null) complete[pieces[index].$1] = false;
+  }
+  final out = List<String?>.filled(total, null);
+  for (var index = 0; index < pieces.length; index++) {
+    final entry = pieces[index].$1;
+    if (!complete[entry]) continue;
+    // 块的顺序就是原文顺序，直接往后接。
+    out[entry] = '${out[entry] ?? ''}${translated[index]}${pieces[index].$2.suffix}';
+  }
+  return out;
+}
 
 /// [failure] 与 [next] 里更该报的那个：不可用 / 连不上优先，其次超时，再次被拒。
 PocketTranslateFailure _worse(PocketTranslateFailure? failure, PocketTranslateFailure next) {

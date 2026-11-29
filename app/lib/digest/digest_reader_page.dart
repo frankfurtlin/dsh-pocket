@@ -104,7 +104,14 @@ class _DigestReaderPageState extends State<DigestReaderPage> {
   DigestReadingView _view = DigestReadingView.original;
 
   /// 最近一次翻译的结果；切回原文再切回来不重译。
+  ///
+  /// 翻译跑着的时候它也是「到目前为止的结果」：一批回来就更新一次，已译的段
+  /// 先在屏幕上出现（真机上那篇 60 段的文章，第一批 32 段先能读）。
   PocketTranslationRun? _run;
+
+  /// 这一次翻译已经替用户把译文层打开过了。之后要「原文 / 译文」由用户说了算：
+  /// 读着读着想回网页看一眼，下一个进度不该把他拽回来。
+  bool _opened = false;
 
   int _done = 0;
   int _total = 0;
@@ -231,8 +238,10 @@ class _DigestReaderPageState extends State<DigestReaderPage> {
     final available = _limits?.available == true;
     final translated = _view == DigestReadingView.translation;
     final label = translated ? l10n.digestTranslateOriginal : l10n.digestTranslate;
-    // 还没问清楚主机能不能翻之前也按置灰处理：按下去也发不出去。
-    final onTap = !_translating && available ? () => unawaited(_onAction()) : null;
+    // 翻译跑着的时候也能按：它此时是「回到译文层」的入口——读原文读到一半想看
+    // 已经译出来的那几段，不该被关在网页里等整篇翻完。[_onAction] 不会因此再发
+    // 一次请求。还没问清楚主机能不能翻之前按置灰处理。
+    final onTap = available ? () => unawaited(_onAction()) : null;
     return Tooltip(
       message: available ? label : l10n.digestTranslateUnavailable,
       child: GlassSurface(
@@ -273,9 +282,19 @@ class _DigestReaderPageState extends State<DigestReaderPage> {
 
   void _switchView(DigestReadingView view) {
     if (view == _view) return;
-    setState(() => _view = view);
+    setState(() {
+      _view = view;
+      if (view == DigestReadingView.translation) _opened = true;
+    });
     // 从原文切回译文：已经有结果就直接显示，没有才发请求。
     if (view == DigestReadingView.translation && _run == null) unawaited(_translate());
+  }
+
+  /// 替用户把译文层打开一次，之后不再抢：翻到一半回网页看原文是正常操作。
+  void _openOnce() {
+    if (_opened) return;
+    _opened = true;
+    _view = DigestReadingView.translation;
   }
 
   Future<void> _onAction() async {
@@ -283,7 +302,8 @@ class _DigestReaderPageState extends State<DigestReaderPage> {
       setState(() => _view = DigestReadingView.original);
       return;
     }
-    if (_run != null) {
+    // 已经有结果（哪怕只回来一批），或者翻译正在跑：直接回到译文层，不再发请求。
+    if (_run != null || _translating) {
       setState(() => _view = DigestReadingView.translation);
       return;
     }
@@ -315,6 +335,8 @@ class _DigestReaderPageState extends State<DigestReaderPage> {
     setState(() {
       _translating = true;
       _failure = null;
+      // 新的一次翻译：段落数一出来就把译文层打开，让进度可见。
+      _opened = false;
     });
     final started = DateTime.now();
     try {
@@ -335,8 +357,14 @@ class _DigestReaderPageState extends State<DigestReaderPage> {
                 _done = done;
                 _total = total;
                 // 段落数一出来就把译文层打开：翻译要跑一会儿，得先看见进度。
-                if (total > 0) _view = DigestReadingView.translation;
+                if (total > 0) _openOnce();
               });
+            },
+            // 已回来的段先上屏：60 段分两批发，第一批回来就得有字读，不能等
+            // 整篇翻完（那要几分钟，屏幕上只有一个数字）。
+            onPartial: (partial) {
+              if (!mounted) return;
+              setState(() => _run = partial);
             },
           );
       if (!mounted) return;
@@ -345,7 +373,7 @@ class _DigestReaderPageState extends State<DigestReaderPage> {
         _done = run.paragraphs.length - run.failed.length;
         _total = run.paragraphs.length;
         _failure = _failureOf(run);
-        _view = DigestReadingView.translation;
+        _openOnce();
       });
       PocketLog.instance.log('digest_translate', {
         'paragraphs': run.paragraphs.length,
@@ -358,7 +386,7 @@ class _DigestReaderPageState extends State<DigestReaderPage> {
       if (!mounted) return;
       setState(() {
         _failure = _failureText(error.failure);
-        _view = DigestReadingView.translation;
+        _openOnce();
       });
     } on Object catch (error) {
       // 走到这里说明不是主机给的失败（解析、WebView 之类）：给一句能读的话，
@@ -367,7 +395,7 @@ class _DigestReaderPageState extends State<DigestReaderPage> {
       if (!mounted) return;
       setState(() {
         _failure = appL10n.digestTranslateRejected;
-        _view = DigestReadingView.translation;
+        _openOnce();
       });
     } finally {
       if (mounted) setState(() => _translating = false);
