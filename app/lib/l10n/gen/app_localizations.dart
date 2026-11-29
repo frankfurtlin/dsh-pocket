@@ -11123,6 +11123,114 @@ abstract class L10n {
   /// **'拉不到历史，检查网络后再试'**
   String get digestHistoryError;
 
+  /// No description provided for @digestTranslate.
+  ///
+  /// In zh, this message translates to:
+  /// **'译'**
+  String get digestTranslate;
+
+  /// No description provided for @digestTranslateOriginal.
+  ///
+  /// In zh, this message translates to:
+  /// **'原文'**
+  String get digestTranslateOriginal;
+
+  /// No description provided for @digestTranslateView.
+  ///
+  /// In zh, this message translates to:
+  /// **'译文'**
+  String get digestTranslateView;
+
+  /// No description provided for @digestTranslateProgress.
+  ///
+  /// In zh, this message translates to:
+  /// **'已译 {done}/{total} 段'**
+  String digestTranslateProgress(int done, int total);
+
+  /// No description provided for @digestTranslateUnavailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'主机未启用翻译'**
+  String get digestTranslateUnavailable;
+
+  /// No description provided for @digestTranslateNotice.
+  ///
+  /// In zh, this message translates to:
+  /// **'正文会发送到你连接的主机，由主机上的模型翻译。'**
+  String get digestTranslateNotice;
+
+  /// No description provided for @digestTranslateNoticeOk.
+  ///
+  /// In zh, this message translates to:
+  /// **'知道了'**
+  String get digestTranslateNoticeOk;
+
+  /// No description provided for @digestTranslateNoText.
+  ///
+  /// In zh, this message translates to:
+  /// **'没读到正文，等页面加载完再试'**
+  String get digestTranslateNoText;
+
+  /// No description provided for @digestTranslateFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'这一页没译出来'**
+  String get digestTranslateFailed;
+
+  /// No description provided for @digestTranslateTimeout.
+  ///
+  /// In zh, this message translates to:
+  /// **'翻译超时，稍后重试'**
+  String get digestTranslateTimeout;
+
+  /// No description provided for @digestTranslateUnreachable.
+  ///
+  /// In zh, this message translates to:
+  /// **'连不上主机'**
+  String get digestTranslateUnreachable;
+
+  /// No description provided for @digestTranslateRejected.
+  ///
+  /// In zh, this message translates to:
+  /// **'主机拒绝了这次翻译'**
+  String get digestTranslateRejected;
+
+  /// No description provided for @digestTranslatePartial.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 段没译出来'**
+  String digestTranslatePartial(int count);
+
+  /// No description provided for @digestTranslateRetry.
+  ///
+  /// In zh, this message translates to:
+  /// **'重试'**
+  String get digestTranslateRetry;
+
+  /// No description provided for @digestTranslateCopy.
+  ///
+  /// In zh, this message translates to:
+  /// **'复制译文'**
+  String get digestTranslateCopy;
+
+  /// No description provided for @digestTranslateCopied.
+  ///
+  /// In zh, this message translates to:
+  /// **'已复制'**
+  String get digestTranslateCopied;
+
+  /// No description provided for @digestTranslateUntranslated.
+  ///
+  /// In zh, this message translates to:
+  /// **'未译'**
+  String get digestTranslateUntranslated;
+
+  /// No description provided for @digestTranslateTruncated.
+  ///
+  /// In zh, this message translates to:
+  /// **'只译了前 {count} 段'**
+  String digestTranslateTruncated(int count);
+
   /// No description provided for @engineNewChatDefaultsLast.
   ///
   /// In zh, this message translates to:

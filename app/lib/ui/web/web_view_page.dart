@@ -49,6 +49,9 @@ class WebViewPage extends StatefulWidget {
     this.root = false,
     this.link,
     this.onSession,
+    this.barAction,
+    this.overlay,
+    this.onControllerReady,
   });
 
   final Uri url;
@@ -101,6 +104,22 @@ class WebViewPage extends StatefulWidget {
   /// With [dshWeb]: the conversation on screen, whenever it changes (from
   /// the client's stored selection; null for none).
   final ValueChanged<String?>? onSession;
+
+  /// One extra control for the app's own bar ([WebChrome.bar]), before the
+  /// reload and open-in-browser buttons. Null keeps the bar exactly as it was
+  /// — only a caller that needs it (the digest reader's translate action) adds
+  /// anything, and DSH Web's own chrome is never touched.
+  final Widget? barAction;
+
+  /// Drawn over the page, under the app's controls: a caller's own view of
+  /// what the page holds (the digest reader's paragraph translations). Null
+  /// keeps the page as it was.
+  final Widget? overlay;
+
+  /// The live controller, as soon as a new WebView is set up (again after a
+  /// reopen), so a caller can read the page itself
+  /// (`runJavaScriptReturningResult`). Null keeps the page as it was.
+  final ValueChanged<WebViewController>? onControllerReady;
 
   bool get _adapt => dshWeb && phoneLayout;
 
@@ -751,6 +770,9 @@ class _WebViewPageState extends State<WebViewPage> {
     // After the navigation delegate: the guard wraps the client it set.
     await _guard.attach(controller, dark: _dark, textZoom: _textZoom);
     if (!mounted || controller != _controller) return;
+    // The caller's hook, before the request: the controller is usable now and
+    // is never replaced without another call (a reopen makes a new WebView).
+    widget.onControllerReady?.call(controller);
     await controller.loadRequest(widget.url).catchError((_) {});
   }
 
@@ -1141,6 +1163,9 @@ class _WebViewPageState extends State<WebViewPage> {
                     ),
                   ),
                 ),
+              // A caller's view of what the page holds (the digest reader's
+              // translations), over the page but under the controls.
+              if (widget.overlay case final overlay?) Positioned.fill(child: overlay),
               // Under the controls: the way back stays where it always is.
               if (_gone)
                 Positioned.fill(
@@ -1335,6 +1360,7 @@ class _WebViewPageState extends State<WebViewPage> {
                   ),
                 ),
                 const SizedBox(width: 8),
+                if (widget.barAction case final action?) ...[action, const SizedBox(width: 8)],
                 GlassIconButton(
                   icon: AppIcons.refresh,
                   tooltip: context.l10n.webRefresh,

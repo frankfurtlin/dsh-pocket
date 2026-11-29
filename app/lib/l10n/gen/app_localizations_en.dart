@@ -6664,6 +6664,69 @@ class L10nEn extends L10n {
       'Couldn\'t load the history — check the network and retry';
 
   @override
+  String get digestTranslate => 'Translate';
+
+  @override
+  String get digestTranslateOriginal => 'Original';
+
+  @override
+  String get digestTranslateView => 'Translation';
+
+  @override
+  String digestTranslateProgress(int done, int total) {
+    return '$done/$total translated';
+  }
+
+  @override
+  String get digestTranslateUnavailable => 'Translation is off on this host';
+
+  @override
+  String get digestTranslateNotice =>
+      'The article text is sent to the host you\'re connected to, which translates it.';
+
+  @override
+  String get digestTranslateNoticeOk => 'Got it';
+
+  @override
+  String get digestTranslateNoText =>
+      'Couldn\'t read the article yet — wait for the page to load';
+
+  @override
+  String get digestTranslateFailed =>
+      'Nothing on this page could be translated';
+
+  @override
+  String get digestTranslateTimeout => 'Translation timed out — try again';
+
+  @override
+  String get digestTranslateUnreachable => 'Can\'t reach the host';
+
+  @override
+  String get digestTranslateRejected => 'The host refused this translation';
+
+  @override
+  String digestTranslatePartial(int count) {
+    return '$count paragraphs left untranslated';
+  }
+
+  @override
+  String get digestTranslateRetry => 'Retry';
+
+  @override
+  String get digestTranslateCopy => 'Copy translation';
+
+  @override
+  String get digestTranslateCopied => 'Copied';
+
+  @override
+  String get digestTranslateUntranslated => 'Untranslated';
+
+  @override
+  String digestTranslateTruncated(int count) {
+    return 'Only the first $count paragraphs were translated';
+  }
+
+  @override
   String get engineNewChatDefaultsLast => 'New chat defaults (last choice)';
 
   @override
