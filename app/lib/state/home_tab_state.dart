@@ -1,8 +1,9 @@
 // The home shell's three level-1 tabs: 对话 / 消息 / 设置.
 //
 // The chosen tab lives here rather than in HomeShell's own state because more
-// than the bar writes it: the drawer's 设置 entry and the rail's ⚙ switch to
-// the settings tab, and a deep link will be able to do the same later.
+// than the bar writes it: the drawer's 设置 entry, the rail's and the identity
+// bar's 消息 / ⚙ keys, the settings hub's 兴趣推送 row and the `dshgo://open/
+// digest` deep link (the interest push's notification) all switch tabs.
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -11,7 +12,8 @@ enum HomeTab {
   /// The conversation (and its list): what the app opens on.
   chats,
 
-  /// 兴趣推送 — a placeholder until its page lands.
+  /// 兴趣推送 (DigestPage): the interest feed, the root page the second tab
+  /// shows.
   messages,
 
   /// Settings as a root page (SettingsScreen), not a pushed one.

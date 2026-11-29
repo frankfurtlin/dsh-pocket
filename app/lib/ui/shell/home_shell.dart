@@ -20,7 +20,7 @@ import '../../state/drawer_view_state.dart' show drawerSelectionProvider;
 import '../../state/home_tab_state.dart';
 import '../../state/quick_panel_state.dart';
 import '../../state/sessions_state.dart' show currentSessionProvider;
-import '../../digest/digest_tab_placeholder.dart';
+import '../../digest/digest_page.dart';
 import '../bots/bot_alerts.dart';
 import '../chat/chat_screen.dart';
 import '../chat/composer_toast.dart' show composerToastGap;
@@ -63,6 +63,8 @@ import '../update/update_launch_check.dart';
 /// Narrower than that, the shell also has a bar of three level-1 tabs (对话 /
 /// 消息 / 设置, [HomeTabBar]) at the bottom; from 840dp the rail (or the
 /// sidebar's identity bar) is the level-1 navigation instead, so the bar goes.
+/// 消息 is 兴趣推送 ([DigestPage]): the feed the interest push fills, read as a
+/// root page like the chat and the settings hub.
 /// The drawer and the quick panel lie over whichever tab shows, and back on
 /// another tab returns to 对话 first.
 ///
@@ -239,6 +241,13 @@ class _HomeShellState extends ConsumerState<HomeShell> with TickerProviderStateM
     }
   }
 
+  /// A level-1 tab picked from a side (消息, 设置): it shows in place under the
+  /// shell, so the side closes over nothing.
+  void _showTab(HomeTab tab) {
+    ref.read(homeTabProvider.notifier).select(tab);
+    _closePanels(animate: true);
+  }
+
   void _openDestination(DrawerDestination destination) {
     if (destination == DrawerDestination.web) {
       // 手机本地引擎已删除：网页入口打开当前主机的 DSH Web（没有网页的主机给出说明）。
@@ -253,8 +262,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with TickerProviderStateM
     if (destination == DrawerDestination.settings) {
       // 设置 is the third tab now: it shows in place, under the same shell,
       // instead of as a pushed page over it. The bar and back stay put.
-      ref.read(homeTabProvider.notifier).select(HomeTab.settings);
-      _closePanels(animate: true);
+      _showTab(HomeTab.settings);
       return;
     }
     final Widget? page = switch (destination) {
@@ -342,7 +350,8 @@ class _HomeShellState extends ConsumerState<HomeShell> with TickerProviderStateM
     final barShown = !layout.isExpanded && MediaQuery.viewInsetsOf(context).bottom == 0;
     final content = switch (tab) {
       HomeTab.chats => widget.chatBuilder?.call(_onMenu) ?? ChatScreen(onOpenDrawer: _onMenu, backdrop: false),
-      HomeTab.messages => const DigestTabPlaceholder(),
+      // 消息 = 兴趣推送: a root page of its own, like the chat and the settings hub.
+      HomeTab.messages => const DigestPage(),
       HomeTab.settings => const SettingsScreen(),
     };
     // The floating pet outside the app hears every pet state.
@@ -437,6 +446,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with TickerProviderStateM
                             // It stays: picking a conversation just shows it.
                             onClose: () {},
                             onOpen: _openDestination,
+                            onMessages: () => _showTab(HomeTab.messages),
                           ),
                           rail: AdaptiveRail(
                             onMenu: _onMenu,
@@ -445,6 +455,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with TickerProviderStateM
                             onHost: () =>
                                 showHostSheet(context, onManage: () => _openDestination(DrawerDestination.remote)),
                             onWeb: () => _openDestination(DrawerDestination.web),
+                            onMessages: () => _showTab(HomeTab.messages),
                             onSettings: () => _openDestination(DrawerDestination.settings),
                           ),
                           panel: layout.panelAvailable && sessionId != null
@@ -479,6 +490,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with TickerProviderStateM
                           drawer: SessionsDrawer(
                             onClose: _closeDrawer,
                             onOpen: _openDestination,
+                            onMessages: () => _showTab(HomeTab.messages),
                             identityBarHeight: _identityBar,
                             drawerMotion: _drawer,
                           ),

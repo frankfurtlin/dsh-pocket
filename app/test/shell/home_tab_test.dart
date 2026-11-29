@@ -1,13 +1,18 @@
 // The phone shell's three level-1 tabs: 对话 / 消息 / 设置.
 //
 // A stand-in for the chat keeps everything else in the shell out of the way;
-// the pages under the other two tabs are the real ones (the messages one is
-// the slice-1 placeholder). Providers that would talk to a host resolve to
-// their "not connected" values, as in the golden tests.
+// the pages under the other two tabs are the real ones (消息 is the interest
+// feed, DigestPage; 设置 is the hub). Providers that would talk to a host
+// resolve to their "not connected" values, as in the golden tests. 兴趣推送
+// reads its snapshot through the digest channel, so the test hands that
+// channel a fixed payload and pins DigestApi.native (the test host is never
+// an Android device).
 
+import 'dart:convert';
 import 'dart:ui' show Tristate;
 
-import 'package:dsh_app/digest/digest_tab_placeholder.dart';
+import 'package:dsh_app/digest/digest_api.dart';
+import 'package:dsh_app/digest/digest_page.dart';
 import 'package:dsh_app/l10n/l10n.dart';
 import 'package:dsh_app/state/android_features.dart';
 import 'package:dsh_app/state/home_tab_state.dart';
@@ -16,6 +21,7 @@ import 'package:dsh_app/ui/shell/home_shell.dart';
 import 'package:dsh_app/ui/shell/home_tab_bar.dart';
 import 'package:dsh_app/ui/theme/theme.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -35,9 +41,33 @@ const _railWindow = Size(840, 800);
 /// A 1200×800 logical window: wide enough for the sidebar.
 const _sidebarWindow = Size(1200, 800);
 
+/// 360×1300 logical: tall enough for the settings hub's first groups, so the
+/// 兴趣推送 row is on screen without scrolling.
+const _tallPhone = Size(360, 1300);
+
 const _dpr = 3.0;
 
 final _zh = lookupL10n(AppLocale.zhCN);
+
+const _digestChannel = MethodChannel('top.frankfurtlin.dshfusion/digest');
+
+/// 兴趣推送的一屏：一条内容。
+const _digestItem = '消息 tab 里的这一条';
+
+const _digestFeed = {
+  'generatedAt': '2026-11-29T09:00:00+08:00',
+  'items': [
+    {
+      'id': 'a',
+      'title': _digestItem,
+      'summary': '摘要',
+      'source': 'X',
+      'url': 'https://example.com/a',
+      'publishedAt': '2026-11-29T08:00:00Z',
+      'tags': ['AI'],
+    },
+  ],
+};
 
 Future<void> _pumpShell(WidgetTester tester, {Size logical = _phone, bool drawerOpen = false}) async {
   tester.view.physicalSize = logical * _dpr;
@@ -79,14 +109,39 @@ class _ChatStub extends StatelessWidget {
 }
 
 void main() {
-  setUp(() => SharedPreferences.setMockInitialValues({}));
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  final testMessenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+  final wasNative = DigestApi.native;
+
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    // The digest tab reads through the Kotlin side on Android; the test host
+    // isn't one, so it says it is and mocks that channel.
+    DigestApi.native = true;
+    testMessenger.setMockMethodCallHandler(_digestChannel, (call) async {
+      switch (call.method) {
+        case 'load':
+        case 'refresh':
+          return {'enabled': true, 'json': jsonEncode(_digestFeed)};
+        case 'setEnabled':
+          return true;
+      }
+      return null;
+    });
+  });
+
+  tearDown(() {
+    testMessenger.setMockMethodCallHandler(_digestChannel, null);
+    DigestApi.native = wasNative;
+  });
 
   testWidgets('opens on 对话, with the bar naming all three tabs', (tester) async {
     final semantics = tester.ensureSemantics();
     await _pumpShell(tester);
 
     expect(find.text(_chat), findsOneWidget);
-    expect(find.byKey(DigestTabPlaceholder.pageKey), findsNothing);
+    expect(find.byType(DigestPage), findsNothing);
     expect(find.byType(SettingsScreen), findsNothing);
     expect(find.byKey(HomeTabBar.barKey), findsOneWidget);
     expect(_tab(tester), HomeTab.chats);
@@ -112,15 +167,21 @@ void main() {
     semantics.dispose();
   });
 
-  testWidgets('消息 shows its placeholder, and 对话 comes back', (tester) async {
+  testWidgets('消息 shows 兴趣推送 as a root page, and 对话 comes back', (tester) async {
     await _pumpShell(tester);
 
     await tester.tap(find.byKey(HomeTabBar.keyFor(HomeTab.messages)));
     await tester.pumpAndSettle();
 
     expect(_tab(tester), HomeTab.messages);
-    expect(find.byKey(DigestTabPlaceholder.pageKey), findsOneWidget);
+    expect(find.byType(DigestPage), findsOneWidget);
+    // The feed itself, not an empty frame: the large title and the item.
+    expect(find.text(_zh.digestTitle), findsWidgets);
+    expect(find.text(_digestItem), findsOneWidget);
     expect(find.text(_chat), findsNothing);
+    // A root page: no back key of its own, and nothing pushed over the shell.
+    expect(find.byTooltip(_zh.commonBack), findsNothing);
+    expect(Navigator.of(tester.element(find.byType(HomeShell))).canPop(), isFalse);
     // The bar stays: it is how one leaves this tab again.
     expect(find.byKey(HomeTabBar.barKey), findsOneWidget);
 
@@ -129,7 +190,25 @@ void main() {
 
     expect(_tab(tester), HomeTab.chats);
     expect(find.text(_chat), findsOneWidget);
-    expect(find.byKey(DigestTabPlaceholder.pageKey), findsNothing);
+    expect(find.byType(DigestPage), findsNothing);
+  });
+
+  testWidgets('the settings hub\'s 兴趣推送 row switches to the 消息 tab', (tester) async {
+    // A tall phone so the row is on screen without scrolling the hub.
+    await _pumpShell(tester, logical: _tallPhone);
+
+    await tester.tap(find.byKey(HomeTabBar.keyFor(HomeTab.settings)));
+    await tester.pumpAndSettle();
+    expect(find.text(_zh.digestPushSubtitle), findsOneWidget);
+
+    await tester.tap(find.text(_zh.digestPushSubtitle));
+    await tester.pumpAndSettle();
+
+    expect(_tab(tester), HomeTab.messages);
+    expect(find.byType(DigestPage), findsOneWidget);
+    expect(find.byType(SettingsScreen), findsNothing);
+    // In place under the shell: the row switches tabs, it doesn't push a page.
+    expect(Navigator.of(tester.element(find.byType(HomeShell))).canPop(), isFalse);
   });
 
   testWidgets('设置 is a root page under the bar, not a pushed one', (tester) async {
@@ -203,6 +282,38 @@ void main() {
 
     await _pumpShell(tester, logical: _sidebarWindow);
     expect(find.byKey(HomeTabBar.barKey), findsNothing);
+    expect(find.byKey(const ValueKey('persistent-sidebar')), findsOneWidget);
+  });
+
+  testWidgets('the rail\'s 消息 and ⚙ keys switch tabs', (tester) async {
+    await _pumpShell(tester, logical: _railWindow);
+    expect(find.byKey(const ValueKey('rail-messages')), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('rail-messages')));
+    await tester.pumpAndSettle();
+
+    // A wide window has no tab bar; the rail is the level-1 navigation.
+    expect(find.byKey(HomeTabBar.barKey), findsNothing);
+    expect(_tab(tester), HomeTab.messages);
+    expect(find.byType(DigestPage), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('rail-settings')));
+    await tester.pumpAndSettle();
+    expect(_tab(tester), HomeTab.settings);
+    expect(find.byType(SettingsScreen), findsOneWidget);
+  });
+
+  testWidgets('the sidebar identity bar reaches 消息 too', (tester) async {
+    await _pumpShell(tester, logical: _sidebarWindow);
+    expect(find.byKey(const ValueKey('persistent-sidebar')), findsOneWidget);
+    expect(find.byKey(HomeTabBar.barKey), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('identity-messages')));
+    await tester.pumpAndSettle();
+
+    expect(_tab(tester), HomeTab.messages);
+    // Beside the sidebar, in place.
+    expect(find.byType(DigestPage), findsOneWidget);
     expect(find.byKey(const ValueKey('persistent-sidebar')), findsOneWidget);
   });
 

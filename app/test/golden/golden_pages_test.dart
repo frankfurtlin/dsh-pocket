@@ -21,11 +21,13 @@
 //
 // 兴趣推送 (DigestPage) reads its cached snapshot through the
 // `top.frankfurtlin.dshfusion/digest` method channel (the Kotlin side does the
-// download); the test hands that channel a fixed payload, so no request leaves
-// the process and the page's two item cards come from a constant.
+// download); the test pins DigestApi.native — the test host is never an Android
+// device — and hands that channel a fixed payload, so no request leaves the
+// process and the page's two item cards come from a constant.
 
 import 'dart:convert';
 
+import 'package:dsh_app/digest/digest_api.dart';
 import 'package:dsh_app/digest/digest_page.dart';
 import 'package:dsh_app/digest/digest_tile.dart' show DigestTile;
 import 'package:dsh_app/l10n/l10n.dart';
@@ -104,10 +106,13 @@ void main() {
 
   const digestChannel = MethodChannel('top.frankfurtlin.dshfusion/digest');
   final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+  final wasDigestNative = DigestApi.native;
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     AppLocale.use(AppLocale.zhCN);
+    // The digest tab's data comes from the Kotlin side; the test host isn't one.
+    DigestApi.native = true;
     messenger.setMockMethodCallHandler(digestChannel, (call) async {
       switch (call.method) {
         case 'load':
@@ -120,7 +125,10 @@ void main() {
     });
   });
 
-  tearDown(() => messenger.setMockMethodCallHandler(digestChannel, null));
+  tearDown(() {
+    messenger.setMockMethodCallHandler(digestChannel, null);
+    DigestApi.native = wasDigestNative;
+  });
 
   testWidgets('settings hub: AI / 能力 / 外观 with 兴趣推送 still there', (tester) async {
     await _pumpPage(
@@ -179,7 +187,7 @@ void main() {
 
   testWidgets('interest feed: the item cards', (tester) async {
     await _pumpPage(tester, const DigestPage(), overrides: [operatingSystemProvider.overrideWithValue('android')]);
-    // The AppBar title and the switch row share the word 兴趣推送.
+    // The large title and the switch row share the word 兴趣推送.
     expect(find.text(_zh.digestPushTitle), findsWidgets);
     expect(find.byType(DigestTile), findsNWidgets(2));
     expect(find.text('手机端 golden 基线'), findsOneWidget);

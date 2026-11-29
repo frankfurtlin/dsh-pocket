@@ -9,6 +9,7 @@ import '../../state/ask_ai.dart' show askAiAvailableProvider;
 import '../../state/connection_state.dart';
 import '../../state/engine_settings_state.dart';
 import '../../state/features_state.dart';
+import '../../state/home_tab_state.dart';
 import '../../state/hosts_state.dart';
 import '../../state/phone_state.dart';
 import '../../state/plugins_state.dart';
@@ -38,6 +39,7 @@ import '../providers/providers_page.dart';
 import '../remote/host_status.dart';
 import '../remote/remote_screen.dart';
 import '../shell/brand_mark.dart';
+import '../shell/home_tab_nav.dart' show showHomeTab;
 import '../shell/page_frame.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
@@ -47,7 +49,6 @@ import 'appearance/appearance_page.dart';
 import 'background_guide_page.dart';
 import 'diagnostics_page.dart';
 import 'interface_page.dart';
-import '../../digest/digest_page.dart';
 import 'language_tile.dart';
 import 'notification_settings.dart';
 import 'performance_page.dart';
@@ -136,14 +137,14 @@ class SettingsScreen extends ConsumerWidget {
         SettingsSection(
           title: l10n.hubGroupAi,
           children: [
-            // 兴趣推送（发现）：这一组的行是手写的，索引里有的页面必须在这里出现一行，
-            // 否则只能靠搜索或点通知才找得到 —— 2026-11-26 就是漏了它。
+            // 兴趣推送：它现在是 home shell 的「消息」tab，这一行一键切过去（不是再 push
+            // 一个同名页面）。行留着，索引条目也留着 —— 否则用户找不到，搜索也命中不了。
             SettingsTile(
               icon: AppIcons.readText,
               tint: SettingsHues.ai,
               spot: SettingsIndex.entry(SettingsPageId.digest),
               subtitle: l10n.digestPushSubtitle,
-              onTap: () => _push(context, const DigestPage()),
+              onTap: () => showHomeTab(context, HomeTab.messages),
             ),
             SettingsTile(
               icon: AppIcons.providers,

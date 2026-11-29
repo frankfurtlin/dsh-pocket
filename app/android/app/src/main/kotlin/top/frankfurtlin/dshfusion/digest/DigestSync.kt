@@ -30,8 +30,9 @@ import java.util.concurrent.TimeUnit
  * 频率与退出：WorkManager 唯一周期任务，6 小时一次，带网络约束，指数退避。
  * 用户在设置里关掉 → cancelUniqueWork 并清空 seen；服务端地址为空 → 不排期。
  *
- * 点通知回到「发现」页（[TAP_URI]）：那是 App 自己的页面链接，Android 侧交给
- * Flutter 后由 links/page_links.dart 打开（页面 id 见 ui/settings/index/spots.dart）。
+ * 点通知切到「消息」tab（[TAP_URI]）：那是 App 自己的页面链接，Android 侧交给
+ * Flutter 后由 links/page_links.dart 切 tab —— 兴趣推送现在是那个 tab 的内容，
+ * 不再压一页上来（页面 id 见 ui/settings/index/spots.dart）。
  */
 object DigestSync {
     private const val PREFS = "pocket_digest"
@@ -43,7 +44,7 @@ object DigestSync {
     private const val WORK = "pocket-digest"
     private const val NOTIFY_ID = 7301
 
-    /** 「发现」页（DigestPage）在 `dshgo://open/<id>` 里的 id 与整条链接。 */
+    /** 兴趣推送（消息 tab 的 DigestPage）在 `dshgo://open/<id>` 里的 id 与整条链接。 */
     internal const val PAGE_ID = "digest"
     internal const val TAP_URI = "dshgo://open/$PAGE_ID"
 
@@ -154,8 +155,8 @@ object DigestSync {
         val more = fresh.size - 1
         val text = if (more > 0) "$title 等 $more 条" else first.optString("summary")
 
-        // 「发现」页的页面链接（ACTION_VIEW + dshgo://open/digest）：LinksPlugin 把
-        // 它交给 Flutter，LinkHost 再压上那一页。只带一个 extra 没人读，点了就是
+        // 兴趣推送的页面链接（ACTION_VIEW + dshgo://open/digest）：LinksPlugin 把
+        // 它交给 Flutter，LinkHost 切到消息 tab。只带一个 extra 没人读，点了就是
         // 回到上一次停留的页面 —— 内容看起来哪都没有。
         val intent = Intent(context, MainActivity::class.java).apply {
             action = Intent.ACTION_VIEW

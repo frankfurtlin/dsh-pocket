@@ -17,8 +17,10 @@ import '../page_frame.dart' show GlassIconButton;
 import 'adaptive_layout.dart';
 
 /// The rail: ≡ (the whole list) and search on top, level with the chat
-/// header's keys; the host, 网页版 and 设置 at the bottom, level with the
-/// composer's lower edge — the same three the drawer's identity bar holds.
+/// header's keys; the host, 网页版, 消息 and 设置 at the bottom, level with the
+/// composer's lower edge — the same keys the drawer's identity bar holds. A
+/// wide window has no tab bar ([HomeTabBar]), so 消息 and 设置 are how its
+/// two other level-1 pages are reached.
 ///
 /// ```
 ///  (≡)  ( 修复登录重复提交 )
@@ -26,6 +28,7 @@ import 'adaptive_layout.dart';
 ///
 ///  (▢)
 ///  (◎)
+///  (▤)
 ///  (⚙)  ( 输入消息…        )
 /// ```
 ///
@@ -38,6 +41,7 @@ class AdaptiveRail extends ConsumerWidget {
     required this.onSearch,
     required this.onHost,
     required this.onWeb,
+    required this.onMessages,
     required this.onSettings,
   });
 
@@ -46,6 +50,10 @@ class AdaptiveRail extends ConsumerWidget {
   final VoidCallback onSearch;
   final VoidCallback onHost;
   final VoidCallback onWeb;
+
+  /// 消息: the interest feed, the shell's second tab (the bar has it on a
+  /// phone; a wide window has no bar).
+  final VoidCallback onMessages;
   final VoidCallback onSettings;
 
   /// Top of the first key: centred on the chat header's bar.
@@ -114,6 +122,13 @@ class AdaptiveRail extends ConsumerWidget {
                     icon: AppIcons.webApp,
                     tooltip: l10n.commonWeb,
                     onPressed: onWeb,
+                  ),
+                  gap,
+                  GlassIconButton(
+                    key: const ValueKey('rail-messages'),
+                    icon: AppIcons.readText,
+                    tooltip: l10n.shellTabMessages,
+                    onPressed: onMessages,
                   ),
                   gap,
                   GlassIconButton(

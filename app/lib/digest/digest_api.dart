@@ -1,7 +1,9 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../diagnostics/pocket_log.dart';
 
@@ -135,14 +137,55 @@ String? digestDirectoryOf(String? manifestUrl) {
   return manifestUrl.substring(0, cut + 1);
 }
 
-/// 与 Kotlin 侧的通道：后台拉取、缓存、开关都在那边，这里只读结果。
+/// 摘要的默认地址。Android 上由 Kotlin 侧（`DigestSync.DEFAULT_URL`）记着，
+/// 别处没有那个插件，用同一条默认地址。
+const digestDefaultUrl = 'https://hermes.frankfurtlin.top/pocket/r4itxgctmgwxby1pw102/digest.json';
+
+/// 兴趣推送开关，给没有 Kotlin 侧的系统存在这里（Android 存在 DigestSync
+/// 自己的 preferences 里）。
+const _enabledKey = 'digest.enabled';
+
+/// 兴趣摘要从哪来。
+///
+/// Android 上有 Kotlin 侧（`DigestSync`）：后台每 6 小时拉一次、缓存到本地，
+/// 通知和开关也归它。其它系统（iOS、HarmonyOS）没有这个插件，调通道会抛
+/// MissingPluginException，页面只剩一行「这次没拉到新内容」—— 那边同一份 JSON
+/// 在这里用纯 Dart 拉（[_getJson]；推送历史本来就这么读）。
 class DigestApi {
   const DigestApi._();
 
   static const _channel = MethodChannel('top.frankfurtlin.dshfusion/digest');
 
-  /// 读缓存的摘要；离线可用。
+  /// 有没有 Kotlin 侧。测试跑在桌面上，永远不是 Android：要通道的用例把它置
+  /// true，并自己 mock 通道。
+  @visibleForTesting
+  static bool native = Platform.isAndroid;
+
+  /// 非 Android 读的那条摘要地址；测试把它指向本机服务器。
+  @visibleForTesting
+  static String feedUrl = digestDefaultUrl;
+
+  /// 这里读到的上一份摘要及其时间。切回 tab 会立刻再问一次，[_fresh] 之内就
+  /// 读内存，不重复打请求（服务端 6 小时才换一份）。
+  static DigestSnapshot? _last;
+  static DateTime? _lastRead;
+  static const _fresh = Duration(minutes: 10);
+
+  /// 清掉这里读到的缓存（测试用来把节流归零）。
+  @visibleForTesting
+  static void forgetCached() {
+    _last = null;
+    _lastRead = null;
+  }
+
+  /// 读缓存的摘要；离线可用（Android 由 Kotlin 侧缓存，别处读本机那次）。
   static Future<DigestSnapshot> load() async {
+    if (!native) {
+      final last = _last;
+      final at = _lastRead;
+      if (last != null && at != null && DateTime.now().difference(at) < _fresh) return last;
+      return _readFeed();
+    }
     final result = await _channel.invokeMapMethod<String, Object?>('load');
     final enabled = result?['enabled'] as bool? ?? true;
     final json = result?['json'] as String? ?? '';
@@ -151,6 +194,11 @@ class DigestApi {
 
   /// 手动刷新一次（页面下拉）。返回最新快照。
   static Future<DigestSnapshot> refresh() async {
+    if (!native) {
+      final snapshot = await _readFeed();
+      PocketLog.instance.log('digest_refresh', {'fresh': true, 'items': snapshot.items.length});
+      return snapshot;
+    }
     final result = await _channel.invokeMapMethod<String, Object?>('refresh');
     final json = result?['json'] as String? ?? '';
     final snapshot = DigestSnapshot.parse(json, enabled: true);
@@ -158,8 +206,9 @@ class DigestApi {
     return snapshot;
   }
 
-  /// 摘要目录（用 Kotlin 侧记下的地址推出来）。
+  /// 摘要目录（Android 用 Kotlin 侧记下的地址推出来，别处就是 [feedUrl]）。
   static Future<String?> directory() async {
+    if (!native) return digestDirectoryOf(feedUrl);
     final result = await _channel.invokeMapMethod<String, Object?>('load');
     return digestDirectoryOf(result?['url'] as String?);
   }
@@ -205,13 +254,39 @@ class DigestApi {
     }
   }
 
+  /// 拉一次摘要（非 Android），带上本机记着的开关。
+  static Future<DigestSnapshot> _readFeed() async {
+    final snapshot = DigestSnapshot.parse(await _getJson(feedUrl), enabled: await _readEnabled());
+    _last = snapshot;
+    _lastRead = DateTime.now();
+    return snapshot;
+  }
+
+  static Future<bool> _readEnabled() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(_enabledKey) ?? true;
+  }
+
+  /// 开关。Android 交给 Kotlin 侧（它决定后台任务跑不跑）；别处存在本机，
+  /// 那边的后台推送本来就不存在，打开页面照常拉。
   static Future<bool> setEnabled(bool enabled) async {
+    if (!native) {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_enabledKey, enabled);
+      // 内存里那份跟着改，免得 [_fresh] 之内读回旧值把开关弹回去。
+      if (_last case final last?) {
+        _last = DigestSnapshot(items: last.items, enabled: enabled, generatedAt: last.generatedAt);
+      }
+      return enabled;
+    }
     final result = await _channel.invokeMethod<bool>('setEnabled', enabled);
     return result ?? enabled;
   }
 
-  /// 打开过页面，把当前条目记成已提示，避免下次又弹通知。
+  /// 打开过页面，把当前条目记成已提示，避免下次又弹通知。没有通知的系统上什么
+  /// 也不做。
   static Future<void> markSeen() async {
+    if (!native) return;
     await _channel.invokeMethod<void>('markSeen');
   }
 }

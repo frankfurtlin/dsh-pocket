@@ -71,13 +71,14 @@ Color sessionSelectionColor(BuildContext context) {
 /// The sessions drawer: brand and "新对话" on top, search, the workspace
 /// switcher with the list's options, the status filters, the active host's
 /// conversations (pinned, folders, then by day), and an identity bar at the
-/// bottom (the host, 网页版, 设置). In multi-select the brand row and the
-/// identity bar give way to the selection header and its action bar.
+/// bottom (the host, 全部功能, 消息, 设置). In multi-select the brand row and
+/// the identity bar give way to the selection header and its action bar.
 class SessionsDrawer extends ConsumerWidget {
   const SessionsDrawer({
     super.key,
     required this.onClose,
     required this.onOpen,
+    required this.onMessages,
     this.now,
     this.identityBarHeight,
     this.drawerMotion,
@@ -85,6 +86,10 @@ class SessionsDrawer extends ConsumerWidget {
 
   final VoidCallback onClose;
   final ValueChanged<DrawerDestination> onOpen;
+
+  /// 消息: the shell's second tab (the interest feed), shown in place instead
+  /// of pushed — the identity bar's key, since a wide window has no tab bar.
+  final VoidCallback onMessages;
 
   /// Clock override for grouping (tests).
   final DateTime? now;
@@ -240,6 +245,7 @@ class SessionsDrawer extends ConsumerWidget {
                         child: IdentityBar(
                           onHost: () => showHostSheet(context, onManage: () => onOpen(DrawerDestination.remote)),
                           onFeatures: () => onOpen(DrawerDestination.features),
+                          onMessages: onMessages,
                           onSettings: () => onOpen(DrawerDestination.settings),
                           onSettingsHold: () => onOpen(DrawerDestination.settingsSearch),
                         ),
@@ -885,12 +891,14 @@ class _RemoteEmptyState extends ConsumerWidget {
 }
 
 /// The drawer's footer: the host icon opens its details; the name and dropdown
-/// switch hosts. 全部功能 and 设置 follow as two equal round buttons.
+/// switch hosts. 全部功能, 消息 and 设置 follow as round buttons of the same
+/// size.
 class IdentityBar extends ConsumerWidget {
   const IdentityBar({
     super.key,
     required this.onHost,
     required this.onFeatures,
+    required this.onMessages,
     required this.onSettings,
     this.onSettingsHold,
   });
@@ -900,6 +908,10 @@ class IdentityBar extends ConsumerWidget {
   /// 全部功能: what there is to do now. (网页版 is in 全部功能, in 设置 ›
   /// 界面 and on the brand row's switch.)
   final VoidCallback onFeatures;
+
+  /// 消息: the shell's second tab. A wide window keeps its level-1 navigation
+  /// on this bar (there is no tab bar), so it needs the key.
+  final VoidCallback onMessages;
   final VoidCallback onSettings;
 
   /// ⚙ held down: straight to settings search.
@@ -1019,6 +1031,13 @@ class IdentityBar extends ConsumerWidget {
           _RoundButton(icon: AppIcons.allFeatures, tooltip: l10n.hubSettingsAllFeatures, onTap: onFeatures),
           const SizedBox(width: 8),
           _RoundButton(
+            key: const ValueKey('identity-messages'),
+            icon: AppIcons.readText,
+            tooltip: l10n.shellTabMessages,
+            onTap: onMessages,
+          ),
+          const SizedBox(width: 8),
+          _RoundButton(
             icon: AppIcons.settings,
             tooltip: l10n.commonSettings,
             onTap: onSettings,
@@ -1032,7 +1051,7 @@ class IdentityBar extends ConsumerWidget {
 
 /// 44dp pill-glass circle (no blur: the drawer is already glass).
 class _RoundButton extends StatelessWidget {
-  const _RoundButton({required this.icon, required this.tooltip, required this.onTap, this.onLongPress});
+  const _RoundButton({super.key, required this.icon, required this.tooltip, required this.onTap, this.onLongPress});
 
   final IconData icon;
   final String tooltip;

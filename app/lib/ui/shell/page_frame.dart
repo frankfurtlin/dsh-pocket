@@ -36,6 +36,7 @@ class AppPage extends StatefulWidget {
     this.showLargeTitle = true,
     this.padBottom = true,
     this.solidBar = true,
+    this.physics,
   });
 
   final String title;
@@ -56,6 +57,11 @@ class AppPage extends StatefulWidget {
 
   final bool showLargeTitle;
   final bool padBottom;
+
+  /// The page's scroll physics; null keeps [AppMotion.scrollPhysics] (the
+  /// platform's, bouncing in the fluid tier). A short page that pulls to
+  /// refresh passes an `AlwaysScrollableScrollPhysics` so it still drags.
+  final ScrollPhysics? physics;
 
   /// Once content scrolls under the bar, the page's own backdrop is opaque
   /// behind it ([BackdropVeil.top], feathered below) so nothing reads through
@@ -183,7 +189,7 @@ class _AppPageState extends State<AppPage> {
             children: [
               CustomScrollView(
                 controller: _controller,
-                physics: AppMotion.scrollPhysics(context),
+                physics: widget.physics ?? AppMotion.scrollPhysics(context),
                 slivers: [
                   SliverToBoxAdapter(child: SizedBox(height: top)),
                   if (header != null)

@@ -35,7 +35,9 @@ import '../../../ui_config/ui_config_model.dart';
 import '../../features/all_features_page.dart' show dshWebOpenerProvider;
 import '../../common/app_dialog.dart';
 import '../../features/feature_catalog.dart';
+import '../../../links/page_links.dart' show homeTabForLink;
 import '../../settings/index/settings_pages.dart' show SettingsIndex, settingsPageForLink;
+import '../../shell/home_tab_nav.dart' show showHomeTab;
 import '../../settings/settings_screen.dart';
 import 'native_panel.dart';
 import 'native_voice_consent.dart';
@@ -815,6 +817,11 @@ Future<void> openNativePage(BuildContext context, WidgetRef ref, String id, {Str
     case 'settings':
       await navigator.push(MaterialPageRoute<void>(builder: (_) => const SettingsScreen()));
       return;
+  }
+  // A level-1 tab (兴趣推送 → 消息) shows in place, as the same id's deep link does.
+  if (homeTabForLink(page) case final tab?) {
+    showHomeTab(context, tab);
+    return;
   }
   final item = [for (final section in featureSections) ...section.items].where((i) => i.id == page).firstOrNull;
   if (item == null) {

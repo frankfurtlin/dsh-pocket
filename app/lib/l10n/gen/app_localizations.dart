@@ -28746,12 +28746,6 @@ abstract class L10n {
   /// **'设置'**
   String get shellTabSettings;
 
-  /// No description provided for @shellTabMessagesHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'兴趣推送即将在这里'**
-  String get shellTabMessagesHint;
-
   /// No description provided for @shellSearchChats.
   ///
   /// In zh, this message translates to:
