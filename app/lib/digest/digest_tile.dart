@@ -1,15 +1,28 @@
 // 一条推送内容（发现页和历史页共用的卡片）：标题、摘要、来源/标签/日期。
-// 点开走外部浏览器；没有链接的条目不可点。
+// 点开在 App 内读（[DigestReaderPage]），不再把系统浏览器推上来；没有链接的
+// 条目不可点。两处页面用的是同一个卡片，换去处只改这里。
 
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import 'digest_api.dart';
+import 'digest_reader_page.dart';
 
 class DigestTile extends StatelessWidget {
-  const DigestTile({super.key, required this.item});
+  const DigestTile({super.key, required this.item, this.onOpen});
 
   final DigestItem item;
+
+  /// 点开这一条的去处。默认在 App 内打开（[DigestReaderPage]）；测试或别处想
+  /// 换一个去处就传这个（收到的仍是本条内容）。没有 url 的条目永远不回调。
+  final void Function(DigestItem item)? onOpen;
+
+  void _open(BuildContext context) {
+    if (onOpen case final open?) {
+      open(item);
+      return;
+    }
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => DigestReaderPage(item: item)));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -18,7 +31,7 @@ class DigestTile extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 12),
       child: InkWell(
         borderRadius: BorderRadius.circular(14),
-        onTap: item.url.isEmpty ? null : () => launchUrl(Uri.parse(item.url), mode: LaunchMode.externalApplication),
+        onTap: item.url.isEmpty ? null : () => _open(context),
         child: Padding(
           padding: const EdgeInsets.all(12),
           child: Column(
