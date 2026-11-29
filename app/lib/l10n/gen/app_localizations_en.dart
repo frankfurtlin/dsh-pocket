@@ -6267,7 +6267,7 @@ class L10nEn extends L10n {
   String get companionVoiceUrl => 'Request URL';
 
   @override
-  String companionVoiceUrlHelper(Object text) {
+  String companionVoiceUrlHelper(String text) {
     return '$text works in the URL too';
   }
 
@@ -6285,7 +6285,7 @@ class L10nEn extends L10n {
   String get companionVoiceBody => 'Body';
 
   @override
-  String companionVoiceBodyHelper(Object text) {
+  String companionVoiceBodyHelper(String text) {
     return '$text becomes what she says';
   }
 

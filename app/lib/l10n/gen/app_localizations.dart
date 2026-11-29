@@ -10443,7 +10443,7 @@ abstract class L10n {
   ///
   /// In zh, this message translates to:
   /// **'地址里也可以用 {text}'**
-  String companionVoiceUrlHelper(Object text);
+  String companionVoiceUrlHelper(String text);
 
   /// No description provided for @companionVoiceMethod.
   ///
@@ -10473,7 +10473,7 @@ abstract class L10n {
   ///
   /// In zh, this message translates to:
   /// **'{text} 会换成她要说的话'**
-  String companionVoiceBodyHelper(Object text);
+  String companionVoiceBodyHelper(String text);
 
   /// No description provided for @companionVoiceField.
   ///

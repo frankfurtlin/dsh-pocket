@@ -5658,7 +5658,7 @@ class L10nZh extends L10n {
   String get companionVoiceUrl => '请求地址';
 
   @override
-  String companionVoiceUrlHelper(Object text) {
+  String companionVoiceUrlHelper(String text) {
     return '地址里也可以用 $text';
   }
 
@@ -5675,7 +5675,7 @@ class L10nZh extends L10n {
   String get companionVoiceBody => '请求体';
 
   @override
-  String companionVoiceBodyHelper(Object text) {
+  String companionVoiceBodyHelper(String text) {
     return '$text 会换成她要说的话';
   }
 

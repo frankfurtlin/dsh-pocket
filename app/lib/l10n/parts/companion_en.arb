@@ -197,11 +197,21 @@
   "companionVoiceRequest": "Request",
   "companionVoiceUrl": "Request URL",
   "companionVoiceUrlHelper": "{text} works in the URL too",
+  "@companionVoiceUrlHelper": {
+    "placeholders": {
+      "text": {"type": "String"}
+    }
+  },
   "companionVoiceMethod": "Method",
   "companionVoiceHeaders": "Headers",
   "companionVoiceHeadersHelper": "One per line; kept in secure storage",
   "companionVoiceBody": "Body",
   "companionVoiceBodyHelper": "{text} becomes what she says",
+  "@companionVoiceBodyHelper": {
+    "placeholders": {
+      "text": {"type": "String"}
+    }
+  },
   "companionVoiceField": "Audio field",
   "companionVoiceFieldHelper": "If the reply is JSON: where the audio is (base64 or a link), like data.audio. Leave empty when it returns audio",
   "companionVoicePrivacy": "What she says is sent to the service you enter.",

@@ -3338,11 +3338,25 @@
   "companionVoiceRequest": "请求",
   "companionVoiceUrl": "请求地址",
   "companionVoiceUrlHelper": "地址里也可以用 {text}",
+  "@companionVoiceUrlHelper": {
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
+  },
   "companionVoiceMethod": "方法",
   "companionVoiceHeaders": "请求头",
   "companionVoiceHeadersHelper": "每行一个；会存进安全存储",
   "companionVoiceBody": "请求体",
   "companionVoiceBodyHelper": "{text} 会换成她要说的话",
+  "@companionVoiceBodyHelper": {
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
+  },
   "companionVoiceField": "音频字段",
   "companionVoiceFieldHelper": "返回 JSON 时，音频在哪个字段（base64 或链接），比如 data.audio；直接返回音频就留空",
   "companionVoicePrivacy": "她要说的话会发给你填的这个服务。",
