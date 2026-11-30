@@ -6,13 +6,17 @@
     /root/scripts/pocket/digest.py
 
 产出（原子写）：
-    /srv/hermes/pocket/<secret>/digest.json     公网可读，路径不可枚举
-    /srv/hermes/pocket/<secret>/index.html      ?（不做页面，只给 App 用）
+    /srv/hermes/pocket/<secret>/digest.json              公网可读，路径不可枚举
+    /srv/hermes/pocket/<secret>/history/<id>.json        每一轮的存档（App 的「推送历史」）
+    /srv/hermes/pocket/<secret>/history/index.json       批次清单（最新在前，含标题摘要）
+    /srv/hermes/pocket/<secret>/index.html               ?（不做页面，只给 App 用）
+    ~/.cache/pocket-digest/state.json                    跨批次去重状态（不公网可读）
 
 设计约束（来自用户画像与项目约定）：
 - 行情/投资类内容**不在这里现算**，只把既有日报管线的产物指过去；不猜、不补数据。
 - 摘要里不放持仓、金额等隐私；只放公开内容与"为什么推荐"的标签。
 - 任何一路数据源失败都跳过，不整体失败：宁可少几条，不可空着或报错。
+- 同一篇内容 STATE_KEEP_DAYS 天内只推一次；本轮没有新东西就什么都不写。
 - 零第三方 SDK：只用标准库 + 公开匿名接口。
 """
 from __future__ import annotations
@@ -36,6 +40,15 @@ PUBLISH_ROOT = os.environ.get('POCKET_PUBLISH_ROOT', '/srv/hermes/pocket')
 CONFIG = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'interests.json')
 UA = 'dsh-pocket-digest/1.0 (+https://github.com/frankfurtlin/dsh-fusion)'
 TZ = timezone(timedelta(hours=8))
+
+# 跨批次去重状态：{id: 首次推送时间 ISO}。放在缓存目录，不进公网可读的 PUBLISH_ROOT。
+STATE_DIR = os.environ.get('POCKET_STATE_DIR', os.path.join(HOME, '.cache', 'pocket-digest'))
+STATE_FILE = os.path.join(STATE_DIR, 'state.json')
+STATE_KEEP_DAYS = 7          # 同一个 id 多少天内算「推过了」
+
+HISTORY_DIR = 'history'
+HISTORY_KEEP_DAYS = 30
+HISTORY_MAX_BATCHES = 240
 
 # 兴趣权重：来自画像（DSH 插件与前端 / agent 基建 / A 股资源板块 / AI 工程）
 DEFAULT_INTERESTS = {
@@ -244,6 +257,160 @@ def _glob_reports():
         yield from glob.glob(pattern, recursive=True)
 
 
+# ── 跨批次去重状态 ──────────────────────────────────────────────────────────
+def load_state() -> dict[str, str]:
+    """读 STATE_FILE；缺失/损坏一律按「空状态」继续，绝不让整条流水线停。
+
+    返回 {id: 首次推送时间 ISO}。任何一条读不懂就整份丢弃——宁可多推一次，
+    也不要因为半个坏文件把「推过」记错，导致长期不推。
+    """
+    try:
+        with open(STATE_FILE, encoding='utf-8') as f:
+            data = json.load(f)
+    except FileNotFoundError:
+        return {}
+    except (json.JSONDecodeError, OSError, UnicodeDecodeError) as exc:
+        print(f'[warn] state 读取失败，按空状态继续: {exc}', file=sys.stderr)
+        return {}
+    if not isinstance(data, dict):
+        print('[warn] state 不是对象，按空状态继续', file=sys.stderr)
+        return {}
+    return {k: v for k, v in data.items() if isinstance(k, str) and isinstance(v, str)}
+
+
+def prune_state(state: dict[str, str]) -> dict[str, str]:
+    """丢掉超过 STATE_KEEP_DAYS 的条目，避免状态文件无限增长。
+
+    时间戳解析不了的条目保留：那说明文件被手改过，保守当作「刚推过」，
+    免得因为一条坏数据把同一篇反复推出去。
+    """
+    cutoff = now() - timedelta(days=STATE_KEEP_DAYS)
+    kept: dict[str, str] = {}
+    for key, stamp in state.items():
+        try:
+            when = datetime.fromisoformat(stamp)
+        except ValueError:
+            kept[key] = stamp
+            continue
+        if when.tzinfo is None:
+            when = when.replace(tzinfo=TZ)
+        if when >= cutoff:
+            kept[key] = stamp
+    return kept
+
+
+def save_state(state: dict[str, str]) -> None:
+    os.makedirs(STATE_DIR, exist_ok=True)
+    os.chmod(STATE_DIR, 0o700)
+    tmp = STATE_FILE + '.tmp'
+    with open(tmp, 'w', encoding='utf-8') as f:
+        json.dump(state, f, ensure_ascii=False, indent=1, sort_keys=True)
+    os.replace(tmp, STATE_FILE)
+    os.chmod(STATE_FILE, 0o600)
+
+
+# ── 推送历史（App 的「历史」页读它）──────────────────────────────────────────
+def write_history(base: str, payload: dict) -> str:
+    """把这一轮存进 history/，并维护 index.json；返回 index 路径（空批次返回 ''）。
+
+    为什么要有：digest.json 每 6 小时被覆盖，App 端也只留最新一份，翻不到几天前
+    推过什么。这里每轮另存一份，App 的历史页按 index 列出批次、需要时再取详情。
+
+    - 文件名就是批次 id：`YYYYMMDD-HHMM`（用 generatedAt，同一分钟重跑覆盖同一批）
+    - index.json：`{schema, generatedAt, batches:[{id, at, count, titles}]}`，最新在前
+    - 只留 HISTORY_KEEP_DAYS 天、最多 HISTORY_MAX_BATCHES 条；旧文件一起删
+    - 没有任何条目的一轮不留档：历史里不该出现「0 条」的空批次
+    """
+    items = payload.get('items') or []
+    if not items:
+        print('[info] 本轮没有条目，不写历史批次', file=sys.stderr)
+        return ''
+    hist_dir = os.path.join(base, HISTORY_DIR)
+    os.makedirs(hist_dir, exist_ok=True)
+    os.chmod(hist_dir, 0o755)
+    at = payload.get('generatedAt') or now().isoformat()
+    batch_id = at[:16].replace('-', '').replace('T', '-').replace(':', '')
+    batch = {
+        'schema': payload.get('schema', 1),
+        'generatedAt': at,
+        'topics': payload.get('topics') or [],
+        'items': items,
+    }
+    batch_path = os.path.join(hist_dir, f'{batch_id}.json')
+    tmp = batch_path + '.tmp'
+    with open(tmp, 'w', encoding='utf-8') as f:
+        json.dump(batch, f, ensure_ascii=False, indent=1)
+    os.replace(tmp, batch_path)
+    os.chmod(batch_path, 0o644)
+
+    index_path = os.path.join(hist_dir, 'index.json')
+    batches = []
+    try:
+        with open(index_path, encoding='utf-8') as f:
+            old = json.load(f)
+        if isinstance(old, dict) and isinstance(old.get('batches'), list):
+            batches = [b for b in old['batches'] if isinstance(b, dict) and isinstance(b.get('id'), str)]
+    except (FileNotFoundError, json.JSONDecodeError, OSError):
+        batches = []
+    entry = {
+        'id': batch_id,
+        'at': at,
+        'count': len(items),
+        'titles': [str(it.get('title') or '')[:120] for it in items if it.get('title')],
+    }
+    batches = [b for b in batches if b.get('id') != batch_id]
+    batches.append(entry)
+    batches.sort(key=lambda b: str(b.get('id') or ''), reverse=True)
+
+    cutoff = (now() - timedelta(days=HISTORY_KEEP_DAYS)).strftime('%Y%m%d')
+    kept = [b for b in batches if str(b.get('id') or '')[:8] >= cutoff][:HISTORY_MAX_BATCHES]
+    for stale in batches:
+        if stale in kept:
+            continue
+        try:
+            os.remove(os.path.join(hist_dir, f"{stale.get('id')}.json"))
+        except OSError:
+            pass
+
+    index = {
+        'schema': 1,
+        'generatedAt': now().isoformat(),
+        'batches': kept,
+    }
+    tmp = index_path + '.tmp'
+    with open(tmp, 'w', encoding='utf-8') as f:
+        json.dump(index, f, ensure_ascii=False, indent=1)
+    os.replace(tmp, index_path)
+    os.chmod(index_path, 0o644)
+    return index_path
+
+
+def _write_atomic(target: str, payload: dict) -> None:
+    os.makedirs(os.path.dirname(target), exist_ok=True)
+    tmp = target + '.tmp'
+    with open(tmp, 'w', encoding='utf-8') as f:
+        json.dump(payload, f, ensure_ascii=False, indent=1)
+    os.replace(tmp, target)
+    os.chmod(target, 0o644)
+
+
+def pick_fresh(unique: list[dict], state: dict[str, str], cfg: dict) -> list[dict]:
+    """剔掉 state 里 STATE_KEEP_DAYS 天内推过的，再按源配比 + 总条数截断。
+
+    先剔后截：反过来的话老条目会一直占满名额，新内容永远挤不进来（等于停更）。
+    """
+    fresh = [it for it in unique if it['id'] not in state]
+    per_source: dict[str, int] = {}
+    picked = []
+    for it in fresh:
+        key = it['source'] if it['source'] in ('arXiv',) else 'news'
+        if per_source.get(key, 0) >= (2 if key == 'arXiv' else 4):
+            continue
+        per_source[key] = per_source.get(key, 0) + 1
+        picked.append(it)
+    return picked[:cfg['max_items']]
+
+
 def main() -> int:
     cfg = load_config()
     items: list[dict] = []
@@ -259,19 +426,14 @@ def main() -> int:
             continue
         seen.add(it['id'])
         unique.append(it)
-    per_source: dict[str, int] = {}
-    capped = []
-    for it in unique:
-        key = it['source'] if it['source'] in ('arXiv',) else 'news'
-        if per_source.get(key, 0) >= (2 if key == 'arXiv' else 4):
-            continue
-        per_source[key] = per_source.get(key, 0) + 1
-        capped.append(it)
-    unique = capped[:cfg['max_items']]
+    # 跨批次去重：7 天内推过的 id 直接剔掉。剔完再按源配比和条数截断，
+    # 否则老条目会一直占满名额，新内容永远挤不进来（那样等于停更）。
+    state = prune_state(load_state())
+    picked = pick_fresh(unique, state, cfg)
 
     secret_path = _secret_dir()
     target = os.path.join(PUBLISH_ROOT, secret_path, 'digest.json')
-    if not unique:
+    if not picked:
         # 上游抖动/被限流时不要用空列表覆盖已有内容——用户看到的是「上一批」而不是白板。
         prev = 0
         try:
@@ -279,24 +441,38 @@ def main() -> int:
                 prev = len(json.load(f).get('items') or [])
         except Exception:
             pass
+        if unique:
+            reason = f'本轮无新条目（{len(unique)} 条候选都在 {STATE_KEEP_DAYS} 天内推过）'
+        else:
+            reason = '上游本轮 0 条'
         if prev:
-            print(f'[warn] 本轮 0 条，保留上一份 {prev} 条（{target} 未改动）', file=sys.stderr)
-            return 0
-        print('[warn] 本轮 0 条且无历史内容，仍写入空清单', file=sys.stderr)
+            print(f'[warn] {reason}，保留上一份 {prev} 条（{target} 未改动）', file=sys.stderr)
+        else:
+            print(f'[warn] {reason}且无历史内容，仍写入空清单', file=sys.stderr)
+            _write_atomic(target, {
+                'schema': 1,
+                'generatedAt': now().isoformat(),
+                'items': [],
+                'topics': [t['label'] for t in cfg['topics']],
+            })
+        save_state(state)                 # 没新条目也要落一次：把过期条目清掉
+        return 0
 
     payload = {
         'schema': 1,
         'generatedAt': now().isoformat(),
-        'items': unique,
+        'items': picked,
         'topics': [t['label'] for t in cfg['topics']],
     }
-    os.makedirs(os.path.dirname(target), exist_ok=True)
-    tmp = target + '.tmp'
-    with open(tmp, 'w', encoding='utf-8') as f:
-        json.dump(payload, f, ensure_ascii=False, indent=1)
-    os.replace(tmp, target)
-    os.chmod(target, 0o644)
-    print(f'{len(unique)} 条 → {target}')
+    _write_atomic(target, payload)
+    index_path = write_history(os.path.dirname(target), payload)
+    stamped = payload['generatedAt']
+    for it in picked:
+        state[it['id']] = stamped
+    save_state(state)
+    print(f'{len(picked)} 条 → {target}')
+    if index_path:
+        print(f'历史 {HISTORY_DIR}/ ← {index_path}')
     return 0
 
 

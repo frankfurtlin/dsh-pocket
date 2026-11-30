@@ -1,0 +1,106 @@
+#!/usr/bin/env python3
+"""`digest.py` 跨批次去重状态的回归测试（标准库 unittest，不需要网络）。
+
+    python3 tools/pocket/tests/test_digest_state.py
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import os
+import sys
+import tempfile
+import unittest
+from datetime import datetime, timedelta, timezone
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+DIGEST = os.path.join(os.path.dirname(HERE), 'digest.py')
+
+spec = importlib.util.spec_from_file_location('pocket_digest', DIGEST)
+digest = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(digest)
+
+TZ = timezone(timedelta(hours=8))
+CFG = {'max_items': 6}
+
+
+def iso(days_ago: float) -> str:
+    return (datetime.now(TZ) - timedelta(days=days_ago)).isoformat()
+
+
+def item(item_id: str, source: str = 'AI HOT', published: str = '') -> dict:
+    return {'id': item_id, 'title': item_id, 'source': source, 'publishedAt': published}
+
+
+class StateTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self._old = digest.STATE_DIR, digest.STATE_FILE
+        digest.STATE_DIR = self._tmp.name
+        digest.STATE_FILE = os.path.join(self._tmp.name, 'state.json')
+
+    def tearDown(self) -> None:
+        digest.STATE_DIR, digest.STATE_FILE = self._old
+        self._tmp.cleanup()
+
+    # ── 读写容错 ──────────────────────────────────────────────────────────
+    def test_missing_state_reads_as_empty(self) -> None:
+        self.assertEqual(digest.load_state(), {})
+
+    def test_corrupt_state_reads_as_empty_instead_of_crashing(self) -> None:
+        with open(digest.STATE_FILE, 'w', encoding='utf-8') as handle:
+            handle.write('{not json')
+        self.assertEqual(digest.load_state(), {})
+
+    def test_state_that_is_not_an_object_reads_as_empty(self) -> None:
+        with open(digest.STATE_FILE, 'w', encoding='utf-8') as handle:
+            json.dump(['nope'], handle)
+        self.assertEqual(digest.load_state(), {})
+
+    def test_save_then_load_round_trips(self) -> None:
+        digest.save_state({'a': iso(0), 'b': iso(6)})
+        self.assertEqual(sorted(digest.load_state()), ['a', 'b'])
+        self.assertEqual(os.stat(digest.STATE_FILE).st_mode & 0o777, 0o600)
+
+    # ── 过期清理 ──────────────────────────────────────────────────────────
+    def test_entries_older_than_the_window_are_dropped(self) -> None:
+        state = {'old': iso(digest.STATE_KEEP_DAYS + 1), 'new': iso(0)}
+        self.assertEqual(list(digest.prune_state(state)), ['new'])
+
+    def test_an_unparsable_stamp_is_kept_rather_than_re_pushing(self) -> None:
+        self.assertEqual(list(digest.prune_state({'bad': 'yesterday'})), ['bad'])
+
+    # ── 选条 ──────────────────────────────────────────────────────────────
+    def test_items_pushed_within_the_window_are_not_selected_again(self) -> None:
+        items = [item('a'), item('b')]
+        self.assertEqual(digest.pick_fresh(items, {'a': iso(1), 'b': iso(2)}, CFG), [])
+        self.assertEqual([i['id'] for i in digest.pick_fresh(items, {'a': iso(1)}, CFG)], ['b'])
+
+    def test_old_items_do_not_crowd_out_new_ones(self) -> None:
+        # 打分靠前的老条目已经推过，名额要让给后面的新条目，而不是整轮空转。
+        ranked = [item(f'old{i}') for i in range(4)] + [item(f'new{i}') for i in range(4)]
+        state = {f'old{i}': iso(1) for i in range(4)}
+        self.assertEqual([i['id'] for i in digest.pick_fresh(ranked, state, CFG)],
+                         ['new0', 'new1', 'new2', 'new3'])
+
+    def test_total_is_still_capped_by_max_items(self) -> None:
+        ranked = [item(f'n{i}') for i in range(6)] + [item(f'a{i}', source='arXiv') for i in range(3)]
+        self.assertEqual(len(digest.pick_fresh(ranked, {}, {'max_items': 3})), 3)
+
+    def test_per_source_caps_still_apply(self) -> None:
+        ranked = [item(f'p{i}', source='arXiv') for i in range(5)]
+        ranked += [item(f'n{i}', source='AI HOT') for i in range(9)]
+        picked = digest.pick_fresh(ranked, {}, {'max_items': 20})
+        self.assertEqual(sum(1 for i in picked if i['source'] == 'arXiv'), 2)
+        self.assertEqual(sum(1 for i in picked if i['source'] != 'arXiv'), 4)
+
+    # ── 空批次 ────────────────────────────────────────────────────────────
+    def test_empty_payload_writes_no_history_batch(self) -> None:
+        digest.write_history(self._tmp.name, {'schema': 1, 'generatedAt': iso(0), 'items': []})
+        self.assertEqual(os.listdir(os.path.join(self._tmp.name, 'history'))
+                         if os.path.isdir(os.path.join(self._tmp.name, 'history')) else [], [])
+
+
+if __name__ == '__main__':
+    sys.exit(unittest.main(verbosity=2))
