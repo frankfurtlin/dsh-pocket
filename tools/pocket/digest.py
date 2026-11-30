@@ -404,7 +404,7 @@ def pick_fresh(unique: list[dict], state: dict[str, str], cfg: dict) -> list[dic
     picked = []
     for it in fresh:
         key = it['source'] if it['source'] in ('arXiv',) else 'news'
-        if per_source.get(key, 0) >= (2 if key == 'arXiv' else 4):
+        if per_source.get(key, 0) >= (4 if key == 'arXiv' else 8):
             continue
         per_source[key] = per_source.get(key, 0) + 1
         picked.append(it)
