@@ -29,7 +29,7 @@ import 'dart:convert';
 
 import 'package:dsh_app/digest/digest_api.dart';
 import 'package:dsh_app/digest/digest_page.dart';
-import 'package:dsh_app/digest/digest_tile.dart' show DigestTile;
+import 'package:dsh_app/digest/digest_tile.dart' show DigestChip, DigestTile;
 import 'package:dsh_app/l10n/l10n.dart';
 import 'package:dsh_app/remote/relay/relay_backend.dart';
 import 'package:dsh_app/remote/web/web_host_config.dart';
@@ -191,6 +191,13 @@ void main() {
     expect(find.text(_zh.digestPushTitle), findsWidgets);
     expect(find.byType(DigestTile), findsNWidgets(2));
     expect(find.text('手机端 golden 基线'), findsOneWidget);
+    // The first item carries an AI summary: tldr, the first three points (a
+    // bullet each) and one meta line. The second one has none and keeps the
+    // old title + summary + chips layout — the baseline pins both.
+    expect(find.text('一句话：基线只钉布局，不钉文案。'), findsOneWidget);
+    expect(find.text('· '), findsNWidgets(3));
+    expect(find.text('DSH Pocket · 2026-11-27 · ${_zh.digestSummaryPointCount(3)}'), findsOneWidget);
+    expect(find.byType(DigestChip), findsNWidgets(3), reason: '第二条没有摘要，还是 chip 那一排');
     await expectLater(find.byType(DigestPage), matchesGoldenFile('golden/digest_zh.png'));
   });
 
@@ -264,6 +271,8 @@ class _GoldenTerminalWorkspace extends TerminalWorkspace {
 }
 
 /// A fixed feed for 兴趣推送: enough for two cards, no URL that a tap could open.
+/// The first item carries the host-side `aiSummary`, the second one does not:
+/// the baseline covers both the summary layout and the fallback.
 const _digestFeed = {
   'generatedAt': '2026-11-27T08:00:00+08:00',
   'items': [
@@ -275,6 +284,14 @@ const _digestFeed = {
       'url': '',
       'publishedAt': '2026-11-27',
       'tags': ['测试', '界面'],
+      'aiSummary': {
+        'tldr': '一句话：基线只钉布局，不钉文案。',
+        'points': ['每页一张基线图', '文案单独断言', '字形是 Ahem 方块'],
+        'why': '布局回归要能一眼看出来。',
+        'lang': 'zh',
+        'model': 'qwen3.8-flash',
+        'at': '2026-11-27T08:00:00+08:00',
+      },
     },
     {
       'id': 'item-2',

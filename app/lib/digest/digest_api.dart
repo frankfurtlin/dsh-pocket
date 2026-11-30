@@ -7,6 +7,45 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../diagnostics/pocket_log.dart';
 
+/// 一条内容的中文 AI 摘要（主机侧生成，`items[].aiSummary`）。
+///
+/// 字段全是「可能没有」的：主机那边这一版还没上线、模型没跑成功、只回了一半
+/// 字段，都会走到这里。读不出任何内容时 [fromJson] 返回 null，卡片和阅读器
+/// 各自退回原文摘要那条路 —— 页面上不会出现一张空卡片。
+class DigestAiSummary {
+  const DigestAiSummary({required this.tldr, required this.points, required this.why});
+
+  /// 一句话结论（中文）。
+  final String tldr;
+
+  /// 要点，主机按重要性排好；空列表表示没有。
+  final List<String> points;
+
+  /// 为什么值得看。
+  final String why;
+
+  bool get isEmpty => tldr.isEmpty && points.isEmpty && why.isEmpty;
+
+  /// 解析一个 `aiSummary` 值。不是对象、`points` 不是数组、字段不是字符串、
+  /// 或者三个字段都空，都当没有。
+  static DigestAiSummary? fromJson(Object? json) {
+    if (json is! Map) return null;
+    final summary = DigestAiSummary(
+      tldr: _text(json['tldr']),
+      points: [
+        // points 是数组才读；"x" 这种字符串、null、数字都当没有。
+        for (final point in (json['points'] is List ? json['points'] as List : const []))
+          if (point is String && point.trim().isNotEmpty) point.trim(),
+      ],
+      why: _text(json['why']),
+    );
+    return summary.isEmpty ? null : summary;
+  }
+
+  /// 字符串才认，别的类型（数字、null、对象）当空。
+  static String _text(Object? value) => value is String ? value.trim() : '';
+}
+
 /// 服务端「兴趣摘要」里的一条内容。
 class DigestItem {
   const DigestItem({
@@ -17,6 +56,7 @@ class DigestItem {
     required this.url,
     required this.publishedAt,
     required this.tags,
+    this.aiSummary,
   });
 
   final String id;
@@ -26,6 +66,14 @@ class DigestItem {
   final String url;
   final String publishedAt;
   final List<String> tags;
+
+  /// 中文 AI 摘要；主机还没生成时是 null（列表与阅读器都退回 [summary]）。
+  final DigestAiSummary? aiSummary;
+
+  /// 有没有能显示的 AI 摘要：有对象、且里面至少有一句能读的话。列表卡片按它
+  /// 分两种排法，阅读器按它决定卡片正文（解析时全空的摘要已经变成 null，
+  /// 这里再兜一层手写的空对象）。
+  bool get hasAiSummary => aiSummary?.isEmpty == false;
 
   static DigestItem? fromJson(Object? json) {
     if (json is! Map) return null;
@@ -42,6 +90,7 @@ class DigestItem {
         for (final t in (json['tags'] as List? ?? const []))
           if (t is String && t.isNotEmpty) t,
       ],
+      aiSummary: DigestAiSummary.fromJson(json['aiSummary']),
     );
   }
 }

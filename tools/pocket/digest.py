@@ -68,6 +68,19 @@ items[].score 是最终相关性（保留 1 位小数，便于人工核对）；
        中文整词算；从标题机器切出来的中文 2-gram 不参与。
   R3.4 诊断：items[].rankParts = {relevance, source, freshness}（归一后的 0..1），
        与 rank / sourceWeight / freshness / score 并列；schema 只增不改。
+
+本文件 2026-11-30 第五批改动（AI 中文摘要，替代「原文摘要 + 阅读器翻译」）：
+  S1 items[].aiSummary = {tldr, points, why, lang, model, at}，只增不改；缺失时
+     App 回退到 title/summary。摘要在「选出最终 N 条之后、写 digest.json 之前」
+     生成，串行、带单次超时与整批预算。
+  S2 摘要由主机插件 dsh-pocket-translate 的 pocketTranslate/summarize 生成
+     （summary-v1 提示词、3-5 条要点、保留数字与专名、全中文、纯文本）。
+  S3 本地缓存 ~/.cache/pocket-digest/summary.json，键 sha256(title + summary 原文 +
+     prompt_version)，7 天过期；命中不重复调用模型。
+  S4 失败隔离：单条失败只缺该条 aiSummary，日志 warn 带 id；整批照常发布。
+  S5 --dry-run 不调用模型，只打印「将生成 n 条摘要，dry-run 跳过」。
+  S6 interests.json 的 summary 块可整块关闭（enabled=false）、可换 prompt_version
+     （等于让缓存全量失效）、可限 max_items、可指定 model。
 """
 from __future__ import annotations
 
@@ -82,11 +95,13 @@ import random
 import re
 import statistics
 import string
+import subprocess
 import sys
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import uuid
 import xml.etree.ElementTree as ET
 from collections import Counter
 from datetime import datetime, timedelta, timezone
@@ -101,6 +116,23 @@ TZ = timezone(timedelta(hours=8))
 STATE_DIR = os.environ.get('POCKET_STATE_DIR', os.path.join(HOME, '.cache', 'pocket-digest'))
 STATE_FILE = os.path.join(STATE_DIR, 'state.json')
 STATE_KEEP_DAYS = 7          # 同一个 id 多少天内算「推过了」
+
+# AI 中文摘要（2026-11-30 第五批）：摘要由主机插件 dsh-pocket-translate 的
+# pocketTranslate/summarize 生成，本文件只负责取、缓存、校验、写进 items[].aiSummary。
+# 缓存与 state.json 同目录，键 = sha256(title + summary原文 + prompt_version)。
+SUMMARY_CACHE_FILE = os.path.join(STATE_DIR, 'summary.json')
+SUMMARY_TTL_DAYS = 7
+SUMMARY_CACHE_MAX = 500      # 缓存条数上限，超了丢最旧的
+SUMMARY_TIMEOUT = 90         # 单次 HTTP 请求上限（秒）
+SUMMARY_BUDGET = 420         # 整批摘要的时间预算（秒），超了不再发新请求
+SUMMARY_DEFAULTS = {
+    'enabled': True,
+    'prompt_version': 'summary-v1',
+    'max_items': 12,
+    'model': 'qwen4-max',    # 与 profile 里 pocket-translate 行的 model 保持一致
+}
+DSH_BASE_URL = os.environ.get('POCKET_DSH_URL', 'http://127.0.0.1:3080')
+DSH_UNIT = os.environ.get('POCKET_DSH_UNIT', 'deepseek-harness.service')
 
 HISTORY_DIR = 'history'
 HISTORY_KEEP_DAYS = 30
@@ -1475,13 +1507,13 @@ def history_titles(limit: int = IDF_MAX_BATCHES) -> list[str]:
     return titles
 
 
-def _write_atomic(target: str, payload: dict) -> None:
+def _write_atomic(target: str, payload: dict, mode: int = 0o644) -> None:
     os.makedirs(os.path.dirname(target), exist_ok=True)
     tmp = target + '.tmp'
     with open(tmp, 'w', encoding='utf-8') as f:
         json.dump(payload, f, ensure_ascii=False, indent=1)
     os.replace(tmp, target)
-    os.chmod(target, 0o644)
+    os.chmod(target, mode)
 
 
 def _source_bucket(item: dict, cfg: dict) -> str:
@@ -1739,6 +1771,342 @@ def _print_distribution(items: list[dict], cfg: dict) -> None:
     print('[dry-run] 方向分布: ' + (' / '.join(f'{k} {v}' for k, v in topics.most_common()) or '无'))
 
 
+# ── AI 中文摘要（summary-v1，2026-11-30 第五批）────────────────────────────────
+# 摘要由主机插件 dsh-pocket-translate 的 pocketTranslate/summarize 生成，模型走
+# profile 里那一行配置（默认 opencode-go / qwen4-max）。本文件的职责只有四件：
+#   1. 组请求（title + summary 原文），串行调用、带超时与整批预算；
+#   2. 本地缓存（~/.cache/pocket-digest/summary.json，7 天，键含 prompt_version）；
+#   3. 校验模型返回（3-5 条要点、非空、纯文本），不合格就整条不要；
+#   4. 失败隔离：任何一条失败只 warn 带 id，其它条目与整批发布照常。
+# App 端按 items[].aiSummary 渲染；该字段缺失时回退到 title/summary。
+#
+# 调用通道（为什么是这个）：cron 里的 Python 没有 DSH 会话 cookie，DSH 的 /api
+# 每个路由都要求浏览器会话。这里用「本机进程启动 token」换 cookie：
+#   读 systemd journal 里最新一行 `dsh web: …?token=…` → GET /connect?token=…
+#   → 拿 Set-Cookie → POST /api/pocketTranslate/summarize。
+# 不新增监听面，鉴权仍由 DSH 自己签发；token/cookie 不进日志、不进异常、不进产物。
+class SummaryError(RuntimeError):
+    """摘要通道或摘要内容不可用。消息里永远不含 token / cookie。"""
+
+
+class _Unauthorized(Exception):
+    """/api 返回 401/403：cookie 过期，换一个新的再试一次。"""
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None                    # /connect 的 302 自己看，别自动跟到首页
+
+
+def summary_config(cfg: dict | None = None) -> dict:
+    """读 interests.json 的 summary 块；坏值逐项回退默认，enabled 可整块关掉。"""
+    cfg = cfg or {}
+    raw = cfg.get('summary')
+    if not isinstance(raw, dict):
+        raw = {}
+    enabled = raw.get('enabled', SUMMARY_DEFAULTS['enabled'])
+    if not isinstance(enabled, bool):
+        enabled = SUMMARY_DEFAULTS['enabled']
+    version = raw.get('prompt_version')
+    version = version.strip() if isinstance(version, str) and version.strip() else SUMMARY_DEFAULTS['prompt_version']
+    model = raw.get('model')
+    model = model.strip() if isinstance(model, str) and model.strip() else SUMMARY_DEFAULTS['model']
+    return {
+        'enabled': enabled,
+        'prompt_version': version,
+        'max_items': _as_int(raw.get('max_items'), SUMMARY_DEFAULTS['max_items'], 0),
+        'model': model,
+    }
+
+
+def summary_cache_key(title: str, text: str, prompt_version: str) -> str:
+    """缓存身份：sha256(title + summary 原文 + prompt_version)，改版本即全量失效。"""
+    raw = f'{title}\x00{text}\x00{prompt_version}'.encode('utf-8')
+    return hashlib.sha256(raw).hexdigest()
+
+
+def _summary_cache_entries() -> dict:
+    try:
+        with open(SUMMARY_CACHE_FILE, encoding='utf-8') as f:
+            data = json.load(f)
+    except (FileNotFoundError, json.JSONDecodeError, OSError):
+        return {}
+    entries = data.get('entries') if isinstance(data, dict) else None
+    return entries if isinstance(entries, dict) else {}
+
+
+def prune_summary_cache(entries: dict, now_dt: datetime | None = None) -> dict:
+    """丢掉过期（> SUMMARY_TTL_DAYS）与坏条目；超上限时保留最新的。"""
+    now_dt = now_dt or now()
+    cutoff = now_dt - timedelta(days=SUMMARY_TTL_DAYS)
+    kept = {}
+    for key, entry in (entries or {}).items():
+        if not isinstance(key, str) or not isinstance(entry, dict):
+            continue
+        stamp = _parse_stamp(entry.get('at'))
+        if stamp is None or stamp < cutoff:
+            continue
+        if validate_summary(entry.get('summary')) is None:
+            continue
+        kept[key] = entry
+    if len(kept) > SUMMARY_CACHE_MAX:
+        ordered = sorted(kept.items(), key=lambda pair: str(pair[1].get('at') or ''))
+        kept = dict(ordered[-SUMMARY_CACHE_MAX:])
+    return kept
+
+
+def save_summary_cache(entries: dict) -> None:
+    """原子写；缓存里有模型输出，权限 0600，不进公网目录。"""
+    os.makedirs(STATE_DIR, exist_ok=True)
+    _write_atomic(SUMMARY_CACHE_FILE, {'schema': 1, 'updatedAt': now().isoformat(), 'entries': entries}, mode=0o600)
+
+
+def validate_summary(raw) -> dict | None:
+    """校验模型返回：tldr / 3-5 条非空要点 / why。不合格返回 None（整条不要）。"""
+    if not isinstance(raw, dict):
+        return None
+    tldr = raw.get('tldr')
+    why = raw.get('why')
+    points = raw.get('points')
+    if not isinstance(tldr, str) or not tldr.strip():
+        return None
+    if not isinstance(why, str) or not why.strip():
+        return None
+    if not isinstance(points, list):
+        return None
+    cleaned = []
+    for point in points:
+        if not isinstance(point, str):
+            continue
+        text = point.strip()
+        if text:
+            cleaned.append(text)
+    if len(cleaned) < 3:
+        return None
+    return {'tldr': tldr.strip(), 'points': cleaned[:5], 'why': why.strip()}
+
+
+def ai_summary_payload(summary: dict, model: str, at: str) -> dict:
+    """拼出 App 端渲染用的 aiSummary；字段与 schema 一一对应。"""
+    return {
+        'tldr': summary['tldr'],
+        'points': list(summary['points']),
+        'why': summary['why'],
+        'lang': 'zh',
+        'model': model,
+        'at': at,
+    }
+
+
+class SummaryChannel:
+    """本机 DSH 的 pocketTranslate/summarize 通道（token → cookie → /api）。
+
+    认证流程只发生在这一处：journal 里最新 token 换 /connect 的会话 cookie，
+    401/403 时丢掉旧 cookie、重新取一次 token 再试一次，仍失败才抛 SummaryError。
+    token 与 cookie 只留在内存里，日志最多打印 cookie 长度。
+    """
+
+    def __init__(self, base_url: str | None = None, unit: str | None = None,
+                 token: str | None = None, timeout: int = SUMMARY_TIMEOUT):
+        self.base_url = (base_url or DSH_BASE_URL).rstrip('/')
+        self.unit = unit or DSH_UNIT
+        self._token = token or os.environ.get('POCKET_DSH_TOKEN') or None
+        self._cookie: str | None = None
+        self.timeout = timeout
+        self.calls = 0
+        self.refreshes = 0
+
+    def _launch_token(self) -> str:
+        if self._token:
+            return self._token
+        done = None
+        for executable in ('journalctl', '/usr/bin/journalctl'):   # cron 的 PATH 可能很窄
+            try:
+                done = subprocess.run([executable, '-u', self.unit, '--no-pager', '-n', '2000'],
+                                      capture_output=True, text=True, timeout=20)
+                break
+            except FileNotFoundError:
+                continue
+            except (OSError, subprocess.SubprocessError) as exc:
+                raise SummaryError(f'journalctl 不可用（{type(exc).__name__}）') from None
+        if done is None:
+            raise SummaryError('找不到 journalctl')
+        found = re.findall(r'dsh web: https?://[^\s]*[?&]token=([^\s&"]+)', done.stdout or '')
+        if not found:
+            raise SummaryError(f'journal 里没有 {self.unit} 的 dsh web token 行')
+        self._token = found[-1]
+        return self._token
+
+    def _refresh_cookie(self) -> None:
+        token = self._launch_token()
+        url = f'{self.base_url}/connect?token={urllib.parse.quote(token)}&interactions=none'
+        opener = urllib.request.build_opener(_NoRedirect)
+        try:
+            with opener.open(url, timeout=15) as response:
+                status, headers = response.status, response.headers
+        except urllib.error.HTTPError as error:
+            status, headers = error.code, error.headers
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            raise SummaryError(f'/connect 连接失败（{type(exc).__name__}）') from None
+        if status not in (200, 302):
+            raise SummaryError(f'/connect HTTP {status}')
+        pairs = [value.split(';', 1)[0].strip()
+                 for value in (headers.get_all('Set-Cookie') or []) if '=' in value]
+        if not pairs:
+            raise SummaryError('/connect 没有返回会话 cookie')
+        self._cookie = '; '.join(pairs)
+        self.refreshes += 1
+        print(f'[summary] 已取得 cookie（len={len(self._cookie)}）', file=sys.stderr)
+
+    def call(self, method: str, args: dict) -> object:
+        """调用一个 Remote 方法；401/403 自动刷新 cookie 并重试一次。"""
+        for attempt in (0, 1):
+            if self._cookie is None:
+                self._refresh_cookie()
+            try:
+                return self._post(method, args)
+            except _Unauthorized:
+                if attempt == 1:
+                    raise SummaryError('鉴权失败（401/403），刷新 cookie 后仍失败') from None
+                self._cookie = None
+        raise SummaryError('鉴权失败（401/403）')
+
+    def _post(self, method: str, args: dict) -> object:
+        body = {'type': 'client-request', 'rpcId': str(uuid.uuid4()),
+                'method': f'pocketTranslate/{method}', 'payload': {'args': args}}
+        request = urllib.request.Request(
+            f'{self.base_url}/api/pocketTranslate/{method}',
+            data=json.dumps(body, ensure_ascii=False).encode('utf-8'),
+            headers={'content-type': 'application/json', 'cookie': self._cookie or ''},
+            method='POST',
+        )
+        self.calls += 1
+        try:
+            with urllib.request.urlopen(request, timeout=self.timeout) as response:
+                raw = response.read().decode('utf-8')
+        except urllib.error.HTTPError as error:
+            if error.code in (401, 403):
+                raise _Unauthorized() from None
+            raise SummaryError(f'{method} HTTP {error.code}') from None
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            raise SummaryError(f'{method} 请求失败（{type(exc).__name__}）') from None
+        try:
+            payload = json.loads(raw)
+        except json.JSONDecodeError:
+            raise SummaryError(f'{method} 响应不是 JSON') from None
+        result = payload.get('result') if isinstance(payload, dict) else None
+        if not isinstance(result, dict):
+            raise SummaryError(f'{method} 响应缺少 result')
+        if result.get('ok') is True:
+            return result.get('value')
+        error = result.get('error') if isinstance(result.get('error'), dict) else {}
+        raise SummaryError(f"{method} 失败：{error.get('code') or 'unknown'} {error.get('message') or ''}".strip())
+
+
+def _summary_model(client: SummaryChannel | None, configured: str) -> str:
+    """优先用插件自报的模型（limits.model），拿不到再用 interests.json 的配置值。"""
+    if client is None:
+        return configured
+    try:
+        limits = client.call('limits', {})
+    except SummaryError as exc:
+        print(f'[warn] [summary] 主机摘要接口不可用：{exc}', file=sys.stderr)
+        raise
+    if not isinstance(limits, dict):
+        return configured
+    if limits.get('available') is not True:
+        raise SummaryError(f"主机摘要接口不可用（{limits.get('reason') or 'unknown'}）")
+    live = limits.get('model')
+    if isinstance(live, str) and live.strip():
+        if live != configured:
+            print(f'[warn] [summary] interests.json 的 summary.model={configured} 与主机实际模型 {live} 不一致，按主机模型记录',
+                  file=sys.stderr)
+        return live.strip()
+    return configured
+
+
+def generate_summaries(items: list[dict], cfg: dict | None = None, client: SummaryChannel | None = None,
+                       dry_run: bool = False) -> dict:
+    """给最终入选的条目补 aiSummary；失败只影响该条，返回统计给日志/测试用。
+
+    统计字段：enabled / limit / generated（本次真的调模型成功的条数）/
+    cached（命中缓存）/ failed（调用或校验失败）/ skipped（空正文、预算用尽）/
+    elapsed（秒）/ model。
+    """
+    spec = summary_config(cfg)
+    limit = min(len(items), spec['max_items']) if spec['max_items'] > 0 else len(items)
+    stats = {'enabled': spec['enabled'], 'limit': limit, 'generated': 0, 'cached': 0,
+             'failed': 0, 'skipped': 0, 'elapsed': 0.0, 'model': spec['model']}
+    if not spec['enabled']:
+        print('[summary] 未启用（interests.json summary.enabled=false）', file=sys.stderr)
+        return stats
+    if limit == 0:
+        print('[summary] 没有可摘要的条目（summary.max_items=0 或本轮 0 条）', file=sys.stderr)
+        return stats
+    if dry_run:
+        print(f'[summary] 将生成 {limit} 条摘要，dry-run 跳过（不调用模型）', file=sys.stderr)
+        return stats
+
+    started = time.time()
+    cache = prune_summary_cache(_summary_cache_entries())
+    channel = client
+    model = spec['model']
+    try:
+        if channel is None:
+            channel = SummaryChannel()
+        model = _summary_model(channel, spec['model'])
+    except SummaryError as exc:
+        print(f'[warn] [summary] 本轮跳过摘要：{exc}', file=sys.stderr)
+        stats['failed'] = limit
+        stats['elapsed'] = time.time() - started
+        return stats
+
+    for index, item in enumerate(items[:limit]):
+        if time.time() - started > SUMMARY_BUDGET:
+            stats['skipped'] += limit - index
+            print(f'[warn] [summary] 时间预算 {SUMMARY_BUDGET}s 用尽，剩余 {limit - index} 条跳过', file=sys.stderr)
+            break
+        title = str(item.get('title') or '')
+        text = str(item.get('summary') or '')
+        if not text.strip():
+            stats['skipped'] += 1
+            continue
+        key = summary_cache_key(title, text, spec['prompt_version'])
+        cached = cache.get(key)
+        if isinstance(cached, dict):
+            summary = validate_summary(cached.get('summary'))
+            if summary is not None:
+                item['aiSummary'] = ai_summary_payload(summary, str(cached.get('model') or model),
+                                                       str(cached.get('at') or now().isoformat()))
+                stats['cached'] += 1
+                continue
+        try:
+            value = channel.call('summarize', {'texts': [text], 'titles': [title]})
+        except SummaryError as exc:
+            stats['failed'] += 1
+            print(f'[warn] [summary] 生成失败 id={item.get("id")}：{exc}', file=sys.stderr)
+            continue
+        summary = validate_summary(value[0] if isinstance(value, list) and value else None)
+        if summary is None:
+            stats['failed'] += 1
+            print(f'[warn] [summary] 生成失败 id={item.get("id")}：返回值不是可用摘要', file=sys.stderr)
+            continue
+        stamp = now().isoformat()
+        item['aiSummary'] = ai_summary_payload(summary, model, stamp)
+        cache[key] = {'at': stamp, 'model': model, 'summary': summary}
+        stats['generated'] += 1
+
+    stats['elapsed'] = time.time() - started
+    if stats['generated'] or stats['cached']:
+        try:
+            save_summary_cache(cache)
+        except OSError as exc:
+            print(f'[warn] [summary] 缓存写入失败：{type(exc).__name__}', file=sys.stderr)
+    print(f"[summary] 生成 {stats['generated']} 条 / 命中缓存 {stats['cached']} 条 / "
+          f"失败 {stats['failed']} 条 / 耗时 {stats['elapsed']:.1f} s", file=sys.stderr)
+    return stats
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description='生成兴趣摘要 digest.json')
     parser.add_argument('--dry-run', action='store_true',
@@ -1804,6 +2172,7 @@ def main(argv: list[str] | None = None) -> int:
     picked = pick_fresh(unique, state, cfg)
 
     if args.dry_run:
+        generate_summaries(picked, cfg, dry_run=True)
         _print_sources(sources)
         print(f'[dry-run] 候选 {len(items)} 条 → id 去重后 {merged_total} 条'
               f' → 同事件合并后 {merged_count} 条（跨批次再剔 {len(cross_hits)} 条）'
@@ -1841,6 +2210,14 @@ def main(argv: list[str] | None = None) -> int:
             })
         save_state(state)                 # 没新条目也要落一次：把过期条目清掉
         return 0
+
+    # AI 中文摘要：只给最终入选的条目补 aiSummary；任何一条失败都不影响整批。
+    # 这里再兜一层：摘要阶段自己出意外（配置/通道/未知异常）也不能拖垮发布。
+    try:
+        generate_summaries(picked, cfg)
+    except Exception as exc:  # noqa: BLE001 - 摘要永远不是发布的必要条件
+        print(f'[warn] [summary] 摘要阶段异常，本轮按无摘要发布：{type(exc).__name__}: {exc}',
+              file=sys.stderr)
 
     payload = {
         'schema': 1,

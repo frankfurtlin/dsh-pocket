@@ -11,24 +11,12 @@
   "digestHistoryEmpty": "还没有历史",
   "digestHistoryEmptyDetail": "服务器每 6 小时留一份，保存最近 30 天",
   "digestHistoryError": "拉不到历史，检查网络后再试",
-  "digestTranslate": "译",
-  "digestTranslateOriginal": "原文",
-  "digestTranslateView": "译文",
-  "digestTranslateProgress": "已译 {done}/{total} 段",
-  "digestTranslateUnavailable": "主机未启用翻译",
-  "digestTranslateNotice": "正文会发送到你连接的主机，由主机上的模型翻译。",
-  "digestTranslateNoticeOk": "知道了",
-  "digestTranslateNoText": "没读到正文，等页面加载完再试",
-  "digestTranslateFailed": "这一页没译出来",
-  "digestTranslateTimeout": "翻译超时，稍后重试",
-  "digestTranslateUnreachable": "连不上主机",
-  "digestTranslateRejected": "主机拒绝了这次翻译",
-  "digestTranslatePartial": "{count} 段没译出来",
-  "digestTranslateRetry": "重试",
-  "digestTranslateCopy": "复制译文",
-  "digestTranslateCopied": "已复制",
-  "digestTranslateUntranslated": "未译",
-  "digestTranslateTruncated": "只译了前 {count} 段",
+  "digestAiSummary": "AI 摘要",
+  "digestAiSummaryPoints": "要点",
+  "digestAiSummaryWhy": "为什么重要",
+  "digestSummaryPointCount": "{count} 个要点",
+  "digestReadOriginal": "阅读原文",
+  "digestNoAiSummary": "这一条还没有 AI 摘要",
   "@digestHistoryCount": {
     "placeholders": {
       "count": {
@@ -36,24 +24,7 @@
       }
     }
   },
-  "@digestTranslateProgress": {
-    "placeholders": {
-      "done": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
-  "@digestTranslatePartial": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "@digestTranslateTruncated": {
+  "@digestSummaryPointCount": {
     "placeholders": {
       "count": {
         "type": "int"

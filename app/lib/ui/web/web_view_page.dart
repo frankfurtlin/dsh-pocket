@@ -107,13 +107,12 @@ class WebViewPage extends StatefulWidget {
 
   /// One extra control for the app's own bar ([WebChrome.bar]), before the
   /// reload and open-in-browser buttons. Null keeps the bar exactly as it was
-  /// — only a caller that needs it (the digest reader's translate action) adds
-  /// anything, and DSH Web's own chrome is never touched.
+  /// — only a caller that needs one adds anything, and DSH Web's own chrome is
+  /// never touched.
   final Widget? barAction;
 
   /// Drawn over the page, under the app's controls: a caller's own view of
-  /// what the page holds (the digest reader's paragraph translations). Null
-  /// keeps the page as it was.
+  /// what the page holds. Null keeps the page as it was.
   final Widget? overlay;
 
   /// The live controller, as soon as a new WebView is set up (again after a
@@ -1220,8 +1219,8 @@ class _WebViewPageState extends State<WebViewPage> {
               // way out. Under the caller's overlay, so a reader's own view of
               // the page stays on top.
               if (!widget.dshWeb && _pending) Positioned.fill(child: _loadingCover(context)),
-              // A caller's view of what the page holds (the digest reader's
-              // translations), over the page but under the controls.
+              // A caller's view of what the page holds, over the page but
+              // under the controls.
               if (widget.overlay case final overlay?) Positioned.fill(child: overlay),
               // Under the controls: the way back stays where it always is.
               if (_gone)

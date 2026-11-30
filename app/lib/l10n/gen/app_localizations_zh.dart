@@ -6032,64 +6032,24 @@ class L10nZh extends L10n {
   String get digestHistoryError => '拉不到历史，检查网络后再试';
 
   @override
-  String get digestTranslate => '译';
+  String get digestAiSummary => 'AI 摘要';
 
   @override
-  String get digestTranslateOriginal => '原文';
+  String get digestAiSummaryPoints => '要点';
 
   @override
-  String get digestTranslateView => '译文';
+  String get digestAiSummaryWhy => '为什么重要';
 
   @override
-  String digestTranslateProgress(int done, int total) {
-    return '已译 $done/$total 段';
+  String digestSummaryPointCount(int count) {
+    return '$count 个要点';
   }
 
   @override
-  String get digestTranslateUnavailable => '主机未启用翻译';
+  String get digestReadOriginal => '阅读原文';
 
   @override
-  String get digestTranslateNotice => '正文会发送到你连接的主机，由主机上的模型翻译。';
-
-  @override
-  String get digestTranslateNoticeOk => '知道了';
-
-  @override
-  String get digestTranslateNoText => '没读到正文，等页面加载完再试';
-
-  @override
-  String get digestTranslateFailed => '这一页没译出来';
-
-  @override
-  String get digestTranslateTimeout => '翻译超时，稍后重试';
-
-  @override
-  String get digestTranslateUnreachable => '连不上主机';
-
-  @override
-  String get digestTranslateRejected => '主机拒绝了这次翻译';
-
-  @override
-  String digestTranslatePartial(int count) {
-    return '$count 段没译出来';
-  }
-
-  @override
-  String get digestTranslateRetry => '重试';
-
-  @override
-  String get digestTranslateCopy => '复制译文';
-
-  @override
-  String get digestTranslateCopied => '已复制';
-
-  @override
-  String get digestTranslateUntranslated => '未译';
-
-  @override
-  String digestTranslateTruncated(int count) {
-    return '只译了前 $count 段';
-  }
+  String get digestNoAiSummary => '这一条还没有 AI 摘要';
 
   @override
   String get engineNewChatDefaultsLast => '新对话默认（上次选择）';

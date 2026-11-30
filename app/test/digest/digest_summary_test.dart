@@ -1,0 +1,188 @@
+// 「消息 / 兴趣推送」的中文 AI 摘要：解析容错 + 卡片的两种排法。
+//
+// 主机侧（`tools/pocket/digest.py`）正在给 `items[]` 加 `aiSummary`，字段可能
+// 缺失、可能是 null、`points` 可能不是数组 —— App 这边一律当「没有」，退回
+// 原文摘要那条路：不崩、不留白、不摆一张空卡片。
+//
+// 有摘要时卡片按 标题 → tldr → 要点前三条 → 「来源 · 日期 · N 个要点」排，
+// 层级只靠字号 / 颜色 / 留白（没有 emoji、没有装饰、没有渐变色块）。
+
+import 'dart:convert';
+
+import 'package:dsh_app/digest/digest_api.dart';
+import 'package:dsh_app/digest/digest_reader_page.dart';
+import 'package:dsh_app/digest/digest_tile.dart';
+import 'package:dsh_app/l10n/l10n.dart';
+import 'package:dsh_app/ui/theme/theme.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+/// 主机给的那份摘要：一句话结论 + 四个要点 + 为什么重要。
+const _ai = DigestAiSummary(
+  tldr: '端侧推理已经能跑 7B，瓶颈从算力换成了内存带宽。',
+  points: ['要点一：手机上跑 7B 已经可行', '要点二：量化是主要手段', '要点三：内存带宽仍是瓶颈', '要点四：这只是第四条'],
+  why: '决定了下一版 App 要不要把模型内置进来。',
+);
+
+/// 「没有这个字段」和「字段是 null」是两回事，用这个哨兵分开测。
+const _missing = Object();
+
+Map<String, Object?> _json([Object? aiSummary = _missing]) => {
+  'id': 'a',
+  'title': '端侧推理的这一条',
+  'summary': '原文摘要：手机上跑大模型这件事。',
+  'source': 'arXiv',
+  'url': 'https://example.com/pocket/a',
+  'publishedAt': '2026-11-29T08:00:00Z',
+  'tags': ['AI'],
+  if (!identical(aiSummary, _missing)) 'aiSummary': aiSummary,
+};
+
+/// 走真的那条路：JSON 字符串 → [DigestSnapshot.parse] → 一条内容。
+DigestItem _parse([Object? aiSummary = _missing]) =>
+    DigestSnapshot.parse(jsonEncode({'items': [_json(aiSummary)]}), enabled: true).items.single;
+
+DigestItem _item({DigestAiSummary? aiSummary}) => DigestItem(
+  id: 'a',
+  title: '端侧推理的这一条',
+  summary: '原文摘要：手机上跑大模型这件事。',
+  source: 'arXiv',
+  url: 'https://example.com/pocket/a',
+  publishedAt: '2026-11-29T08:00:00Z',
+  tags: const ['AI'],
+  aiSummary: aiSummary,
+);
+
+Widget _app(Widget home) => MaterialApp(
+  debugShowCheckedModeBanner: false,
+  theme: buildLightTheme(),
+  locale: AppLocale.zhCN,
+  supportedLocales: AppLocale.supported,
+  localizationsDelegates: L10n.localizationsDelegates,
+  home: home,
+);
+
+void main() {
+  final zh = lookupL10n(AppLocale.zhCN);
+
+  group('解析', () {
+    test('a full aiSummary is read field by field', () {
+      final item = _parse({
+        'tldr': '一句话结论',
+        'points': ['要点一', '要点二', '要点三'],
+        'why': '为什么重要',
+        'lang': 'zh',
+        'model': 'qwen3.8-flash',
+        'at': '2026-11-30T08:00:00+08:00',
+      });
+
+      expect(item.hasAiSummary, isTrue);
+      expect(item.aiSummary!.tldr, '一句话结论');
+      expect(item.aiSummary!.points, ['要点一', '要点二', '要点三']);
+      expect(item.aiSummary!.why, '为什么重要');
+    });
+
+    test('points: [] is no points, and the rest of the summary still shows', () {
+      final item = _parse({'tldr': '一句话结论', 'points': <Object?>[], 'why': '为什么重要'});
+
+      expect(item.hasAiSummary, isTrue);
+      expect(item.aiSummary!.points, isEmpty);
+      expect(item.aiSummary!.tldr, '一句话结论');
+    });
+
+    test('points: "x" is not an array, so there are no points', () {
+      final item = _parse({'tldr': '一句话结论', 'points': 'x', 'why': '为什么重要'});
+
+      expect(item.aiSummary!.points, isEmpty);
+      expect(item.aiSummary!.tldr, '一句话结论');
+    });
+
+    test('aiSummary: null, missing, or not an object is no summary', () {
+      for (final raw in <Object?>[null, _missing, 'x', 42, <Object?>[]]) {
+        final item = _parse(raw);
+        expect(item.hasAiSummary, isFalse, reason: 'aiSummary: $raw');
+        expect(item.aiSummary, isNull);
+        expect(item.summary, isNotEmpty, reason: '原文摘要还在，卡片有东西可摆');
+      }
+    });
+
+    test('a summary with nothing in it is no summary', () {
+      // 空数组 / 空串 / 全空白：三个字段都没有，等于主机没给。
+      final item = _parse({'tldr': '', 'points': <Object?>[], 'why': '   '});
+      expect(item.hasAiSummary, isFalse);
+    });
+
+    test('non-string fields and junk points are dropped, not rendered', () {
+      final item = _parse({
+        'tldr': 42,
+        'points': ['好的要点', 7, null, '   ', '另一个好的要点'],
+        'why': <String, Object?>{'text': '不是字符串'},
+      });
+
+      expect(item.aiSummary!.tldr, isEmpty);
+      expect(item.aiSummary!.points, ['好的要点', '另一个好的要点']);
+      expect(item.aiSummary!.why, isEmpty);
+      expect(item.hasAiSummary, isTrue, reason: '还剩要点，摘要就还在');
+    });
+
+    test('a summary that only has why is kept (the reader shows it)', () {
+      final item = _parse({'why': '为什么重要'});
+      expect(item.hasAiSummary, isTrue);
+      expect(item.aiSummary!.tldr, isEmpty);
+      expect(item.aiSummary!.points, isEmpty);
+      expect(item.aiSummary!.why, '为什么重要');
+    });
+  });
+
+  group('卡片', () {
+    testWidgets('with an aiSummary: tldr, the first three points, and one meta line', (tester) async {
+      await tester.pumpWidget(_app(Scaffold(body: ListView(children: [DigestTile(item: _item(aiSummary: _ai))]))));
+
+      // 标题还在：摘要说的都是它。
+      expect(find.text('端侧推理的这一条'), findsOneWidget);
+      expect(find.text(_ai.tldr), findsOneWidget);
+      // 只摆前三条，每条前面一个「· 」。
+      for (final point in _ai.points.take(DigestTile.maxPoints)) {
+        expect(find.text(point), findsOneWidget);
+      }
+      expect(find.text(_ai.points.last), findsNothing, reason: '第四条留给阅读器');
+      expect(find.text('· '), findsNWidgets(DigestTile.maxPoints));
+      // 元信息一行：来源 · 日期 · 总要点数（不是摆出来的三条）。
+      expect(find.text('arXiv · 2026-11-29 · ${zh.digestSummaryPointCount(4)}'), findsOneWidget);
+      // 摘要版不再摆标签 chip。
+      expect(find.byType(DigestChip), findsNothing);
+    });
+
+    testWidgets('without an aiSummary: the original summary and its chips, no blank card', (tester) async {
+      await tester.pumpWidget(_app(Scaffold(body: ListView(children: [DigestTile(item: _item())]))));
+
+      expect(find.text('端侧推理的这一条'), findsOneWidget);
+      expect(find.text('原文摘要：手机上跑大模型这件事。'), findsOneWidget, reason: '回退到原文摘要，不留空白');
+      expect(find.byType(DigestChip), findsNWidgets(3), reason: '来源 / 标签 / 日期还是老样子');
+      expect(find.text('· '), findsNothing, reason: '没有要点就没有行首的点');
+      expect(find.textContaining(zh.digestSummaryPointCount(4)), findsNothing);
+    });
+
+    testWidgets('an empty aiSummary object falls back instead of showing a blank card', (tester) async {
+      // 手写一个全空的对象（解析时已经会变成 null，这里兜的是调用方自己拼的）。
+      const empty = DigestAiSummary(tldr: '', points: <String>[], why: '');
+      await tester.pumpWidget(_app(Scaffold(body: ListView(children: [DigestTile(item: _item(aiSummary: empty))]))));
+
+      expect(find.text('原文摘要：手机上跑大模型这件事。'), findsOneWidget);
+      expect(find.byType(DigestChip), findsNWidgets(3), reason: '退回老排法，不留白');
+    });
+
+    testWidgets('the card opens the reader, which starts on the summary', (tester) async {
+      await tester.pumpWidget(_app(Scaffold(body: ListView(children: [DigestTile(item: _item(aiSummary: _ai))]))));
+
+      await tester.tap(find.byType(DigestTile));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+
+      expect(find.byType(DigestReaderPage), findsOneWidget);
+      // 阅读器里给全部要点（卡片只给了三条）。
+      expect(find.text(_ai.points.last), findsOneWidget);
+      expect(find.text(_ai.why), findsOneWidget);
+    });
+  });
+}

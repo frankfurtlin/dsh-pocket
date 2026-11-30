@@ -6664,67 +6664,30 @@ class L10nEn extends L10n {
       'Couldn\'t load the history — check the network and retry';
 
   @override
-  String get digestTranslate => 'Translate';
+  String get digestAiSummary => 'AI summary';
 
   @override
-  String get digestTranslateOriginal => 'Original';
+  String get digestAiSummaryPoints => 'Key points';
 
   @override
-  String get digestTranslateView => 'Translation';
+  String get digestAiSummaryWhy => 'Why it matters';
 
   @override
-  String digestTranslateProgress(int done, int total) {
-    return '$done/$total translated';
+  String digestSummaryPointCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count points',
+      one: '1 point',
+    );
+    return '$_temp0';
   }
 
   @override
-  String get digestTranslateUnavailable => 'Translation is off on this host';
+  String get digestReadOriginal => 'Read the original';
 
   @override
-  String get digestTranslateNotice =>
-      'The article text is sent to the host you\'re connected to, which translates it.';
-
-  @override
-  String get digestTranslateNoticeOk => 'Got it';
-
-  @override
-  String get digestTranslateNoText =>
-      'Couldn\'t read the article yet — wait for the page to load';
-
-  @override
-  String get digestTranslateFailed =>
-      'Nothing on this page could be translated';
-
-  @override
-  String get digestTranslateTimeout => 'Translation timed out — try again';
-
-  @override
-  String get digestTranslateUnreachable => 'Can\'t reach the host';
-
-  @override
-  String get digestTranslateRejected => 'The host refused this translation';
-
-  @override
-  String digestTranslatePartial(int count) {
-    return '$count paragraphs left untranslated';
-  }
-
-  @override
-  String get digestTranslateRetry => 'Retry';
-
-  @override
-  String get digestTranslateCopy => 'Copy translation';
-
-  @override
-  String get digestTranslateCopied => 'Copied';
-
-  @override
-  String get digestTranslateUntranslated => 'Untranslated';
-
-  @override
-  String digestTranslateTruncated(int count) {
-    return 'Only the first $count paragraphs were translated';
-  }
+  String get digestNoAiSummary => 'No AI summary for this item yet';
 
   @override
   String get engineNewChatDefaultsLast => 'New chat defaults (last choice)';

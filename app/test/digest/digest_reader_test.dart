@@ -1,10 +1,15 @@
-// 兴趣推送的条目在 App 内打开：卡片不再跳系统浏览器，而是 push 阅读器
-// （WebViewPage 包一层）；推送历史用的是同一个卡片，所以同样进阅读器。
+// 兴趣推送的条目在 App 内打开：卡片不再跳系统浏览器，而是 push 阅读器；
+// 推送历史用的是同一个卡片，所以同样进阅读器。
 //
-// 测试宿主上没有 WebView 实现（WebViewPlatform.instance 为空，建一个
-// WebViewController 就断言失败），这里给一套最小的假平台，把真的 WebViewPage
-// 挂起来，并记下页面要求打开的地址；url_launcher 的 method channel 也接管，
-// 用来证明「点卡片」不会把系统浏览器拉起来 —— 只有顶栏那个「在浏览器打开」会。
+// 阅读器先给中文 AI 摘要，网页要点「阅读原文」才被推上来 —— 所以这一组测试
+// 守两件事：进阅读器时一个 WebView 都没建（更没发请求），以及按了那个按钮之后
+// 地址真的交给内嵌页。测试宿主上没有 WebView 实现（WebViewPlatform.instance
+// 为空，建一个 WebViewController 就断言失败），这里给一套最小的假平台，把真的
+// WebViewPage 挂起来，并记下页面要求打开的地址；url_launcher 的 method channel
+// 也接管，用来证明「点卡片」不会把系统浏览器拉起来 —— 只有顶栏那个
+// 「在浏览器打开」会。
+//
+// 翻译入口已经移除（摘要本身就是中文）：这一组里 `find.text('译')` 必须是 0。
 //
 // 推送历史的数据是 `history/index.json` + `history/<id>.json`，走 DigestApi 里的
 // HttpClient；测试里用 HttpOverrides 喂这两份 JSON，不连真实网络。
@@ -14,13 +19,11 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:dsh_app/digest/digest_api.dart';
-import 'package:dsh_app/digest/digest_blocks.dart';
 import 'package:dsh_app/digest/digest_history_page.dart';
 import 'package:dsh_app/digest/digest_reader_page.dart';
 import 'package:dsh_app/digest/digest_tile.dart';
-import 'package:dsh_app/digest/digest_translation_view.dart';
-import 'package:dsh_app/digest/pocket_translate_api.dart';
 import 'package:dsh_app/l10n/l10n.dart';
+import 'package:dsh_app/ui/theme/app_icons.dart';
 import 'package:dsh_app/ui/theme/theme.dart';
 import 'package:dsh_app/ui/web/web_view_page.dart';
 import 'package:flutter/material.dart';
@@ -40,7 +43,19 @@ const _launchChannel = MethodChannel('plugins.flutter.io/url_launcher');
 const _feedDirectory = 'https://feed.example/pocket/secret/';
 const _feedUrl = '${_feedDirectory}digest.json';
 
-DigestItem _item({String url = _url, String source = 'arXiv', String publishedAt = '2026-11-29T08:00:00Z'}) => DigestItem(
+/// 一条像主机真会给的中文摘要：一句话结论 + 三个要点 + 为什么重要。
+const _ai = DigestAiSummary(
+  tldr: '端侧推理已经能跑 7B，瓶颈从算力换成了内存带宽。',
+  points: ['手机上跑 7B 已经可行', '量化是主要手段', '内存带宽仍是瓶颈'],
+  why: '决定了下一版 App 要不要把模型内置进来。',
+);
+
+DigestItem _item({
+  String url = _url,
+  String source = 'arXiv',
+  String publishedAt = '2026-11-29T08:00:00Z',
+  DigestAiSummary? aiSummary,
+}) => DigestItem(
   id: 'a',
   title: _title,
   summary: '摘要',
@@ -48,6 +63,7 @@ DigestItem _item({String url = _url, String source = 'arXiv', String publishedAt
   url: url,
   publishedAt: publishedAt,
   tags: const ['AI'],
+  aiSummary: aiSummary,
 );
 
 Widget _app(Widget home) => MaterialApp(
@@ -116,18 +132,6 @@ class _FakeController extends PlatformWebViewController {
 
   @override
   Future<void> runJavaScript(String javaScript) async {}
-
-  /// 网页正文：阅读器点「译」时会读 `document.body.innerText`。
-  String jsResult = '';
-
-  /// 页面问过 WebView 的每一段脚本。
-  final scripts = <String>[];
-
-  @override
-  Future<Object> runJavaScriptReturningResult(String javaScript) async {
-    scripts.add(javaScript);
-    return jsResult;
-  }
 
   @override
   Future<void> setBackgroundColor(Color color) async {}
@@ -251,73 +255,6 @@ class _FakeHttpResponse extends Stream<List<int>> implements HttpClientResponse 
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-/// 假的主机翻译后端：记下要翻的原文，按「译：」造译文；可以卡住（看进度）、
-/// 指定某几段失败、或者整个不可用。
-class _FakeTranslateApi implements PocketTranslateApi {
-  _FakeTranslateApi({
-    this.available = true,
-    this.bad = const {},
-    this.failEverything = false,
-    this.gate,
-  });
-
-  final bool available;
-
-  /// 这些原文会被「主机拒绝」，落在 failed 里并保留原文。
-  final Set<String> bad;
-
-  bool failEverything;
-
-  /// 卡住主机：测试在这段时间里检查进度。
-  final Completer<void>? gate;
-
-  final calls = <List<String>>[];
-  final targets = <String>[];
-
-  @override
-  Future<PocketTranslateLimits> limits() async => PocketTranslateLimits(available: available);
-
-  @override
-  Future<PocketTranslateResult> translate(
-    List<String> texts, {
-    required String targetLanguage,
-    void Function(int done, int total)? onProgress,
-    PocketTranslatePartial? onPartial,
-  }) async {
-    calls.add(List.of(texts));
-    targets.add(targetLanguage);
-    onProgress?.call(0, texts.length);
-    if (gate case final gate?) await gate.future;
-    final failed = <int>{};
-    final out = <String>[];
-    for (var index = 0; index < texts.length; index++) {
-      if (failEverything || bad.contains(texts[index])) {
-        failed.add(index);
-        out.add(texts[index]);
-      } else {
-        out.add('译：${texts[index]}');
-      }
-    }
-    onProgress?.call(texts.length - failed.length, texts.length);
-    return PocketTranslateResult(
-      texts: out,
-      failed: failed,
-      failure: failed.isEmpty ? null : PocketTranslateFailure.rejected,
-    );
-  }
-}
-
-/// 假主机那一头的线上调用：记下每一批发出去的原文，并把第一批之后的批次卡住
-/// ——真机上第二批要跑很久，而第一批的结果应该先上屏。
-class FakeTranslateWire {
-  final batches = <List<String>>[];
-
-  /// 设了它就卡在这一批上（第一批永远照常回来，进度才能像真机那样走到中途）。
-  Completer<void>? hold;
-
-  Completer<void>? gateOf(int batch) => batch <= 1 ? null : hold;
-}
-
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -351,6 +288,15 @@ void main() {
     DigestApi.native = wasNative;
   });
 
+  /// 打开阅读器，按「阅读原文」，等转场走完。摘要页本身没有无限动画，所以
+  /// 前一步可以 pumpAndSettle；网页那一步不行（加载中转圈不会停）。
+  Future<void> openOriginal(WidgetTester tester) async {
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(zh.digestReadOriginal));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+  }
+
   test('the reader only takes http(s) links, and titles itself with source · date', () {
     expect(DigestReaderPage.uriOf(_item()), Uri.parse(_url));
     expect(DigestReaderPage.uriOf(_item(url: '')), isNull);
@@ -368,14 +314,89 @@ void main() {
     expect(DigestReaderPage.subtitleOf(_item(source: '', publishedAt: '')), isEmpty);
   });
 
-  testWidgets('the reader really asks the web view for its url, once', (tester) async {
+  testWidgets('the reader opens on the AI summary, and asks for no page until 阅读原文', (tester) async {
+    await tester.pumpWidget(_app(DigestReaderPage(item: _item(aiSummary: _ai))));
+    await tester.pumpAndSettle();
+
+    // 默认给的就是摘要：标题在上面，摘要卡里有结论、全部要点和为什么重要。
+    expect(find.text(_title), findsWidgets, reason: '原文标题还在，是「这是什么」的锚点');
+    expect(find.text(zh.digestAiSummary), findsOneWidget);
+    expect(find.text(_ai.tldr), findsOneWidget);
+    expect(find.text(zh.digestAiSummaryPoints), findsOneWidget);
+    for (final point in _ai.points) {
+      expect(find.text(point), findsOneWidget, reason: '阅读器给全部要点，不截断');
+    }
+    expect(find.text(zh.digestAiSummaryWhy), findsOneWidget);
+    expect(find.text(_ai.why), findsOneWidget);
+    expect(find.text(zh.digestReadOriginal), findsOneWidget);
+
+    // 关键：进阅读器一个 WebView 都没建，loadRequest 更没发过。
+    expect(find.byType(WebViewPage), findsNothing);
+    expect(fake.controller, isNull, reason: '网页要等用户点「阅读原文」');
+    expect(launched, isEmpty);
+
+    await tester.tap(find.text(zh.digestReadOriginal));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(fake.controller?.loads, [Uri.parse(_url)], reason: '点了才加载，且只加载一次');
+    expect(find.byType(WebViewPage), findsOneWidget);
+  });
+
+  testWidgets('a reader without an AI summary says so and falls back to the original summary', (tester) async {
     await tester.pumpWidget(_app(DigestReaderPage(item: _item())));
     await tester.pumpAndSettle();
 
-    // 这条守的是阅读器的骨头：WebViewPage 挂了三个可选钩子（顶栏动作、译文层、
-    // controller 回调），钩子在不在这条路上都得把地址真的交给 WebView。
-    expect(fake.controller?.loads, [Uri.parse(_url)], reason: '进阅读器后 loadRequest 必须发出，且只有一条');
-    expect(fake.controller?.loads.single.toString(), _url);
+    expect(find.text(zh.digestNoAiSummary), findsOneWidget);
+    expect(find.text('摘要'), findsOneWidget, reason: '没有 AI 摘要时摆原文摘要，不是一张空卡片');
+    expect(find.text(zh.digestReadOriginal), findsOneWidget, reason: '「阅读原文」照样在');
+    expect(find.byType(WebViewPage), findsNothing);
+    expect(fake.controller, isNull);
+  });
+
+  testWidgets('the AI summary card folds away and back', (tester) async {
+    await tester.pumpWidget(_app(DigestReaderPage(item: _item(aiSummary: _ai))));
+    await tester.pumpAndSettle();
+    expect(find.text(_ai.tldr), findsOneWidget);
+
+    // 点卡片标题收起来：只剩「AI 摘要」这一行。
+    await tester.tap(find.text(zh.digestAiSummary));
+    await tester.pumpAndSettle();
+    expect(find.text(_ai.tldr), findsNothing);
+    expect(find.text(zh.digestAiSummary), findsOneWidget);
+
+    await tester.tap(find.text(zh.digestAiSummary));
+    await tester.pumpAndSettle();
+    expect(find.text(_ai.tldr), findsOneWidget, reason: '展开后摘要还在');
+  });
+
+  testWidgets('no translate entry is left in the reader, before or after the page opens', (tester) async {
+    await tester.pumpWidget(_app(DigestReaderPage(item: _item(aiSummary: _ai))));
+    await tester.pumpAndSettle();
+    expect(find.text('译'), findsNothing);
+    expect(find.byIcon(AppIcons.translate), findsNothing);
+
+    await openOriginal(tester);
+    expect(find.byType(WebViewPage), findsOneWidget);
+    // 摘要已经是中文，阅读器里不该再有「译 / 原文」。
+    expect(find.text('译'), findsNothing);
+    expect(find.byIcon(AppIcons.translate), findsNothing);
+    expect(find.text('原文'), findsNothing);
+  });
+
+  testWidgets('阅读原文 opens the entry in the embedded page, never the system browser', (tester) async {
+    await tester.pumpWidget(_app(DigestReaderPage(item: _item())));
+    await openOriginal(tester);
+
+    final page = tester.widget<WebViewPage>(find.byType(WebViewPage));
+    expect(page.url, Uri.parse(_url));
+    expect(page.title, _title);
+    expect(page.subtitle, 'arXiv · 2026-11-29', reason: '来源 + 日期写在顶栏');
+    expect(page.allowOpenExternal, isTrue, reason: '保留「在浏览器打开」这个出口');
+    expect(page.dshWeb, isFalse, reason: '别人的网页，不是 DSH Web');
+    expect(fake.controller?.loads, [Uri.parse(_url)], reason: '地址真的交给了内嵌页');
+    expect(find.text('$_title · arXiv · 2026-11-29'), findsOneWidget);
+    expect(launched, isEmpty, reason: '阅读原文不等于打开系统浏览器');
   });
 
   testWidgets('an http entry is opened over https in the reader', (tester) async {
@@ -384,7 +405,7 @@ void main() {
     // net::ERR_CLEARTEXT_NOT_PERMITTED（真机日志）。所以阅读器升到 https。
     const url = 'http://arxiv.org/abs/2611.34813v1';
     await tester.pumpWidget(_app(DigestReaderPage(item: _item(url: url))));
-    await tester.pumpAndSettle();
+    await openOriginal(tester);
 
     expect(tester.widget<WebViewPage>(find.byType(WebViewPage)).url, Uri.parse('https://arxiv.org/abs/2611.34813v1'));
     expect(fake.controller?.loads, [Uri.parse('https://arxiv.org/abs/2611.34813v1')]);
@@ -395,7 +416,7 @@ void main() {
     // 不能是一屏白。先转圈，过了 slowLoadAfter 换成能读的一句话和出口。
     fake.autoFinish = false;
     await tester.pumpWidget(_app(DigestReaderPage(item: _item())));
-    await tester.pump();
+    await openOriginal(tester);
 
     expect(fake.controller?.loads, [Uri.parse(_url)], reason: '加载真的在跑，只是没有结果');
     expect(find.byType(CircularProgressIndicator), findsWidgets, reason: '头几秒是转圈，不是空白');
@@ -414,7 +435,7 @@ void main() {
 
   testWidgets('a retry after a failure starts from the loading cover again', (tester) async {
     await tester.pumpWidget(_app(DigestReaderPage(item: _item())));
-    await tester.pumpAndSettle();
+    await openOriginal(tester);
 
     // 第一次失败：错误页。「重试」再打一次，而这一次又迟迟没有结果 —— 不能
     // 从错误页直接跳回一屏白（错误页刚消失、新结果还没来那一段）。
@@ -444,17 +465,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400)); // 转场结束，阅读器首帧
 
     expect(find.byType(DigestReaderPage), findsOneWidget);
-    final page = tester.widget<WebViewPage>(find.byType(WebViewPage));
-    expect(page.url, Uri.parse(_url));
-    expect(page.title, _title);
-    expect(page.subtitle, 'arXiv · 2026-11-29', reason: '来源 + 日期写在顶栏');
-    expect(page.allowOpenExternal, isTrue, reason: '保留「在浏览器打开」这个出口');
-    expect(page.dshWeb, isFalse, reason: '别人的网页，不是 DSH Web');
-
-    // 地址真的交给了内嵌页，而不是空转。
-    expect(fake.controller?.loads, [Uri.parse(_url)]);
-    // 条目信息在页面顶部（玻璃顶栏：标题 · 来源 · 日期）。
-    expect(find.text('$_title · arXiv · 2026-11-29'), findsOneWidget);
+    expect(find.byType(WebViewPage), findsNothing, reason: '先给摘要，网页等用户点开');
+    expect(fake.controller, isNull);
     // 「在浏览器打开」还在顶栏上：这是保留的那个出口。
     expect(find.byTooltip(zh.webOpenInBrowser), findsOneWidget);
     // 点卡片不等于打开浏览器。
@@ -511,10 +523,8 @@ void main() {
   });
 
   testWidgets('when the page fails, the top bar still opens it in the browser', (tester) async {
-    await tester.pumpWidget(_app(Scaffold(body: ListView(children: [DigestTile(item: _item())]))));
-    await tester.tap(find.byType(DigestTile));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpWidget(_app(DigestReaderPage(item: _item())));
+    await openOriginal(tester);
 
     // 主框架加载失败：WebViewPage 自己那张错误页（「页面没有打开」+ 重试）。
     fake.controller?.delegate?.failed?.call(
@@ -577,448 +587,9 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
 
     expect(find.byType(DigestReaderPage), findsOneWidget);
+    expect(find.byType(WebViewPage), findsNothing, reason: '历史里的条目也是先给摘要');
+    await openOriginal(tester);
     expect(tester.widget<WebViewPage>(find.byType(WebViewPage)).url, Uri.parse(_url));
     expect(launched, isEmpty);
-  });
-
-  group('翻译', () {
-    /// 译文层里的某个控件（顶栏上也有同名标签，别抓错）。
-    Finder inView(Finder finder) =>
-        find.descendant(of: find.byType(DigestTranslationView), matching: finder);
-
-    testWidgets('译 asks once, shows the progress, then the paragraphs', (tester) async {
-      final gate = Completer<void>();
-      final api = _FakeTranslateApi(gate: gate);
-      await tester.pumpWidget(
-        _app(
-          DigestReaderPage(
-            item: _item(),
-            translateApi: api,
-            bodyTextProvider: () async => '第一段\n\n第二段',
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(fake.controller, isNotNull, reason: '真的 WebViewPage 挂起来了');
-
-      // 顶上那个按钮一按下去就转圈（翻译要跑一会儿），转圈不停，pumpAndSettle
-      // 会一直等，所以这里按帧推。
-      await tester.tap(find.text(zh.digestTranslate));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
-      expect(find.text(zh.digestTranslateNotice), findsOneWidget, reason: '第一次译之前说清正文会发到主机');
-      await tester.tap(find.text(zh.digestTranslateNoticeOk));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
-
-      // 主机还在翻：已经能看见译文层和「已译 0/2 段」。
-      expect(find.byType(DigestTranslationView), findsOneWidget);
-      expect(inView(find.text(zh.digestTranslateProgress(0, 2))), findsOneWidget);
-
-      gate.complete();
-      await tester.pumpAndSettle();
-      expect(find.text('译：第一段'), findsOneWidget);
-      expect(find.text('译：第二段'), findsOneWidget);
-      expect(
-        inView(find.text(zh.digestTranslateProgress(2, 2))),
-        findsNothing,
-        reason: '翻完了就不必一直占着进度那一行',
-      );
-
-      // 一次批量请求，目标语言是 App 当前语言。
-      expect(api.calls, [
-        ['第一段', '第二段'],
-      ]);
-      expect(api.targets.single, 'zh');
-
-      // 那句话只出现一次，已经记住了。
-      final prefs = await SharedPreferences.getInstance();
-      expect(prefs.getBool(DigestReaderPage.noticeKey), isTrue);
-    });
-
-    /// 真机那条路的假主机：切段 / 分批都走真的 [HostPocketTranslateApi]，只把
-    /// 那两次线上调用换掉。
-    ///
-    /// claude.com 那篇文章 60 段，一批上限 32 段：第一批回来时进度就到 32/60，
-    /// 第二批还在主机上。这里把上限压到 2 段，形状一样。
-    HostPocketTranslateApi twoPerBatch(FakeTranslateWire wire) {
-      Future<Object?> call(String endpoint, Map<String, Object?> args, [Duration? timeout]) async {
-        if (endpoint == 'pocketTranslate/limits') {
-          return <String, Object?>{
-            'available': true,
-            'maxTexts': 2,
-            'maxTotalChars': 40000,
-            'maxTextChars': 4000,
-          };
-        }
-        final texts = (args['texts'] as List).cast<String>();
-        wire.batches.add(texts);
-        await wire.gateOf(wire.batches.length)?.future;
-        return [for (final text in texts) '译：$text'];
-      }
-
-      return HostPocketTranslateApi(call);
-    }
-
-    testWidgets('paragraphs the host has already sent are on screen while the rest is still translating', (
-      tester,
-    ) async {
-      // 真机上卡在这一帧：进度走到 32/60（第一批回来了），正文区一个字都没有，
-      // 因为阅读器只认「整篇翻完」那一个结果。这里断言已经回来的两段能读到。
-      SharedPreferences.setMockInitialValues({DigestReaderPage.noticeKey: true});
-      final wire = FakeTranslateWire()..hold = Completer<void>();
-      await tester.pumpWidget(
-        _app(
-          DigestReaderPage(
-            item: _item(),
-            translateApi: twoPerBatch(wire),
-            bodyTextProvider: () async => '第一段\n\n第二段\n\n第三段',
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      await tester.tap(find.text(zh.digestTranslate));
-      for (var frame = 0; frame < 8; frame++) {
-        await tester.pump(const Duration(milliseconds: 50));
-      }
-
-      // 第一批（两段）已经回到手机上：这两段必须已经能读到，进度说 2/3。
-      expect(inView(find.text(zh.digestTranslateProgress(2, 3))), findsOneWidget);
-      expect(find.textContaining('译：第一段'), findsOneWidget);
-      expect(find.textContaining('译：第二段'), findsOneWidget);
-      expect(find.textContaining('译：第三段'), findsNothing, reason: '第三段还在路上，不能先拿原文冒充译文');
-      // 不是「有字但布局成 0 高」：那和空白是同一个画面。
-      final first = tester.getRect(find.textContaining('译：第一段'));
-      expect(first.width, greaterThan(0));
-      expect(first.height, greaterThan(0));
-
-      wire.hold!.complete();
-      await tester.pumpAndSettle();
-      expect(find.textContaining('译：第三段'), findsOneWidget);
-      expect(
-        inView(find.text(zh.digestTranslateProgress(3, 3))),
-        findsNothing,
-        reason: '翻完了就不必一直占着进度那一行',
-      );
-    });
-
-    testWidgets('switching to 原文 and back mid-run still shows the translated paragraphs', (tester) async {
-      // 翻译还在跑时回网页看一眼再切回来：译文层是重新建的一层，不能只有第一次
-      // 进入时有字。
-      SharedPreferences.setMockInitialValues({DigestReaderPage.noticeKey: true});
-      final wire = FakeTranslateWire()..hold = Completer<void>();
-      final api = twoPerBatch(wire);
-      await tester.pumpWidget(
-        _app(
-          DigestReaderPage(
-            item: _item(),
-            translateApi: api,
-            bodyTextProvider: () async => '第一段\n\n第二段\n\n第三段',
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      await tester.tap(find.text(zh.digestTranslate));
-      // 翻译跑着的时候顶栏的转圈一直在排帧，pumpAndSettle 会把假时钟推到通话
-      // 超时，只能按帧推。
-      for (var frame = 0; frame < 8; frame++) {
-        await tester.pump(const Duration(milliseconds: 20));
-      }
-      expect(find.textContaining('译：第一段'), findsOneWidget);
-
-      await tester.tap(inView(find.text(zh.digestTranslateOriginal)));
-      await tester.pump(const Duration(milliseconds: 20));
-      expect(find.byType(DigestTranslationView), findsNothing);
-
-      await tester.tap(find.text(zh.digestTranslate));
-      await tester.pump(const Duration(milliseconds: 20));
-      expect(find.byType(DigestTranslationView), findsOneWidget);
-      expect(find.textContaining('译：第一段'), findsOneWidget);
-      expect(find.textContaining('译：第二段'), findsOneWidget, reason: '切回来是重新建的一层，也要有字');
-      expect(wire.batches, hasLength(2), reason: '切回原文不该把翻译再发一遍');
-
-      wire.hold!.complete();
-      for (var frame = 0; frame < 8; frame++) {
-        await tester.pump(const Duration(milliseconds: 20));
-      }
-      expect(find.textContaining('译：第三段'), findsOneWidget);
-    });
-
-    testWidgets('the first tap runs the block-extraction script in the page itself', (tester) async {
-      SharedPreferences.setMockInitialValues({DigestReaderPage.noticeKey: true});
-      final api = _FakeTranslateApi();
-      await tester.pumpWidget(_app(DigestReaderPage(item: _item(), translateApi: api)));
-      await tester.pumpAndSettle();
-      fake.controller!.jsResult = jsonEncode([
-        {'kind': 'h2', 'level': 2, 'text': '标题'},
-        {'kind': 'p', 'text': '正文一'},
-      ]);
-
-      await tester.tap(find.text(zh.digestTranslate));
-      await tester.pumpAndSettle();
-
-      // 注入的是按块抽取的那段脚本，不是一坨 innerText。
-      expect(fake.controller!.scripts, contains(digestBlocksScript));
-      // 抽取脚本自己有 innerText 兜底，但「整页只读 innerText」那条路不该再跑了。
-      expect(fake.controller!.scripts.where((script) => script == 'document.body.innerText'), isEmpty,
-          reason: '纯文本那条路已经换掉了');
-      expect(find.text('译：正文一'), findsOneWidget);
-      expect(find.text('译：标题'), findsOneWidget);
-      expect(find.text(zh.digestTranslateNotice), findsNothing, reason: '提示看过就不再问');
-    });
-
-    testWidgets('the fixed 原文 / 译文 switch goes back to the page and returns without a request', (tester) async {
-      SharedPreferences.setMockInitialValues({DigestReaderPage.noticeKey: true});
-      final api = _FakeTranslateApi();
-      await tester.pumpWidget(
-        _app(
-          DigestReaderPage(item: _item(), translateApi: api, bodyTextProvider: () async => '段落一'),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      await tester.tap(find.text(zh.digestTranslate));
-      await tester.pumpAndSettle();
-      expect(find.byType(DigestTranslationView), findsOneWidget);
-      expect(api.calls, hasLength(1));
-
-      // 顶部固定的「原文」：回到网页。
-      await tester.tap(inView(find.text(zh.digestTranslateOriginal)));
-      await tester.pumpAndSettle();
-      expect(find.byType(DigestTranslationView), findsNothing);
-      expect(find.text('译：段落一'), findsNothing);
-
-      // 顶栏再点「译」：译文已经在手里，不重新请求主机。
-      await tester.tap(find.text(zh.digestTranslate));
-      await tester.pumpAndSettle();
-      expect(find.text('译：段落一'), findsOneWidget);
-      expect(api.calls, hasLength(1), reason: '译过一次就不再发请求');
-    });
-
-    testWidgets('a paragraph that fails keeps its source and is marked 未译', (tester) async {
-      SharedPreferences.setMockInitialValues({DigestReaderPage.noticeKey: true});
-      final api = _FakeTranslateApi(bad: {'第二段'});
-      await tester.pumpWidget(
-        _app(
-          DigestReaderPage(
-            item: _item(),
-            translateApi: api,
-            bodyTextProvider: () async => '第一段\n第二段',
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      await tester.tap(find.text(zh.digestTranslate));
-      await tester.pumpAndSettle();
-
-      expect(find.text('译：第一段'), findsOneWidget);
-      expect(find.text('第二段'), findsOneWidget, reason: '失败那段保留原文');
-      expect(find.text(zh.digestTranslateUntranslated), findsOneWidget);
-      expect(find.text(zh.digestTranslatePartial(1)), findsWidgets);
-      expect(find.text(zh.digestTranslateRetry), findsWidgets);
-    });
-
-    testWidgets('a whole-page failure offers a retry that then works', (tester) async {
-      SharedPreferences.setMockInitialValues({DigestReaderPage.noticeKey: true});
-      final api = _FakeTranslateApi(failEverything: true);
-      await tester.pumpWidget(
-        _app(
-          DigestReaderPage(item: _item(), translateApi: api, bodyTextProvider: () async => '段落一'),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      await tester.tap(find.text(zh.digestTranslate));
-      await tester.pumpAndSettle();
-      expect(find.text(zh.digestTranslateRejected), findsWidgets, reason: '整页失败给一句能读的原因');
-      expect(find.text(zh.digestTranslateRetry), findsWidgets);
-
-      api.failEverything = false;
-      await tester.tap(find.text(zh.digestTranslateRetry).last);
-      await tester.pumpAndSettle();
-      expect(find.text('译：段落一'), findsOneWidget);
-      expect(find.text(zh.digestTranslateRejected), findsNothing);
-    });
-
-    testWidgets('an unavailable plugin greys the action and sends nothing', (tester) async {
-      final api = _FakeTranslateApi(available: false);
-      await tester.pumpWidget(
-        _app(
-          DigestReaderPage(item: _item(), translateApi: api, bodyTextProvider: () async => '段落一'),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      expect(find.byTooltip(zh.digestTranslateUnavailable), findsOneWidget, reason: '按钮置灰并说清原因');
-      await tester.tap(find.byTooltip(zh.digestTranslateUnavailable));
-      await tester.pumpAndSettle();
-
-      expect(find.text(zh.digestTranslateNotice), findsNothing);
-      expect(find.byType(DigestTranslationView), findsNothing);
-      expect(api.calls, isEmpty);
-    });
-
-    testWidgets('the same article opened again is translated from the cache, not the host', (tester) async {
-      SharedPreferences.setMockInitialValues({DigestReaderPage.noticeKey: true});
-      final first = _FakeTranslateApi();
-      await tester.pumpWidget(
-        _app(
-          DigestReaderPage(item: _item(), translateApi: first, bodyTextProvider: () async => '段落一'),
-        ),
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(zh.digestTranslate));
-      await tester.pumpAndSettle();
-      expect(first.calls, hasLength(1));
-
-      // 关掉再开：新的阅读器、新的假主机，只有 SharedPreferences 里的缓存还在。
-      await tester.pumpWidget(_app(const SizedBox()));
-      await tester.pumpAndSettle();
-      final second = _FakeTranslateApi();
-      await tester.pumpWidget(
-        _app(
-          DigestReaderPage(item: _item(), translateApi: second, bodyTextProvider: () async => '段落一'),
-        ),
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(zh.digestTranslate));
-      await tester.pumpAndSettle();
-
-      expect(second.calls, isEmpty, reason: '命中缓存，一段都没发出去');
-      expect(find.text('译：段落一'), findsOneWidget);
-    });
-
-    group('结构化译文', () {
-      /// 真机上的正文形状：一个 h2、一段正文、两个列表项、一个代码块。
-      final body = <Map<String, Object?>>[
-        {'kind': 'h2', 'level': 2, 'text': '章节标题'},
-        {'kind': 'p', 'text': '第一段正文'},
-        {'kind': 'li', 'level': 1, 'text': '列表甲'},
-        {'kind': 'li', 'level': 1, 'text': '列表乙'},
-        {'kind': 'pre', 'text': 'void main() {\n  print("hi");\n}'},
-      ];
-
-      /// 长块切块发送：每块最多 8 个字符，译文原样大写（拼回去要逐字符对得上）。
-      /// [sent] 记下主机实际收到的每一批，用来证明长块真的被切开了。
-      HostPocketTranslateApi tinyPieces(List<List<String>> sent) {
-        Future<Object?> call(String endpoint, Map<String, Object?> args, [Duration? timeout]) async {
-          if (endpoint == 'pocketTranslate/limits') {
-            return <String, Object?>{
-              'available': true,
-              'maxTexts': 32,
-              'maxTotalChars': 40000,
-              'maxTextChars': 8,
-            };
-          }
-          final texts = (args['texts'] as List).cast<String>();
-          sent.add(texts);
-          return [for (final text in texts) text.toUpperCase()];
-        }
-
-        return HostPocketTranslateApi(call);
-      }
-
-      /// 打开阅读器、让假 WebView 交出 [blocks]、按一次「译」。
-      Future<void> open(WidgetTester tester, List<Map<String, Object?>> blocks, {PocketTranslateApi? api}) async {
-        SharedPreferences.setMockInitialValues({DigestReaderPage.noticeKey: true});
-        // 一屏放下五块：顺序断言要每一块都真的挂上来。
-        tester.view.physicalSize = const Size(1200, 3600);
-        tester.view.devicePixelRatio = 3;
-        addTearDown(tester.view.reset);
-        await tester.pumpWidget(_app(DigestReaderPage(item: _item(), translateApi: api ?? _FakeTranslateApi())));
-        await tester.pumpAndSettle();
-        fake.controller!.jsResult = jsonEncode(blocks);
-        await tester.tap(find.text(zh.digestTranslate));
-        await tester.pumpAndSettle();
-      }
-
-      Finder inBlock(int index, Finder finder) =>
-          find.descendant(of: find.byKey(DigestTranslationView.blockKey(index)), matching: finder);
-
-      testWidgets('a heading keeps the heading style: bold and larger than the body', (tester) async {
-        await open(tester, body);
-
-        final heading = tester.widget<SelectableText>(inBlock(0, find.byType(SelectableText)));
-        final paragraph = tester.widget<SelectableText>(inBlock(1, find.byType(SelectableText)));
-        expect(find.text('译：章节标题'), findsOneWidget);
-        expect(heading.style?.fontWeight, FontWeight.bold);
-        expect(heading.style!.fontSize!, greaterThan(paragraph.style!.fontSize!), reason: '标题的字号来自主题，比正文大');
-        expect(paragraph.style?.fontWeight, isNot(FontWeight.bold), reason: '正文不加粗');
-      });
-
-      testWidgets('both list items render, each with a bullet', (tester) async {
-        await open(tester, body);
-
-        expect(find.text('译：列表甲'), findsOneWidget);
-        expect(find.text('译：列表乙'), findsOneWidget);
-        expect(inBlock(2, find.text('• ')), findsOneWidget);
-        expect(inBlock(3, find.text('• ')), findsOneWidget);
-      });
-
-      testWidgets('an ordered list is numbered down the list', (tester) async {
-        await open(tester, [
-          {'kind': 'li', 'level': 1, 'ordered': true, 'text': '第一步'},
-          {'kind': 'li', 'level': 1, 'ordered': true, 'text': '第二步'},
-          {'kind': 'li', 'level': 2, 'ordered': true, 'text': '子步骤'},
-        ]);
-
-        expect(inBlock(0, find.text('1. ')), findsOneWidget);
-        expect(inBlock(1, find.text('2. ')), findsOneWidget);
-        expect(inBlock(2, find.text('1. ')), findsOneWidget, reason: '嵌套那层重新从 1 数');
-      });
-
-      testWidgets('the code block is set in the app monospace face, newlines kept', (tester) async {
-        await open(tester, body);
-
-        final code = tester.widget<SelectableText>(inBlock(4, find.byType(SelectableText)));
-        expect(code.style?.fontFamily, AppType.monoFamily);
-        expect(code.data, contains('print("hi")'));
-        expect(code.data, contains('\n'), reason: '块内换行还在，不是被压成一行');
-      });
-
-      testWidgets('the blocks are laid out in the order the page gave them', (tester) async {
-        await open(tester, body);
-
-        final tops = [
-          for (var index = 0; index < body.length; index++) tester.getTopLeft(find.byKey(DigestTranslationView.blockKey(index))).dy,
-        ];
-        for (var index = 1; index < tops.length; index++) {
-          expect(tops[index], greaterThan(tops[index - 1]), reason: '第 $index 块在第 ${index - 1} 块下面');
-        }
-      });
-
-      testWidgets('a long block is split for the host but stays one block on screen', (tester) async {
-        final sent = <List<String>>[];
-        await open(tester, [
-          {'kind': 'p', 'text': 'alpha beta gamma delta'},
-        ], api: tinyPieces(sent));
-
-        final pieces = sent.expand((batch) => batch).toList();
-        expect(pieces.length, greaterThan(1), reason: '22 个字符按 8 切，确实分几块发出去');
-        expect(pieces.every((piece) => piece.length <= 8), isTrue);
-        expect(find.text('ALPHA BETA GAMMA DELTA'), findsOneWidget, reason: '切块拼回同一块');
-        expect(
-          find.descendant(of: find.byType(DigestTranslationView), matching: find.byType(SelectableText)),
-          findsOneWidget,
-          reason: '切块发送不等于切成多段',
-        );
-      });
-
-      testWidgets('a block that fails keeps its source, its kind and the 未译 mark', (tester) async {
-        await open(tester, [
-          {'kind': 'h2', 'level': 2, 'text': '会失败的标题'},
-          {'kind': 'p', 'text': '好的正文'},
-        ], api: _FakeTranslateApi(bad: {'会失败的标题'}));
-
-        expect(find.text('会失败的标题'), findsOneWidget, reason: '失败那块保留原文');
-        expect(find.text(zh.digestTranslateUntranslated), findsOneWidget);
-        final heading = tester.widget<SelectableText>(inBlock(0, find.byType(SelectableText)));
-        expect(heading.style?.fontWeight, FontWeight.bold, reason: '没译出来也还是标题的样子');
-        expect(find.text('译：好的正文'), findsOneWidget);
-      });
-    });
   });
 }

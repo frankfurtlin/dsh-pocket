@@ -3,6 +3,10 @@
 // 不带 agent 历史）。**不是** DSH 自带的 `cotTranslation`：那条是「已展开的思考
 // 过程」的机器翻译，与阅读器无关。
 //
+// 现状（2026-11-30）：阅读器改成「先看中文 AI 摘要、再点阅读原文」之后，这一套
+// 不再被界面接进来（`digest_translation_view.dart` 已删）。文件与它的单测保留，
+// 等主机侧的翻译真的要用时再接回去。
+//
 // 两条线上调用（就是 `DshRpc.call`，形状见
 // `packages/dsh_client/lib/src/cot_translation_api.dart`）：
 //
