@@ -5,6 +5,22 @@
  "ai_window_hours": 30,
  "_note_arxiv_days": "arXiv 截断天数。2026-11-30 从 3 改到 7：API 的 submittedDate 走美东且周末不更新，3 天在周一必然为空；近 N 天为 0 时代码还会兜底放宽到 14 天取最多 2 条。",
  "arxiv_days": 7,
+ "_note_rank_weights": "R3 排序权重：相关性 / 源权重 / 新鲜度三项各自除以本批最大值归一到 0..1，再按这里的权重求和。三项不必加起来等于 1（默认是 1.0），但通常保持 1 更好读；坏值逐项回退代码默认 0.55 / 0.20 / 0.25。相关性权重通常最该动，源权重 0.20 已经不足以让 official 单独顶掉相关性差距。",
+ "rank_weights": {
+  "relevance": 0.55,
+  "source": 0.2,
+  "freshness": 0.25
+ },
+ "_note_negative": "R3 负向词：全局 negative_keywords 对所有条目生效；topic 自己的 negative_keywords 只对该 topic 命中的条目生效。两层同词各扣一次（叠加）。命中一个词扣 negative_penalty，最终相关性下限 0（扣到 0 = 当条不推）。词是大小写不敏感的子串/词边界匹配，与正向关键词同一套规则。",
+ "negative_penalty": 0.15,
+ "negative_keywords": [
+  "促销",
+  "抽奖",
+  "报名",
+  "直播预告",
+  "sponsored",
+  "广告"
+ ],
  "source_weights": {
   "_note": "按源质量给的分档倍数；没列到的走 default。调质量只改这里的倍数，不用动代码。",
   "default": 1.0,
@@ -103,6 +119,13 @@
     "release",
     "inference",
     "模型"
+   ],
+   "negative_keywords": [
+    "融资",
+    "funding",
+    "招聘",
+    "hiring",
+    "webinar"
    ]
   },
   {

@@ -19,10 +19,14 @@
 - 同一篇内容 STATE_KEEP_DAYS 天内只推一次；本轮没有新东西就什么都不写。
 - 零第三方 SDK：只用标准库 + 公开匿名接口。
 
-排序（2026-11-30 起）：
-    relevance = Σ 方向权重 × min(该方向命中词数, 3)     标题里的命中按 2 次计
-    rank      = relevance × 源权重 + 新鲜度             新鲜度 0..3，见 relative_freshness()
-items[].score 仍是 relevance（整数，便于人工核对）；rank / sourceWeight / freshness 只用于排查。
+排序（2026-11-30 第四批 / R3 起）：
+    relevance = Σ 方向权重 × [Σ 位置分×IDF] × min(命中数, 3)/命中数；再扣负向词，下限 0
+                位置分：标题 2、正文 1（见 _topic_weighted_hits）
+    rank      = w_rel×rel/max_rel + w_src×sw/max_sw + w_fresh×fresh/max_fresh
+                三项各自除以本批最大值归一到 0..1（分母为 0 记 0），有权重来自
+                interests.json 的 rank_weights（默认 0.55 / 0.20 / 0.25）
+items[].score 是最终相关性（保留 1 位小数，便于人工核对）；rankParts 是三项的
+归一化值，rank / sourceWeight / freshness 只用于排查。
 
 本文件 2026-11-30 第二批改动（第一批 R1+R5+R2）：
   R1  三个静默失效：arXiv 截断线放宽 + 14 天兜底；市场报告路径可配且缺失必 warn；
@@ -49,6 +53,21 @@ items[].score 仍是 relevance（整数，便于人工核对）；rank / sourceW
        的空位），日志打印两轮各选了多少。
   R4.7 去重阈值分档：严档（英文 / 论文↔论文 / 跨账号社交↔社交）与宽档（中文里
        同源或跨源的非社交组合）分开，取代原来按语言的 0.6 / 0.45 两档。
+
+本文件 2026-11-30 第四批改动（R3：归一化排序 + 负向词 + IDF）：
+  R3.1 归一化加权：相关性 / 源权重 / 新鲜度各自除以本批最大值（0..1），再按
+       interests.json 的 rank_weights 求和，取代「相关性 × 源权重 + 新鲜度」。
+       旧公式三个量纲不可比（相关性 2–14、新鲜度 0–3、源权重 0.8–1.4），official
+       的 1.4 实际在替用户决定排序；归一化后每个维度最多贡献自己的权重。
+       arXiv 相关性折扣改乘在归一后的相关性项上，所以归一化不会把折扣抵消掉。
+  R3.2 负向词：全局 negative_keywords + 命中 topic 的 negative_keywords，每命中
+       一个词扣 negative_penalty（默认 0.15，可配），最终相关性下限 0；扣到 0 的
+       条目等同「不相关」，在排序前剔除。市场报告（自家管线指向器）不参与重算。
+  R3.3 IDF：关键词权重乘 log(N/df)。语料 = 最近 30 批 history 标题 + 本批候选
+       标题；样本 < 20 条标题时退回 1.0（噪声大）。只对配置里人工写的英文词与
+       中文整词算；从标题机器切出来的中文 2-gram 不参与。
+  R3.4 诊断：items[].rankParts = {relevance, source, freshness}（归一后的 0..1），
+       与 rank / sourceWeight / freshness / score 并列；schema 只增不改。
 """
 from __future__ import annotations
 
@@ -57,6 +76,7 @@ import glob
 import gzip
 import hashlib
 import json
+import math
 import os
 import random
 import re
@@ -125,6 +145,16 @@ DEFAULT_QUOTAS = {
     'dedup_ratio_other': 0.32,        # 宽档比例阈值
 }
 
+# R3 排序权重默认值：三项各自除以本批最大值归一到 0..1 后加权求和。
+# 旧公式「相关性 × 源权重 + 新鲜度」把三个量纲直接相加（相关性 2–14、新鲜度 0–3、
+# 源权重 0.8–1.4），官方源的 1.4 会盖过相关性差距；归一化后每个维度最多贡献自己的
+# 权重，official 不再单独决定排序。interests.json 的 rank_weights 逐项覆盖。
+DEFAULT_RANK_WEIGHTS = {'relevance': 0.55, 'source': 0.20, 'freshness': 0.25}
+DEFAULT_NEGATIVE_PENALTY = 0.15
+# IDF 语料：最近多少个 history 批次、样本少于多少条标题时退回 1.0（避免噪声）。
+IDF_MAX_BATCHES = 30
+IDF_MIN_SAMPLES = 20
+
 # 兴趣权重：来自画像（DSH 插件与前端 / agent 基建 / A 股资源板块 / AI 工程）
 DEFAULT_INTERESTS = {
     'topics': [
@@ -132,7 +162,8 @@ DEFAULT_INTERESTS = {
          'keywords': ['dsh', 'deepseek harness', 'cordis', 'agent', 'mcp', 'tool use', 'coding agent']},
         {'id': 'ai-eng', 'label': 'AI 工程', 'weight': 2,
          'keywords': ['llm', 'model', 'openai', 'anthropic', 'gemini', 'claude', 'gpt', 'release',
-                      'inference', 'server', '本地', '模型']},
+                      'inference', 'server', '本地', '模型'],
+         'negative_keywords': ['融资', 'funding', '招聘', 'hiring', 'webinar']},
         {'id': 'frontend', 'label': '前端体验', 'weight': 2,
          'keywords': ['ui', 'frontend', 'flutter', 'react', 'design', 'design system', 'css']},
         {'id': 'market', 'label': 'A 股与资源品', 'weight': 2,
@@ -143,6 +174,10 @@ DEFAULT_INTERESTS = {
     'max_items': 12,
     'ai_window_hours': 30,
     'arxiv_days': 7,
+    # R3：排序权重、负向词与扣分。interests.json 覆盖；坏值逐项回退这里的默认。
+    'rank_weights': dict(DEFAULT_RANK_WEIGHTS),
+    'negative_keywords': [],
+    'negative_penalty': DEFAULT_NEGATIVE_PENALTY,
     # 源质量分档：先按 source 值查 source_kinds（再查前缀），没命中的走 default。
     'source_weights': {
         'default': 1.0,
@@ -251,6 +286,88 @@ def quotas(cfg: dict | None = None) -> dict:
     return out
 
 
+def _as_weight(value, fallback: float) -> float:
+    """rank_weights 里的非负权重：bool / 负数 / NaN / inf / 解析不了都回退。"""
+    if isinstance(value, bool):
+        return fallback
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return fallback
+    return number if math.isfinite(number) and number >= 0.0 else fallback
+
+
+def rank_weights(cfg: dict | None = None) -> dict:
+    """读排序权重：cfg['rank_weights'] 逐项覆盖 DEFAULT_RANK_WEIGHTS。
+
+    坏值只丢那一项（写坏了 relevance 不该把 source/freshness 也一起作废）；
+    三项全 0 等于把排序关了，按「配置坏了」回退默认 0.55 / 0.20 / 0.25。
+    权重和不强制为 1：用户想整体放大/缩小 rank 时不必被强行归一。
+    """
+    cfg = cfg or {}
+    raw = cfg.get('rank_weights')
+    out = dict(DEFAULT_RANK_WEIGHTS)
+    if raw is None:
+        return out
+    if not isinstance(raw, dict):
+        _warn_once(f'rank_weights 类型不对（{type(raw).__name__}），用默认 0.55/0.20/0.25')
+        return out
+    for key, fallback in DEFAULT_RANK_WEIGHTS.items():
+        if key not in raw:
+            continue
+        parsed = _as_weight(raw[key], -1.0)
+        if parsed < 0:
+            _warn_once(f'rank_weights.{key} 不是非负数（{raw[key]!r}），用默认 {fallback}')
+        else:
+            out[key] = parsed
+    if sum(out.values()) <= 0:
+        _warn_once('rank_weights 全为 0，回退默认 0.55/0.20/0.25')
+        return dict(DEFAULT_RANK_WEIGHTS)
+    return out
+
+
+def negative_penalty(cfg: dict | None = None) -> float:
+    """命中一个负向词扣多少分（正数）；坏值回退 0.15。"""
+    cfg = cfg or {}
+    raw = cfg.get('negative_penalty', DEFAULT_NEGATIVE_PENALTY)
+    parsed = _as_weight(raw, -1.0)
+    if parsed < 0:
+        _warn_once(f'negative_penalty 不是非负数（{raw!r}），用默认 {DEFAULT_NEGATIVE_PENALTY}')
+        return DEFAULT_NEGATIVE_PENALTY
+    return parsed
+
+
+def _keyword_list(value) -> list[str]:
+    """负向词列表：接受字符串或字符串列表，去空、去重、小写；坏类型当空列表。"""
+    if isinstance(value, str):
+        value = [value]
+    if not isinstance(value, (list, tuple)):
+        return []
+    out: list[str] = []
+    seen: set[str] = set()
+    for entry in value:
+        if not isinstance(entry, str):
+            continue
+        word = entry.strip().lower()
+        if word and word not in seen:
+            seen.add(word)
+            out.append(word)
+    return out
+
+
+def _config_terms(cfg: dict) -> list[str]:
+    """配置里所有正向关键词（小写去重）：IDF 只对这一组人工写的词生效。"""
+    out: list[str] = []
+    seen: set[str] = set()
+    for topic in cfg.get('topics') or []:
+        for keyword in topic.get('keywords') or []:
+            word = str(keyword).strip().lower()
+            if word and word not in seen:
+                seen.add(word)
+                out.append(word)
+    return out
+
+
 def fetch(url: str, timeout: int = 15) -> bytes | None:
     # aihot 要求请求带压缩（否则 406 Compression required），这里统一要 gzip 并自己解压。
     req = urllib.request.Request(url, headers={
@@ -288,6 +405,10 @@ def _hits(keyword: str, text: str) -> bool:
     return kw in text
 
 
+def _has_cjk(text: str) -> bool:
+    return bool(re.search(r'[\u4e00-\u9fff]', text or ''))
+
+
 def _topic_hits(topic: dict, body: str, title: str) -> int:
     """一个方向命中了多少个关键词：标题里出现算 2 次，只在正文出现算 1 次。
 
@@ -321,6 +442,194 @@ def score(text: str, cfg: dict, title: str = '') -> tuple[int, list[str]]:
         total += int(topic['weight']) * min(hits, 3)
         tags.append(topic['label'])
     return total, tags
+
+
+# ── R3：IDF / 负向词 / 归一化之前的相关性重算 ─────────────────────────────────
+def idf_weight(term: str, titles: list[str], eligible: set[str] | None = None,
+               whole_word: bool = False,
+               min_samples: int = IDF_MIN_SAMPLES) -> float:
+    """关键词的 IDF 倍数 log(N/df)，df 是「包含该词的标题条数」。
+
+    退回 1.0 的三种情况：
+    - 标题样本 < min_samples（默认 20）：十几条标题里的出现次数没有统计意义；
+    - eligible 给了但这个词不在里面：IDF 只算配置里人工写的兴趣词；
+    - 中文 2-gram 没标 whole_word：从标题机器切出来的 2-gram 几乎必然高频，
+      乘上去只是在放大噪声；配置里的中文整词由调用方显式标 whole_word=True。
+    df=0（语料里没出现过）按 df=1 算（即 log N 的上限），否则会除以 0。
+    """
+    word = (term or '').strip().lower()
+    if not word:
+        return 1.0
+    if eligible is not None and word not in eligible:
+        return 1.0
+    if _has_cjk(word) and len(word) == 2 and not whole_word:
+        return 1.0
+    total = len(titles)
+    if total < min_samples:
+        return 1.0
+    df = sum(1 for title in titles if _hits(word, str(title).lower()))
+    return round(math.log(total / max(df, 1)), 4)
+
+
+def keyword_idf_map(cfg: dict, titles: list[str]) -> dict[str, float]:
+    """配置里每个正向关键词的 IDF 倍数；样本不足时全部 1.0。"""
+    terms = _config_terms(cfg)
+    if len(titles) < IDF_MIN_SAMPLES:
+        return {term: 1.0 for term in terms}
+    eligible = set(terms)
+    return {term: idf_weight(term, titles, eligible=eligible, whole_word=_has_cjk(term))
+            for term in terms}
+
+
+def keyword_df(cfg: dict, titles: list[str]) -> dict[str, int]:
+    """每个关键词出现在多少条标题里（IDF 的 df，日志与验证用）。"""
+    lowered = [str(title).lower() for title in titles]
+    return {term: sum(1 for title in lowered if _hits(term, title))
+            for term in _config_terms(cfg)}
+
+
+def negative_hits(keywords, body: str, title: str) -> tuple[int, list[str]]:
+    """负向词命中：每个词最多算一次（标题或正文命中都算），返回 (次数, 命中的词)。
+
+    同一个词在标题和正文都出现不叠加——负向词表达的是「这类内容我不想要」，
+    不是出现密度；叠加会让一条正常引用了该词的正文被扣两次。
+    """
+    body_low = (body or '').lower()
+    title_low = (title or '').lower()
+    count, words = 0, []
+    for keyword in keywords or []:
+        word = str(keyword).strip().lower()
+        if not word:
+            continue
+        if _hits(word, title_low) or _hits(word, body_low):
+            count += 1
+            words.append(word)
+    return count, words
+
+
+def _topic_weighted_hits(topic: dict, body: str, title: str,
+                         idf: dict[str, float]) -> tuple[int, float]:
+    """一个方向的 (未加权命中数, 加权命中数)：标题 2 次、正文 1 次，各自乘 IDF。"""
+    raw = 0
+    weighted = 0.0
+    for keyword in topic.get('keywords') or []:
+        word = str(keyword).strip().lower()
+        if not word:
+            continue
+        base = 2 if _hits(word, title) else (1 if _hits(word, body) else 0)
+        if not base:
+            continue
+        raw += base
+        weighted += base * float(idf.get(word, 1.0))
+    return raw, weighted
+
+
+def _cap_weighted(weighted: float, raw: int) -> float:
+    """命中封顶 3：按未加权命中数算比例，再乘回加权分。
+
+    全部 idf=1 时 weighted == raw，结果与旧公式 weight × min(hits, 3) 完全一致；
+    IDF 只改「词与词之间的相对权重」，不改原来的封顶口径。
+    """
+    if raw <= 0:
+        return 0.0
+    return weighted * (min(raw, 3) / raw)
+
+
+def rescore_items(items: list[dict], cfg: dict,
+                  corpus_titles: list[str] | None = None) -> dict:
+    """R3：用全批语料算 IDF，重算最终相关性并扣负向词（原地写 score / tags）。
+
+    - IDF 语料 = corpus_titles（main 传最近 30 批 history 标题）+ 本批候选标题；
+    - 负向词 = 全局 cfg['negative_keywords'] + 命中 topic 自己的 negative_keywords，
+      每命中一个词扣 negative_penalty，最终相关性下限 0；两层同词各扣一次（叠加）；
+    - 市场报告不重算：它只是自家管线的指向器，score 本来就是常量 2，没有正文可判；
+    - 打分文本用抓取时留下的 _text（完整标题+摘要），没有就退回 title+summary。
+    返回统计（语料 / df / idf / 负向命中），供日志与测试查看。
+    """
+    history = [str(title) for title in (corpus_titles or []) if str(title).strip()]
+    batch = [str(item.get('title') or '') for item in items if item.get('title')]
+    titles = history + batch
+    idf = keyword_idf_map(cfg, titles)
+    penalty = negative_penalty(cfg)
+    global_negatives = _keyword_list(cfg.get('negative_keywords'))
+    stats = {'corpus': len(titles), 'history': len(history),
+             'idf_on': len(titles) >= IDF_MIN_SAMPLES,
+             'idf': idf, 'df': keyword_df(cfg, titles),
+             'penalty': penalty, 'negative': []}
+    for item in items:
+        text = item.pop('_text', '') or f"{item.get('title') or ''} {item.get('summary') or ''}"
+        if str(item.get('id') or '').startswith('market:'):
+            continue
+        body = text.lower()
+        title_low = str(item.get('title') or '').lower()
+        total = 0.0
+        tags: list[str] = []
+        negative_count, negative_words = negative_hits(global_negatives, body, title_low)
+        for topic in cfg.get('topics') or []:
+            raw, weighted = _topic_weighted_hits(topic, body, title_low, idf)
+            if not raw:
+                continue
+            total += _as_float(topic.get('weight'), 0.0) * _cap_weighted(weighted, raw)
+            tags.append(topic.get('label'))
+            hits, words = negative_hits(_keyword_list(topic.get('negative_keywords')),
+                                        body, title_low)
+            negative_count += hits
+            negative_words.extend(words)
+        relevance = max(0.0, total - penalty * negative_count)
+        item['score'] = round(relevance, 1)
+        item['tags'] = tags
+        if negative_count:
+            stats['negative'].append({'id': item.get('id'), 'words': negative_words,
+                                      'hits': negative_count,
+                                      'before': round(total, 2),
+                                      'after': round(relevance, 2)})
+    return stats
+
+
+def drop_irrelevant(items: list[dict]) -> tuple[list[dict], list[dict]]:
+    """最终相关性 <= 0 的条目等同「不相关」：排序与配额前剔掉。"""
+    kept, dropped = [], []
+    for item in items:
+        (dropped if float(item.get('score') or 0.0) <= 0 else kept).append(item)
+    return kept, dropped
+
+
+def _log_idf(stats: dict | None) -> None:
+    """打两行 IDF 诊断：5 个最高频词与 5 个最低频词的 df / idf。"""
+    if not stats:
+        return
+    corpus = int(stats.get('corpus') or 0)
+    if not stats.get('idf_on'):
+        print(f'[idf] 语料 {corpus} 条标题 < {IDF_MIN_SAMPLES}，样本不足，IDF 全部按 1.0',
+              file=sys.stderr)
+        return
+    print(f"[idf] 语料 {corpus} 条标题（历史 {stats.get('history', 0)} + 本批 "
+          f"{corpus - int(stats.get('history') or 0)}）；"
+          f"启用 IDF（英文/中文整词，中文 2-gram 不算）", file=sys.stderr)
+    df, idf = stats.get('df') or {}, stats.get('idf') or {}
+    ordered = sorted(df.items(), key=lambda kv: (-kv[1], kv[0]))
+
+    def line(pairs) -> str:
+        return ' | '.join(f'{term} df={count} idf={float(idf.get(term, 1.0)):.3f}'
+                          for term, count in pairs)
+
+    if ordered:
+        print('[idf] 高频（权重最低）: ' + line(ordered[:5]), file=sys.stderr)
+        print('[idf] 低频（权重最高）: ' + line(list(reversed(ordered[-5:]))), file=sys.stderr)
+
+
+def _log_negative(stats: dict | None) -> None:
+    """打负向词命中：总条数与扣分最多的 3 条。"""
+    if not stats:
+        return
+    penalty = float(stats.get('penalty') or 0.0)
+    hits = stats.get('negative') or []
+    print(f'[neg] 命中负向词 {len(hits)} 条（每个词 -{penalty:g}，相关性下限 0）',
+          file=sys.stderr)
+    for entry in sorted(hits, key=lambda e: (-int(e['hits']), str(e['id'])))[:3]:
+        words = ' '.join(entry.get('words') or [])
+        print(f"[neg] {entry.get('id')} 命中 {entry['hits']} 个（{words}）: "
+              f"{entry['before']} → {entry['after']}", file=sys.stderr)
 
 
 def _as_float(value, fallback: float) -> float:
@@ -473,26 +782,63 @@ def age_stats(items: list[dict], now_dt: datetime | None = None) -> dict:
             'median': round(statistics.median(ages), 1), 'max': round(ages[-1], 1)}
 
 
-def rank_items(items: list[dict], cfg: dict, now_dt: datetime | None = None) -> list[dict]:
-    """给每条算 sourceWeight、freshness 与 rank（原地写入并返回，方便链式调用）。
+def rank_items(items: list[dict], cfg: dict, now_dt: datetime | None = None,
+               stats: dict | None = None) -> list[dict]:
+    """给每条算 sourceWeight、freshness、rankParts 与 rank（原地写入并返回）。
 
-    R4：论文摘要的关键词密度远高于新闻标题，前 4 名常被 arXiv 占满。rank 里的相关性
-    对 arXiv 乘 arxiv_relevance_discount（默认 0.85），items[].score 仍保留原始相关性
-    ——折扣只影响「这一轮谁排前面」，不改「这条有多相关」这个事实，schema 只增不改。
+    R3 公式（三项各自除以本批最大值归一到 0..1，再按 interests.json 的权重求和）：
+
+        rank = w_rel × (score / max_score) + w_src × (sw / max_sw)
+             + w_fresh × (fresh / max_fresh)
+
+    分母为 0 时该项记 0（本批全部 0 分 / 全部没时间，不该除零）。
+    arXiv 的 arxiv_relevance_discount 乘在**归一后**的相关性项上：如果先打折再
+    归一，批次里相关性最高的论文会被归一成 1.0，折扣等于没生效。
+    items[].score 始终是原始相关性（R3 后含 IDF 与负向词），折扣只进 rank。
+    stats 给 main 打日志用（权重与三个分母），不传就不写。
     """
     stamp = now_dt or now()
-    quotas_now = quotas(cfg)
-    discount = float(quotas_now['arxiv_relevance_discount'])
+    weights = rank_weights(cfg)
+    discount = float(quotas(cfg)['arxiv_relevance_discount'])
     fresh_scores = relative_freshness(items, stamp)
+    max_rel = max((float(item.get('score') or 0.0) for item in items), default=0.0)
+    max_source = max((source_weight(item.get('source') or '', cfg) for item in items),
+                     default=0.0)
+    max_fresh = max(fresh_scores, default=0.0)
     for item, fresh in zip(items, fresh_scores):
         weight = source_weight(item.get('source') or '', cfg)
-        relevance = float(item.get('score') or 0)
+        rel_norm = float(item.get('score') or 0.0) / max_rel if max_rel > 0 else 0.0
         if item.get('source') == 'arXiv':
-            relevance *= discount
+            rel_norm *= discount
+        rel_norm = max(0.0, min(1.0, rel_norm))
+        source_norm = weight / max_source if max_source > 0 else 0.0
+        fresh_norm = fresh / max_fresh if max_fresh > 0 else 0.0
+        parts = {'relevance': round(rel_norm, 4),
+                 'source': round(source_norm, 4),
+                 'freshness': round(fresh_norm, 4)}
         item['sourceWeight'] = round(weight, 3)
         item['freshness'] = round(fresh, 3)
-        item['rank'] = round(relevance * weight + fresh, 3)
+        item['rankParts'] = parts
+        item['rank'] = round(weights['relevance'] * parts['relevance']
+                             + weights['source'] * parts['source']
+                             + weights['freshness'] * parts['freshness'], 4)
+    if stats is not None:
+        stats.update({'weights': weights, 'max_relevance': round(max_rel, 3),
+                      'max_sourceWeight': round(max_source, 3),
+                      'max_freshness': round(max_fresh, 3)})
     return items
+
+
+def _log_rank(stats: dict | None) -> None:
+    """打排序权重与三个归一化分母，方便解释「为什么这条排前面」。"""
+    if not stats:
+        return
+    weights = stats.get('weights') or {}
+    print(f"[rank] 权重 relevance={weights.get('relevance')} source={weights.get('source')} "
+          f"freshness={weights.get('freshness')}（interests.json rank_weights）", file=sys.stderr)
+    print(f"[rank] 归一化分母 max(相关性)={stats.get('max_relevance')} "
+          f"max(源权重)={stats.get('max_sourceWeight')} "
+          f"max(新鲜度)={stats.get('max_freshness')}", file=sys.stderr)
 
 
 def _sort_key(item: dict) -> tuple[float, float]:
@@ -550,6 +896,8 @@ def from_aihot(cfg: dict) -> list[dict]:
             'publishedAt': it.get('publishedAt') or '',
             'tags': tags,
             'score': s,
+            # R3：IDF/负向词要按完整标题+摘要重算，clip 之前留一份；落盘前会 pop 掉。
+            '_text': f'{title} {summary}',
         })
     print(f'[info] aihot 拉到 {len(fetched)} 条 → 命中 {len(out)} 条', file=sys.stderr)
     return out
@@ -621,6 +969,7 @@ def from_arxiv(cfg: dict) -> list[dict]:
             'publishedAt': published,
             'tags': tags,
             'score': s,   # 论文的稀缺性交给 source_weights 的 paper 档，不再给相关性加常数
+            '_text': f'{title} {summary}',
         })
     kept, widened = _select_arxiv(parsed, cfg['arxiv_days'])
     print(f'[info] arXiv 解析 {len(parsed)} 条 → 保留 {len(kept)} 条'
@@ -784,10 +1133,6 @@ def _normalize_title(text: str) -> str:
     low = re.sub(r'[-/]+', ' ', low)
     low = re.sub(r'[^\w\s]+', ' ', low)
     return re.sub(r'\s+', ' ', low).strip()
-
-
-def _has_cjk(text: str) -> bool:
-    return bool(re.search(r'[\u4e00-\u9fff]', text or ''))
 
 
 def en_tokens(text: str) -> set[str]:
@@ -1083,6 +1428,53 @@ def write_history(base: str, payload: dict) -> str:
     return index_path
 
 
+# ── R3：IDF 的语料（最近 N 批 history 的标题）──────────────────────────────────
+def _secret_path() -> str:
+    """读 publish.json 里的路径；没有 / 读坏了返回 ''（只读，绝不生成）。"""
+    cfg_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'publish.json')
+    try:
+        with open(cfg_path, encoding='utf-8') as f:
+            return str(json.load(f)['path'])
+    except (FileNotFoundError, KeyError, json.JSONDecodeError, TypeError, OSError):
+        return ''
+
+
+def history_dir() -> str:
+    """当前发布目录下的 history/；path 未知时返回 ''（IDF 只用本批语料）。"""
+    secret = _secret_path()
+    return os.path.join(PUBLISH_ROOT, secret, HISTORY_DIR) if secret else ''
+
+
+def history_titles(limit: int = IDF_MAX_BATCHES) -> list[str]:
+    """最近 limit 批 history 的标题，最新批次在前；坏文件/缺目录都跳过、不报错。
+
+    IDF 的 N/df 需要「历史语料」：history/*.json 里每条的 title，最多取最近
+    IDF_MAX_BATCHES（30）批。文件名就是批次 id（YYYYMMDD-HHMM），按名字倒序即
+    最近在前。读不了的一批跳过——少几批标题只会让 IDF 更钝，不该让整条流水线停。
+    """
+    root = history_dir()
+    if not root or not os.path.isdir(root):
+        return []
+    files = sorted((path for path in glob.glob(os.path.join(root, '*.json'))
+                    if os.path.basename(path) != 'index.json'), reverse=True)
+    titles: list[str] = []
+    read_batches = 0
+    for path in files:
+        if read_batches >= limit:                 # 坏文件不占名额：读满 limit 批可读的为止
+            break
+        try:
+            with open(path, encoding='utf-8') as f:
+                batch = json.load(f)
+        except (OSError, json.JSONDecodeError, UnicodeDecodeError):
+            continue
+        read_batches += 1
+        for entry in (batch.get('items') if isinstance(batch, dict) else None) or []:
+            title = str((entry or {}).get('title') or '').strip()
+            if title:
+                titles.append(title)
+    return titles
+
+
 def _write_atomic(target: str, payload: dict) -> None:
     os.makedirs(os.path.dirname(target), exist_ok=True)
     tmp = target + '.tmp'
@@ -1319,16 +1711,23 @@ def _print_sources(sources: list[dict]) -> None:
 def _print_preview(items: list[dict]) -> None:
     """干跑用：把最终条目打成一张人看的表（不写任何文件）。
 
+    相关性 = items[].score（R3 后含 IDF 与负向词，保留 1 位小数）；rel/src/fresh
+    是 rankParts 里三个归一化到 0..1 的分量，rank 是它们按权重的加权和。
     相关性后面带 * 表示这一条的 rank 里按 arxiv_relevance_discount 折过（score 本身没改）。
     """
-    print(' # | section | 源 | 相关性 | rank  | 方向 | 标题')
-    print('---+---------+----+--------+-------+------+-----')
+    print(' # | section | 源 | 相关性 | rel/src/fresh     | rank  | 方向 | 标题')
+    print('---+---------+----+--------+-------------------+-------+------+-----')
     for idx, it in enumerate(items, 1):
         mark = '*' if _is_arxiv(it) else ' '
         source = str(it.get('source') or '-')
         topic = _primary_topic(it) or '-'
+        parts = it.get('rankParts') or {}
+        part_text = (f"{float(parts.get('relevance') or 0):.2f}/"
+                     f"{float(parts.get('source') or 0):.2f}/"
+                     f"{float(parts.get('freshness') or 0):.2f}")
         print(f"{idx:>2} | {it.get('section') or '-':^7} | {source[:26]:26} | "
-              f"{int(it.get('score') or 0):>5}{mark} | {float(it.get('rank') or 0.0):>5.2f} | "
+              f"{float(it.get('score') or 0):>5.1f}{mark} | {part_text:17} | "
+              f"{float(it.get('rank') or 0.0):>5.2f} | "
               f"{topic} | {str(it.get('title') or '')[:56]}")
 
 
@@ -1349,8 +1748,22 @@ def main(argv: list[str] | None = None) -> int:
     cfg = load_config()
     items, sources = collect_items(cfg)
 
-    # 相关性在抓取时算好；源权重、新鲜度在这里统一补上，排序分 = 相关性 × 源权重 + 新鲜度。
-    rank_items(items, cfg)
+    # R3：抓取时算的 score 只用于第一道过滤（0 分不入候选）；这里用「历史 + 本批」
+    # 语料补 IDF、扣负向词，重算最终相关性。扣到 0 的条目等同不相关，先剔掉再排序。
+    hist_titles = history_titles()
+    score_stats = rescore_items(items, cfg, hist_titles)
+    items, negative_dropped = drop_irrelevant(items)
+    _log_idf(score_stats)
+    _log_negative(score_stats)
+    if negative_dropped:
+        dropped_ids = ', '.join(str(it.get('id')) for it in negative_dropped[:5])
+        print(f'[neg] 相关性扣到 0，剔出候选 {len(negative_dropped)} 条：{dropped_ids}'
+              f'{" …" if len(negative_dropped) > 5 else ""}', file=sys.stderr)
+
+    # 源权重、新鲜度、三项归一化与加权 rank；stats 只用于日志。
+    rank_stats: dict = {}
+    rank_items(items, cfg, stats=rank_stats)
+    _log_rank(rank_stats)
     age = age_stats(items)
     if age.get('n'):
         print(f"[info] 候选 age 分布（小时，n={age['n']}）: "
@@ -1452,16 +1865,15 @@ def main(argv: list[str] | None = None) -> int:
 
 def _secret_dir() -> str:
     """不可枚举的路径：只在本地配置里出现一次，公网无法猜。"""
-    cfg_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'publish.json')
-    try:
-        with open(cfg_path, encoding='utf-8') as f:
-            return json.load(f)['path']
-    except (FileNotFoundError, KeyError, json.JSONDecodeError):
-        path = ''.join(random.choice(string.ascii_lowercase + string.digits) for _ in range(20))
-        with open(cfg_path, 'w', encoding='utf-8') as f:
-            json.dump({'path': path}, f)
-        os.chmod(cfg_path, 0o600)
+    path = _secret_path()
+    if path:
         return path
+    path = ''.join(random.choice(string.ascii_lowercase + string.digits) for _ in range(20))
+    cfg_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'publish.json')
+    with open(cfg_path, 'w', encoding='utf-8') as f:
+        json.dump({'path': path}, f)
+    os.chmod(cfg_path, 0o600)
+    return path
 
 
 if __name__ == '__main__':

@@ -86,12 +86,17 @@ class R1FreshnessTest(unittest.TestCase):
         self.assertEqual(stats, {'n': 3, 'min': 1.0, 'median': 2.0, 'max': 3.0})
 
     def test_rank_uses_the_relative_freshness(self) -> None:
+        # R3：三项各自归一后按默认 0.55/0.20/0.25 加权；最新一条三项都拿满 = 1.0，
+        # 最旧一条新鲜度 0、源权重 1.0/1.4 → 0.55 + 0.20×(1/1.4)。
         items = [item('new', 1, source='官方源', score=3), item('old', 30, source='媒体', score=3)]
         digest.rank_items(items, CFG, AT)
         self.assertEqual(items[0]['sourceWeight'], 1.4)
         self.assertEqual(items[0]['freshness'], 3.0)
-        self.assertAlmostEqual(items[0]['rank'], 3 * 1.4 + 3.0)
+        self.assertEqual(items[0]['rankParts'],
+                         {'relevance': 1.0, 'source': 1.0, 'freshness': 1.0})
+        self.assertAlmostEqual(items[0]['rank'], 1.0)
         self.assertEqual(items[1]['freshness'], 0.0)
+        self.assertAlmostEqual(items[1]['rank'], 0.55 + 0.20 * (1 / 1.4), places=4)
 
 
 class R1ArxivTest(unittest.TestCase):

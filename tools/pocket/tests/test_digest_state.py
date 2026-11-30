@@ -180,12 +180,15 @@ class ScoringTest(unittest.TestCase):
         self.assertEqual(digest.freshness({'publishedAt': ''}, None), 0.0)
         self.assertEqual(digest.freshness({'publishedAt': 'yesterday'}, None), 0.0)
 
-    def test_rank_is_relevance_times_source_weight_plus_freshness(self) -> None:
+    def test_rank_is_the_weighted_sum_of_normalized_parts(self) -> None:
         at = datetime(2026, 11, 30, 12, 0, tzinfo=TZ)
         items = [{'score': 3, 'source': '官方源', 'publishedAt': at.isoformat()}]
         digest.rank_items(items, RANK_CFG, at)
         self.assertEqual(items[0]['sourceWeight'], 1.4)
-        self.assertAlmostEqual(items[0]['rank'], 3 * 1.4 + 3.0)
+        # 单条批次：三项各自就是本批最大值 → 归一后全是 1，rank = 0.55+0.20+0.25。
+        self.assertEqual(items[0]['rankParts'],
+                         {'relevance': 1.0, 'source': 1.0, 'freshness': 1.0})
+        self.assertAlmostEqual(items[0]['rank'], 1.0)
 
 
 if __name__ == '__main__':

@@ -313,14 +313,17 @@ class ArxivDiscountTest(unittest.TestCase):
         papers = [self.paper('p', 20)]
         cfg = quota_cfg(arxiv_relevance_discount=0.85)
         digest.rank_items(papers, cfg, AT)
-        expected = 20 * 0.85 * 1.2 + digest.freshness(papers[0], AT)
-        self.assertAlmostEqual(papers[0]['rank'], round(expected, 3))
+        # 单条批次里相关性归一成 1.0，折扣乘在归一后的相关性项上 → 0.85；
+        # 单条 arXiv 的源权重是本批最大、新鲜度按天为 0，所以 rank = 0.55×0.85 + 0.20。
         self.assertEqual(papers[0]['score'], 20)                 # 原始相关性不被改写
+        self.assertAlmostEqual(papers[0]['rankParts']['relevance'], 0.85)
+        self.assertAlmostEqual(papers[0]['rank'], round(0.55 * 0.85 + 0.20, 4))
 
-    def test_discount_of_one_leaves_rank_alone(self) -> None:
+    def test_discount_of_one_keeps_the_top_relevance_at_one(self) -> None:
         papers = [self.paper('p', 20)]
         digest.rank_items(papers, quota_cfg(arxiv_relevance_discount=1.0), AT)
-        self.assertAlmostEqual(papers[0]['rank'], round(20 * 1.2 + digest.freshness(papers[0], AT), 3))
+        self.assertAlmostEqual(papers[0]['rankParts']['relevance'], 1.0)
+        self.assertAlmostEqual(papers[0]['rank'], round(0.55 + 0.20, 4))
 
     def test_news_can_break_into_the_top_four_of_a_paper_heavy_batch(self) -> None:
         batch = [self.paper('p1', 21), self.paper('p2', 19), self.paper('p3', 17),
@@ -328,14 +331,18 @@ class ArxivDiscountTest(unittest.TestCase):
         digest.rank_items(batch, quota_cfg(arxiv_relevance_discount=0.85), AT)
         order = [it['id'] for it in sorted(batch, key=digest._sort_key)]
         self.assertIn('n1', order[:4])
-        self.assertEqual(order[0], 'p1')                        # 第一名仍是相关性最高的论文
+        self.assertEqual(order[0], 'n1')                        # 最新 + 官方源在归一化后胜出
+        self.assertEqual(order[1], 'p1')                        # 论文里相关性最高的仍是 p1
 
-    def test_without_the_discount_the_four_papers_take_the_top(self) -> None:
+    def test_without_the_discount_the_papers_get_the_full_relevance_share(self) -> None:
         batch = [self.paper('p1', 21), self.paper('p2', 19), self.paper('p3', 17),
                  self.paper('p4', 17), self.news('n1', 11)]
         digest.rank_items(batch, quota_cfg(arxiv_relevance_discount=1.0), AT)
+        paper = next(it for it in batch if it['id'] == 'p1')
+        self.assertAlmostEqual(paper['rankParts']['relevance'], 1.0)
+        self.assertLess(paper['rankParts']['source'], 1.0)      # paper 源权重 1.2 < 官方 1.4
         order = [it['id'] for it in sorted(batch, key=digest._sort_key)]
-        self.assertEqual(order[:4], ['p1', 'p2', 'p3', 'p4'])   # R4 之前的固定前 4
+        self.assertEqual(order[0], 'n1')                        # 新鲜度仍占 0.25 权重
 
 
 class DedupTierTest(unittest.TestCase):
