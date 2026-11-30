@@ -24,6 +24,15 @@ spec.loader.exec_module(digest)
 TZ = timezone(timedelta(hours=8))
 CFG = {'max_items': 6}
 
+RANK_CFG = {
+    'topics': [{'label': 'T', 'weight': 2,
+                'keywords': ['alpha', 'beta', 'gamma', 'delta']}],
+    'source_weights': {'default': 1.0, 'official': 1.4, 'paper': 1.2,
+                       'media': 1.0, 'social': 0.8},
+    'source_kinds': {'官方源': 'official', 'arXiv': 'paper'},
+    'source_kind_prefixes': {'X：': 'social'},
+}
+
 
 def iso(days_ago: float) -> str:
     return (datetime.now(TZ) - timedelta(days=days_ago)).isoformat()
@@ -89,17 +98,84 @@ class StateTest(unittest.TestCase):
         self.assertEqual(len(digest.pick_fresh(ranked, {}, {'max_items': 3})), 3)
 
     def test_per_source_caps_still_apply(self) -> None:
+        # 当前配额是 arXiv 4 / 新闻 8（与 pick_fresh 及 interests.json 一致）；
+        # 原断言写的 2/4 是更早一版的配额，实现扩到 12 条时漏改了测试。
         ranked = [item(f'p{i}', source='arXiv') for i in range(5)]
         ranked += [item(f'n{i}', source='AI HOT') for i in range(9)]
         picked = digest.pick_fresh(ranked, {}, {'max_items': 20})
-        self.assertEqual(sum(1 for i in picked if i['source'] == 'arXiv'), 2)
-        self.assertEqual(sum(1 for i in picked if i['source'] != 'arXiv'), 4)
+        self.assertEqual(sum(1 for i in picked if i['source'] == 'arXiv'), 4)
+        self.assertEqual(sum(1 for i in picked if i['source'] != 'arXiv'), 8)
 
     # ── 空批次 ────────────────────────────────────────────────────────────
     def test_empty_payload_writes_no_history_batch(self) -> None:
         digest.write_history(self._tmp.name, {'schema': 1, 'generatedAt': iso(0), 'items': []})
         self.assertEqual(os.listdir(os.path.join(self._tmp.name, 'history'))
                          if os.path.isdir(os.path.join(self._tmp.name, 'history')) else [], [])
+
+
+class ScoringTest(unittest.TestCase):
+    """相关性密度 / 源权重 / 新鲜度 / rank 的回归测试。"""
+
+    # ── 相关性 ────────────────────────────────────────────────────────────
+    def test_relevance_grows_with_hits_but_caps_at_three(self) -> None:
+        one, _ = digest.score('alpha', RANK_CFG)
+        three, _ = digest.score('alpha beta gamma', RANK_CFG)
+        four, _ = digest.score('alpha beta gamma delta', RANK_CFG)
+        self.assertEqual((one, three, four), (2, 6, 6))
+
+    def test_a_keyword_in_the_title_counts_double(self) -> None:
+        body, _ = digest.score('alpha', RANK_CFG)
+        title, _ = digest.score('alpha', RANK_CFG, title='alpha')
+        self.assertEqual((body, title), (2, 4))
+
+    def test_a_title_hit_is_not_counted_twice_when_the_word_also_appears_in_the_text(self) -> None:
+        relevance, _ = digest.score('alpha alpha', RANK_CFG, title='alpha')
+        self.assertEqual(relevance, 4)
+
+    def test_tags_still_name_the_matched_topics(self) -> None:
+        _, tags = digest.score('alpha', RANK_CFG)
+        self.assertEqual(tags, ['T'])
+
+    # ── 源权重 ────────────────────────────────────────────────────────────
+    def test_source_weight_prefers_exact_then_prefix_then_default(self) -> None:
+        self.assertEqual(digest.source_weight('官方源', RANK_CFG), 1.4)
+        self.assertEqual(digest.source_weight('X：某人', RANK_CFG), 0.8)
+        self.assertEqual(digest.source_weight('没列过的源', RANK_CFG), 1.0)
+
+    def test_unknown_kind_falls_back_to_default_instead_of_crashing(self) -> None:
+        cfg = {'source_weights': {'default': 1.0}, 'source_kinds': {'源': 'nope'}}
+        self.assertEqual(digest.source_weight('源', cfg), 1.0)
+
+    # ── 新鲜度与 rank ─────────────────────────────────────────────────────
+    def test_freshness_curve_is_three_to_zero_over_thirty_six_hours(self) -> None:
+        at = datetime(2026, 11, 30, 12, 0, tzinfo=TZ)
+
+        def fresh(hours: float) -> float:
+            published = (at - timedelta(hours=hours)).isoformat()
+            return digest.freshness({'publishedAt': published, 'source': '媒体'}, at)
+
+        self.assertAlmostEqual(fresh(0), 3.0)
+        self.assertAlmostEqual(fresh(12), 2.0)
+        self.assertAlmostEqual(fresh(24), 1.0)
+        self.assertAlmostEqual(fresh(36), 0.0)
+        self.assertAlmostEqual(fresh(48), 0.0)
+
+    def test_arxiv_freshness_counts_days(self) -> None:
+        at = datetime(2026, 11, 30, 12, 0, tzinfo=TZ)
+        published = (at - timedelta(days=1)).isoformat()
+        self.assertAlmostEqual(
+            digest.freshness({'publishedAt': published, 'source': 'arXiv'}, at), 2.0)
+
+    def test_missing_or_bad_published_at_gets_no_freshness_bonus(self) -> None:
+        self.assertEqual(digest.freshness({'publishedAt': ''}, None), 0.0)
+        self.assertEqual(digest.freshness({'publishedAt': 'yesterday'}, None), 0.0)
+
+    def test_rank_is_relevance_times_source_weight_plus_freshness(self) -> None:
+        at = datetime(2026, 11, 30, 12, 0, tzinfo=TZ)
+        items = [{'score': 3, 'source': '官方源', 'publishedAt': at.isoformat()}]
+        digest.rank_items(items, RANK_CFG, at)
+        self.assertEqual(items[0]['sourceWeight'], 1.4)
+        self.assertAlmostEqual(items[0]['rank'], 3 * 1.4 + 3.0)
 
 
 if __name__ == '__main__':

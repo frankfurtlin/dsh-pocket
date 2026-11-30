@@ -18,9 +18,15 @@
 - 任何一路数据源失败都跳过，不整体失败：宁可少几条，不可空着或报错。
 - 同一篇内容 STATE_KEEP_DAYS 天内只推一次；本轮没有新东西就什么都不写。
 - 零第三方 SDK：只用标准库 + 公开匿名接口。
+
+排序（2026-11-30 起）：
+    relevance = Σ 方向权重 × min(该方向命中词数, 3)     标题里的命中按 2 次计
+    rank      = relevance × 源权重 + 新鲜度             新鲜度 0..3，见 freshness()
+items[].score 仍是 relevance（整数，便于人工核对）；rank / sourceWeight 只用于排查。
 """
 from __future__ import annotations
 
+import argparse
 import gzip
 import json
 import os
@@ -68,6 +74,16 @@ DEFAULT_INTERESTS = {
     'max_items': 6,
     'ai_window_hours': 30,
     'arxiv_days': 3,
+    # 源质量分档：先按 source 值查 source_kinds（再查前缀），没命中的走 default。
+    'source_weights': {
+        'default': 1.0,
+        'official': 1.4,
+        'paper': 1.2,
+        'media': 1.0,
+        'social': 0.8,
+    },
+    'source_kinds': {},
+    'source_kind_prefixes': {},
 }
 
 
@@ -125,14 +141,105 @@ def _hits(keyword: str, text: str) -> bool:
     return kw in text
 
 
-def score(text: str, cfg: dict) -> tuple[int, list[str]]:
+def _topic_hits(topic: dict, body: str, title: str) -> int:
+    """一个方向命中了多少个关键词：标题里出现算 2 次，只在正文出现算 1 次。
+
+    同一个词同时出现在标题和正文时只按标题算 2 次，不叠加成 3。
+    """
+    hits = 0
+    for keyword in topic.get('keywords') or []:
+        kw = str(keyword).lower()
+        if not kw:
+            continue
+        if _hits(kw, title):
+            hits += 2
+        elif _hits(kw, body):
+            hits += 1
+    return hits
+
+
+def score(text: str, cfg: dict, title: str = '') -> tuple[int, list[str]]:
+    """相关性 = Σ 方向权重 × min(该方向命中词数, 3)，标签是命中的方向名。
+
+    封顶 3 倍是为了避免一个方向堆词刷分：命中 1 个词和命中 3 个词有区别，
+    命中 3 个和命中 8 个不再有区别。标题加成只按文本位置判断，不做 NLP。
+    """
     low = (text or '').lower()
+    title_low = (title or '').lower()
     total, tags = 0, []
     for topic in cfg['topics']:
-        if any(_hits(kw, low) for kw in topic['keywords']):
-            total += int(topic['weight'])
-            tags.append(topic['label'])
+        hits = _topic_hits(topic, low, title_low)
+        if not hits:
+            continue
+        total += int(topic['weight']) * min(hits, 3)
+        tags.append(topic['label'])
     return total, tags
+
+
+def _as_float(value, fallback: float) -> float:
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return fallback
+
+
+def source_weight(source: str, cfg: dict) -> float:
+    """source 值 → 质量倍数：精确名优先，其次前缀，最后 source_weights.default。"""
+    weights = cfg.get('source_weights') or {}
+    default = _as_float(weights.get('default'), 1.0)
+    kind = (cfg.get('source_kinds') or {}).get(source)
+    if not kind:
+        for prefix, candidate in (cfg.get('source_kind_prefixes') or {}).items():
+            if prefix and not prefix.startswith('_') and source.startswith(prefix):
+                kind = candidate
+                break
+    if not kind or kind == 'default':
+        return default
+    return _as_float(weights.get(kind), default)
+
+
+def _published_at(item: dict) -> datetime | None:
+    raw = item.get('publishedAt') or ''
+    if not raw:
+        return None
+    try:
+        when = datetime.fromisoformat(str(raw).replace('Z', '+00:00'))
+    except ValueError:
+        return None
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=timezone.utc)
+    return when
+
+
+def freshness(item: dict, now_dt: datetime | None = None) -> float:
+    """轻量新鲜度 0..3：0h→3、12h→2、24h→1、36h→0。
+
+    arXiv 按天更新，曲线放宽到 0d→3、1d→2、2d→1、3d→0。
+    时间缺失或解析不了给 0：不知道多新就不额外加分。
+    """
+    when = _published_at(item)
+    if when is None:
+        return 0.0
+    age_h = max(0.0, ((now_dt or now()) - when).total_seconds() / 3600.0)
+    if item.get('source') == 'arXiv':
+        return max(0.0, 3.0 - age_h / 24.0)
+    return max(0.0, 3.0 - age_h / 12.0)
+
+
+def rank_items(items: list[dict], cfg: dict, now_dt: datetime | None = None) -> list[dict]:
+    """给每条算 sourceWeight 与 rank（原地写入并返回，方便链式调用）。"""
+    stamp = now_dt or now()
+    for item in items:
+        weight = source_weight(item.get('source') or '', cfg)
+        item['sourceWeight'] = round(weight, 3)
+        item['rank'] = round(float(item.get('score') or 0) * weight + freshness(item, stamp), 3)
+    return items
+
+
+def _sort_key(item: dict) -> tuple[float, float]:
+    """rank 高的在前；同分时新发布的在前（publishedAt 缺失按最旧）。"""
+    when = _published_at(item)
+    return (-float(item.get('rank') or 0.0), -(when.timestamp() if when else 0.0))
 
 
 # ── 来源 1：AI HOT（公开匿名接口）────────────────────────────────────────────
@@ -154,7 +261,7 @@ def from_aihot(cfg: dict) -> list[dict]:
         summary = (it.get('summary') or '').strip()
         if not title:
             continue
-        s, tags = score(f'{title} {summary}', cfg)
+        s, tags = score(f'{title} {summary}', cfg, title=title)
         if not s:
             continue
         links = it.get('links') or {}
@@ -210,7 +317,7 @@ def from_arxiv(cfg: dict) -> list[dict]:
                 continue
         except ValueError:
             pass
-        s, tags = score(f'{title} {summary}', cfg)
+        s, tags = score(f'{title} {summary}', cfg, title=title)
         if not s:
             continue
         out.append({
@@ -221,7 +328,7 @@ def from_arxiv(cfg: dict) -> list[dict]:
             'url': link,
             'publishedAt': published,
             'tags': tags,
-            'score': s + 1,   # 论文更稀缺，同等命中时略优先
+            'score': s,   # 论文的稀缺性交给 source_weights 的 paper 档，不再给相关性加常数
         })
     return out
 
@@ -411,7 +518,26 @@ def pick_fresh(unique: list[dict], state: dict[str, str], cfg: dict) -> list[dic
     return picked[:cfg['max_items']]
 
 
-def main() -> int:
+def _print_preview(items: list[dict]) -> None:
+    """干跑用：把排序结果打成一张人看的表（不写任何文件）。"""
+    print(' # | 相关性 | 源权重 | rank  | 方向 | 来源 | 标题')
+    print('---+--------+--------+-------+------+------+-----')
+    for idx, it in enumerate(items, 1):
+        tags = '/'.join(it.get('tags') or []) or '-'
+        weight = it.get('sourceWeight')
+        weight = 1.0 if weight is None else float(weight)
+        print(f"{idx:>2} | {int(it.get('score') or 0):>6} | "
+              f"{weight:>6.2f} | "
+              f"{float(it.get('rank') or 0.0):>5.2f} | {tags} | "
+              f"{it.get('source') or '-'} | {str(it.get('title') or '')[:80]}")
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description='生成兴趣摘要 digest.json')
+    parser.add_argument('--dry-run', action='store_true',
+                        help='只抓取、打分、打印排序；不写 digest.json / history / state')
+    args = parser.parse_args(argv)
+
     cfg = load_config()
     items: list[dict] = []
     for fn in (from_aihot, from_arxiv, from_market):
@@ -420,8 +546,11 @@ def main() -> int:
         except Exception as exc:                       # 单源出错不影响整体
             print(f'[warn] {fn.__name__} 失败: {exc}', file=sys.stderr)
 
+    # 相关性在抓取时算好；源权重与新鲜度在这里统一补上，排序分 = 相关性 × 源权重 + 新鲜度。
+    rank_items(items, cfg)
+
     seen, unique = set(), []
-    for it in sorted(items, key=lambda i: (-i['score'], i.get('publishedAt') or '')):
+    for it in sorted(items, key=_sort_key):
         if it['id'] in seen:
             continue
         seen.add(it['id'])
@@ -430,6 +559,12 @@ def main() -> int:
     # 否则老条目会一直占满名额，新内容永远挤不进来（那样等于停更）。
     state = prune_state(load_state())
     picked = pick_fresh(unique, state, cfg)
+
+    if args.dry_run:
+        print(f'[dry-run] 候选 {len(items)} 条 → 去重 {len(unique)} 条 → '
+              f'按已推送/源配额/上限筛后 {len(picked)} 条；未写 digest.json / history / state')
+        _print_preview(picked)
+        return 0
 
     secret_path = _secret_dir()
     target = os.path.join(PUBLISH_ROOT, secret_path, 'digest.json')
