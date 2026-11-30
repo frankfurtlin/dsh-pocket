@@ -30,6 +30,25 @@ items[].score 仍是 relevance（整数，便于人工核对）；rank / sourceW
   R5  items[].why / section；summary 按句末截断；顶层 sources 统计每个抓取函数。
   R2  跨源同事件去重：标题词集 / 中文 2-gram + 64 位 simhash 第二把锁，
       合并进 alsoIn，最近 500 条 hash 存 state 供跨批次比对。
+
+本文件 2026-11-30 第三批改动（R4：配额与多样性）：
+  R4.1 配额配置化：interests.json 的 quotas（新闻/论文/总数/单源/单主题/保留位/
+       arXiv 相关性折扣/去重比例阈值）覆盖内置默认，坏值逐项回退，配置坏了不崩。
+  R4.2 单源上限：同一 source 最多 per_source_max 条；命中 source_kind_prefixes 的
+       （X：/公众号：）按前缀当同一个频道计数——实测「8 条里 5 条来自 X」是 5 个
+       不同账号，按精确 source 计数永远不触发。arXiv 走自己的论文配额，不再受
+       单源上限约束（否则 arxiv:4 永远用不满）。
+  R4.3 单主题上限：按 tags[0]（配置里靠前的方向）计数，最多 per_topic_max 条。
+  R4.4 保留位：reserved 指定的 section/源至少 N 条；第一轮没选进就挤掉排名最低的
+       非保留位条目补上，候选 0 条时只记一行日志（市场报告目录不在时就是这种）。
+  R4.5 arXiv 相关性折扣：rank 里的相关性乘 arxiv_relevance_discount（items[].score
+       仍是原始相关性，schema 只增不改）。论文摘要关键词密度高，0.85 足以让新闻
+       和论文交错进前几名。
+  R4.6 两轮填充：第一轮严格执行所有上限；条数不够 max_items 时第二轮放开
+       per_source_max / per_topic_max 补位（论文配额不放开，新闻可以吸收论文没占满
+       的空位），日志打印两轮各选了多少。
+  R4.7 去重阈值分档：严档（英文 / 论文↔论文 / 跨账号社交↔社交）与宽档（中文里
+       同源或跨源的非社交组合）分开，取代原来按语言的 0.6 / 0.45 两档。
 """
 from __future__ import annotations
 
@@ -49,6 +68,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
+from collections import Counter
 from datetime import datetime, timedelta, timezone
 
 HOME = os.path.expanduser('~')
@@ -81,15 +101,29 @@ MARKET_REPORT_MAX_AGE_H = 36
 ARXIV_WIDEN_DAYS = 14
 ARXIV_WIDEN_MAX = 2
 
-# R2 跨源去重阈值。英文按词集，中文没有词边界，用 2-gram 并放宽比例。
+# R2 跨源去重阈值。交集下限对两种语言都适用；比例阈值改成两档（见 dedup_threshold）：
+#   严档：英文标题（实词集只有 7–12 个）/ 论文↔论文 / 跨账号的社交↔社交；
+#   宽档：中文里同源或跨源的非社交组合（中文 2-gram 集合通常 15–30 个，0.32 已是 5 个
+#         以上具体 gram）。取值依据见 interests.json 里的 _note_dedup 与校准报告。
 DEDUP_MIN_SHARED = 3
-DEDUP_RATIO_EN = 0.6
-DEDUP_RATIO_ZH = 0.45
 SIMHASH_THRESHOLD = 0.92
 SIMHASH_KEEP = 500
 
 SUMMARY_LIMIT = 280
 _SENTENCE_END = '。！？.!?'
+
+# R4 配额默认值。interests.json 的 quotas 逐项覆盖；0 表示该上限不生效（不限）。
+DEFAULT_QUOTAS = {
+    'news': 8,                        # 非论文条目上限（第一轮）
+    'arxiv': 4,                       # 论文条目上限（第一轮）
+    'max_items': 12,                  # 总条数，两轮都受它约束
+    'per_source_max': 2,              # 同一 source / 同一前缀频道最多几条
+    'per_topic_max': 4,               # 同一主题（tags[0]）最多几条
+    'reserved': {'每日市场报告': 1},   # section 或源名 → 至少几条
+    'arxiv_relevance_discount': 0.85,  # rank 里的相关性乘数（只对 arXiv）
+    'dedup_ratio_social': 0.65,       # 严档比例阈值
+    'dedup_ratio_other': 0.32,        # 宽档比例阈值
+}
 
 # 兴趣权重：来自画像（DSH 插件与前端 / agent 基建 / A 股资源板块 / AI 工程）
 DEFAULT_INTERESTS = {
@@ -106,7 +140,7 @@ DEFAULT_INTERESTS = {
         {'id': 'oss', 'label': '开源与工具', 'weight': 1,
          'keywords': ['open source', 'github', 'cli', 'tool', 'self-host', 'homelab', '开源']},
     ],
-    'max_items': 6,
+    'max_items': 12,
     'ai_window_hours': 30,
     'arxiv_days': 7,
     # 源质量分档：先按 source 值查 source_kinds（再查前缀），没命中的走 default。
@@ -137,6 +171,84 @@ def load_config() -> dict:
     except Exception as exc:  # 配置坏了就用默认，别让整条流水线停
         print(f'[warn] interests.json 读取失败，用默认: {exc}', file=sys.stderr)
     return cfg
+
+
+def _as_int(value, fallback: int, minimum: int = 0) -> int:
+    """配置里的整数：解析不了或越界就用 fallback（bool 不算数字，别让 true 变成 1）。"""
+    if isinstance(value, bool) or value is None:
+        return fallback
+    try:
+        number = int(value)
+    except (TypeError, ValueError):
+        try:
+            number = int(float(value))
+        except (TypeError, ValueError):
+            return fallback
+    return number if number >= minimum else fallback
+
+
+def _as_unit(value, fallback: float) -> float:
+    """配置里的 (0, 1] 小数（折扣、比例阈值）；越界或解析不了用 fallback。"""
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return fallback
+    return number if 0.0 < number <= 1.0 else fallback
+
+
+_QUOTA_WARNED: set[str] = set()
+
+
+def _warn_once(message: str) -> None:
+    """同一条配置警告每次运行只打一次：去重要对几千对标题，逐对重复刷屏没有意义。"""
+    if message in _QUOTA_WARNED:
+        return
+    _QUOTA_WARNED.add(message)
+    print(f'[warn] {message}', file=sys.stderr)
+
+
+def quotas(cfg: dict | None = None) -> dict:
+    """读配额：cfg['quotas'] 逐项覆盖 DEFAULT_QUOTAS，坏值只丢那一项。
+
+    配置坏了不能崩，也不能整份作废——把「用户改了 news 但把 per_source_max 写成
+    字符串」这种半坏配置整体丢掉，等于用户以为改了、实际没生效。所以逐项校验：
+    能读的读、读不了的用默认并保持其他项生效。
+    """
+    cfg = cfg or {}
+    raw = cfg.get('quotas')
+    if not isinstance(raw, dict):
+        raw = {}
+    out = {key: (dict(value) if isinstance(value, dict) else value)
+           for key, value in DEFAULT_QUOTAS.items()}
+    for key in ('news', 'arxiv'):
+        if key in raw:
+            out[key] = _as_int(raw[key], DEFAULT_QUOTAS[key], 0)
+    # 旧的顶层 max_items 只作为兼容回退；quotas.max_items 才是准的。
+    fallback_max = _as_int(cfg.get('max_items'), DEFAULT_QUOTAS['max_items'], 1)
+    out['max_items'] = (_as_int(raw['max_items'], fallback_max, 1)
+                        if 'max_items' in raw else fallback_max)
+    for key in ('per_source_max', 'per_topic_max'):
+        if key in raw:
+            out[key] = _as_int(raw[key], DEFAULT_QUOTAS[key], 0)
+    if 'arxiv_relevance_discount' in raw:
+        out['arxiv_relevance_discount'] = _as_unit(raw['arxiv_relevance_discount'],
+                                                   DEFAULT_QUOTAS['arxiv_relevance_discount'])
+    for key in ('dedup_ratio_social', 'dedup_ratio_other'):
+        if key in raw:
+            out[key] = _as_unit(raw[key], DEFAULT_QUOTAS[key])
+    reserved = raw.get('reserved')
+    if isinstance(reserved, dict):
+        cleaned = {}
+        for key, value in reserved.items():
+            if not isinstance(key, str) or not key.strip() or key.startswith('_'):
+                continue
+            need = _as_int(value, 0, 0)
+            if need > 0:
+                cleaned[key.strip()] = need
+        out['reserved'] = cleaned
+    elif reserved is not None:
+        _warn_once(f'quotas.reserved 类型不对（{type(reserved).__name__}），用默认')
+    return out
 
 
 def fetch(url: str, timeout: int = 15) -> bytes | None:
@@ -362,14 +474,24 @@ def age_stats(items: list[dict], now_dt: datetime | None = None) -> dict:
 
 
 def rank_items(items: list[dict], cfg: dict, now_dt: datetime | None = None) -> list[dict]:
-    """给每条算 sourceWeight、freshness 与 rank（原地写入并返回，方便链式调用）。"""
+    """给每条算 sourceWeight、freshness 与 rank（原地写入并返回，方便链式调用）。
+
+    R4：论文摘要的关键词密度远高于新闻标题，前 4 名常被 arXiv 占满。rank 里的相关性
+    对 arXiv 乘 arxiv_relevance_discount（默认 0.85），items[].score 仍保留原始相关性
+    ——折扣只影响「这一轮谁排前面」，不改「这条有多相关」这个事实，schema 只增不改。
+    """
     stamp = now_dt or now()
+    quotas_now = quotas(cfg)
+    discount = float(quotas_now['arxiv_relevance_discount'])
     fresh_scores = relative_freshness(items, stamp)
     for item, fresh in zip(items, fresh_scores):
         weight = source_weight(item.get('source') or '', cfg)
+        relevance = float(item.get('score') or 0)
+        if item.get('source') == 'arXiv':
+            relevance *= discount
         item['sourceWeight'] = round(weight, 3)
         item['freshness'] = round(fresh, 3)
-        item['rank'] = round(float(item.get('score') or 0) * weight + fresh, 3)
+        item['rank'] = round(relevance * weight + fresh, 3)
     return items
 
 
@@ -705,7 +827,36 @@ def _title_tokens(title: str, source: str) -> tuple[set[str], bool]:
     return own, zh
 
 
-def _titles_match(a: dict, b: dict) -> bool:
+def dedup_threshold(a: dict, b: dict, cfg: dict | None = None, q: dict | None = None) -> float:
+    """这一对标题用哪个比例阈值（交集下限始终是 DEDUP_MIN_SHARED）。
+
+    R4 分档依据（上一批实测 + 本次回放）：
+    - 严档 dedup_ratio_social：
+      * 英文标题——实词集只有 7–12 个，4 个共享词（agent / tool / use / runtime）
+        就能到 0.5，宽档会把「都提到 coding agents」的不同论文并成一条；
+      * 论文↔论文——同一子领域的标题天然共享高频词；
+      * 跨账号的社交↔社交——实测 0.62 的那对是两个账号在谈同一个话题（智能体循环），
+        不是同一事件。这三个场景误合并的代价比漏合并高。
+    - 宽档 dedup_ratio_other：中文里同源或跨源的非社交组合。中文 2-gram 集合通常
+      15–30 个，0.32 已经相当于 5 个以上具体 gram；实测的真同事件对（IT之家 ×
+      公众号复述同一条新闻等）就落在 0.33–0.40，原来的 0.45 全被漏掉。
+    """
+    q = q or quotas(cfg)
+    title_a, title_b = str(a.get('title') or ''), str(b.get('title') or '')
+    zh = _has_cjk(title_a)
+    kind_a = source_kind(str(a.get('source') or ''), cfg or {})
+    kind_b = source_kind(str(b.get('source') or ''), cfg or {})
+    if kind_a == 'paper' and kind_b == 'paper':
+        return float(q['dedup_ratio_social'])
+    if not zh:
+        return float(q['dedup_ratio_social'])
+    if kind_a == 'social' and kind_b == 'social' \
+            and (a.get('source') or '') != (b.get('source') or ''):
+        return float(q['dedup_ratio_social'])
+    return float(q['dedup_ratio_other'])
+
+
+def _titles_match(a: dict, b: dict, cfg: dict | None = None, q: dict | None = None) -> bool:
     tokens_a, zh = _title_tokens(a.get('title') or '', a.get('source') or '')
     tokens_b, zh_b = _title_tokens(b.get('title') or '', b.get('source') or '')
     if zh != zh_b or not tokens_a or not tokens_b:
@@ -714,7 +865,7 @@ def _titles_match(a: dict, b: dict) -> bool:
     if shared < DEDUP_MIN_SHARED:
         return False
     ratio = shared / min(len(tokens_a), len(tokens_b))
-    return ratio >= (DEDUP_RATIO_ZH if zh else DEDUP_RATIO_EN)
+    return ratio >= dedup_threshold(a, b, cfg, q)
 
 
 def simhash(text: str) -> int:
@@ -768,11 +919,12 @@ def _record_merge(kept_item: dict, merged: list[dict], via: str) -> dict:
             'sources': sorted(sources), 'n': len(sources), 'via': via}
 
 
-def dedup_titles(items: list[dict]) -> tuple[list[dict], list[dict]]:
+def dedup_titles(items: list[dict], cfg: dict | None = None) -> tuple[list[dict], list[dict]]:
     """跨源同事件去重，返回 (保留条目, 合并组清单)；保留条目的 alsoIn/why 被原地写入。
 
     两把锁：
-    1. 标题词集（英文）/ 2-gram（中文）：交集 ≥ 3 且比例 ≥ 0.6 / 0.45；
+    1. 标题词集（英文）/ 2-gram（中文）：交集 ≥ 3 且比例 ≥ 阈值（见 dedup_threshold：
+       严档 0.65 / 宽档 0.32，按语言与来源类型分档）；
     2. simhash 第二把锁：title + summary[:200] 的 64 位签名相似度 ≥ 0.92，
        兜住「同一事件换了说法」的标题词集对不上的情况（同语言内）。
     保留 rank 最高的一条，其余 id 进 alsoIn，并给 kept.why 追加「N 个源都在报」。
@@ -781,6 +933,7 @@ def dedup_titles(items: list[dict]) -> tuple[list[dict], list[dict]]:
     ordered = sorted(items, key=_sort_key)
     alive = list(ordered)
     groups: list[dict] = []
+    q = quotas(cfg)                      # 逐对比较时复用，不必每对都重建一份配额
 
     def absorb(base: dict, others: list[dict], via: str) -> None:
         groups.append(_record_merge(base, others, via))
@@ -790,7 +943,7 @@ def dedup_titles(items: list[dict]) -> tuple[list[dict], list[dict]]:
     index = 0
     while index < len(alive):
         base = alive[index]
-        matches = [other for other in alive[index + 1:] if _titles_match(base, other)]
+        matches = [other for other in alive[index + 1:] if _titles_match(base, other, cfg, q)]
         if matches:
             absorb(base, matches, 'words')
         index += 1
@@ -939,23 +1092,191 @@ def _write_atomic(target: str, payload: dict) -> None:
     os.chmod(target, 0o644)
 
 
+def _source_bucket(item: dict, cfg: dict) -> str:
+    """单源上限的分组键：精确 source；命中 source_kind_prefixes 的按前缀归组。
+
+    「X：某甲」「X：某乙」都属于 X 这一个频道。实测出现过「8 条里 5 条来自 X」——
+    5 个不同 X 账号，按精确 source 计数各 1 条，上限永远不触发。
+    """
+    source = str(item.get('source') or '')
+    for prefix in (cfg.get('source_kind_prefixes') or {}):
+        if prefix and not prefix.startswith('_') and source.startswith(prefix):
+            return prefix
+    return source
+
+
+def _is_arxiv(item: dict) -> bool:
+    return (item.get('source') or '') == 'arXiv'
+
+
+def _primary_topic(item: dict) -> str:
+    """单主题上限的分组键：tags[0]（配置里靠前的方向，通常也是权重最高的那个）。
+
+    「任一方向命中计数」那种口径会把命中 AI 工程的所有条目（本批 12 条里 12 条）
+    一起卡住，配额从「保持多样性」变成「只能推 4 条」；所以按主方向算，次方向不计数。
+    """
+    tags = item.get('tags') or []
+    return str(tags[0]) if tags else ''
+
+
+def _reserved_hit(item: dict, key: str) -> bool:
+    """保留位匹配：section 名或源名，两边都认。"""
+    return key in (str(item.get('source') or ''), str(item.get('section') or ''))
+
+
+def _apply_reserved(picked: list[dict], pool: list[dict], q: dict, max_items: int) -> list[str]:
+    """保证 reserved 里每个 section/源至少 N 条；返回日志行。
+
+    第一轮没选进时：有空位就补进去；没有空位就挤掉排名最低的**非保留位**条目
+    （保留位之间互相不挤，否则两个保留位会来回把对方换出去）。
+    候选 0 条（市场报告目录不在时的常态）只记一行日志，不报错、不影响其他条目。
+    """
+    notes: list[str] = []
+    reserved = q.get('reserved') or {}
+    for key, need in reserved.items():
+        have = sum(1 for it in picked if _reserved_hit(it, key))
+        missing = need - have
+        if missing <= 0:
+            continue
+        chosen = {id(it) for it in picked}
+        candidates = [it for it in pool if _reserved_hit(it, key) and id(it) not in chosen]
+        if not candidates:
+            notes.append(f'reserved「{key}」需要 {need} 条，本轮 0 条候选，跳过（不影响其他条目）')
+            continue
+        for cand in candidates[:missing]:
+            if len(picked) < max_items:
+                picked.append(cand)
+                notes.append(f'reserved「{key}」补入空位：{cand.get("id")}')
+                continue
+            victims = sorted((it for it in picked
+                              if not any(_reserved_hit(it, other) for other in reserved)),
+                             key=_sort_key, reverse=True)   # 排名最低的排第一
+            if not victims:
+                notes.append(f'reserved「{key}」无法补入：入选条目全是保留位')
+                break
+            victim = victims[0]
+            picked[picked.index(victim)] = cand
+            notes.append(f'reserved「{key}」用 {cand.get("id")} 换出排名最低的 {victim.get("id")}')
+    return notes
+
+
+def select_by_quota(fresh: list[dict], cfg: dict) -> tuple[list[dict], dict]:
+    """两轮选条，返回 (入选条目, 统计)。
+
+    第一轮严格执行：新闻/论文配比（news / arxiv）→ 单源上限（per_source_max）→
+    单主题上限（per_topic_max）→ 总条数（max_items）。arXiv 只受 arxiv 配额约束，
+    不再叠加单源上限（否则 arxiv:4 永远用不满）。
+    第二轮：条数仍 < max_items 时放开 per_source_max / per_topic_max 补位（先挑当前
+    最不集中的来源/方向，同一集中度里按 rank），论文配额保持不放、新闻配额可以吸收
+    论文没占满的空位。配额是「目标配比」不是硬上限：上游少一路时不该留着空位。
+    """
+    q = quotas(cfg)
+    max_items = max(1, int(q['max_items']))
+    news_limit, arxiv_limit = int(q['news']), int(q['arxiv'])
+    source_limit, topic_limit = int(q['per_source_max']), int(q['per_topic_max'])
+    picked: list[dict] = []
+    news_count = arxiv_count = 0
+    per_source: dict[str, int] = {}
+    per_topic: dict[str, int] = {}
+    for item in fresh:
+        if len(picked) >= max_items:
+            break
+        arxiv = _is_arxiv(item)
+        if arxiv and arxiv_limit and arxiv_count >= arxiv_limit:
+            continue
+        if not arxiv and news_limit and news_count >= news_limit:
+            continue
+        bucket = _source_bucket(item, cfg)
+        if not arxiv and source_limit and per_source.get(bucket, 0) >= source_limit:
+            continue
+        topic = _primary_topic(item)
+        if topic_limit and topic and per_topic.get(topic, 0) >= topic_limit:
+            continue
+        picked.append(item)
+        if arxiv:
+            arxiv_count += 1
+        else:
+            news_count += 1
+            per_source[bucket] = per_source.get(bucket, 0) + 1
+        if topic:
+            per_topic[topic] = per_topic.get(topic, 0) + 1
+    round1 = len(picked)
+    reserved_notes = _apply_reserved(picked, fresh, q, max_items)
+    reserved_added = len(picked) - round1          # 保留位补进空位的条数（换出不算新增）
+    chosen = {id(it) for it in picked}
+    # 第二轮只放开 per_source_max / per_topic_max；论文配额不放：
+    # 放开它会让 arXiv 富余的那几天重新占满名额（实测会从 4 篇涨到 8 篇）。
+    # 新闻配额可以吸收论文没占满的空位（arXiv 一条都没有时不该只剩 8 条新闻）。
+    news_room = max_items if not news_limit else min(max_items, max(news_limit, max_items - arxiv_count))
+    remaining = [it for it in fresh if id(it) not in chosen]
+    # 补位顺序：先挑当前最不集中的来源/方向（免得补位又把某个源或某个方向堆一摞），
+    # 同一集中度里仍按 rank 从高到低。
+    remaining.sort(key=lambda it: (per_source.get(_source_bucket(it, cfg), 0),
+                                   per_topic.get(_primary_topic(it), 0),
+                                   _sort_key(it)))
+    round2 = 0
+    for item in remaining:
+        if len(picked) >= max_items:
+            break
+        if _is_arxiv(item):
+            if arxiv_limit and arxiv_count >= arxiv_limit:
+                continue
+            arxiv_count += 1
+        else:
+            if news_count >= news_room:
+                continue
+            news_count += 1
+        picked.append(item)
+        chosen.add(id(item))
+        round2 += 1
+    picked.sort(key=_sort_key)
+    stats = {
+        'quotas': q,
+        'round1': round1,
+        'reserved_added': reserved_added,
+        'round2': round2,
+        'total': len(picked),
+        'max_items': max_items,
+        'reserved': reserved_notes,
+    }
+    return picked, stats
+
+
+def _cap_line(value: int) -> str:
+    return '不限' if not value else str(value)
+
+
+def _log_quota(stats: dict, picked: list[dict], cfg: dict) -> None:
+    """把两轮各选了多少、保留位怎么处理、最终源/方向分布打进日志。"""
+    q = stats['quotas']
+    reserved_part = (f" + 保留位 {stats['reserved_added']} 条"
+                     if stats.get('reserved_added') else '')
+    print(f"[quota] 第一轮 {stats['round1']} 条（news≤{_cap_line(int(q['news']))} "
+          f"arXiv≤{_cap_line(int(q['arxiv']))} 单源≤{_cap_line(int(q['per_source_max']))} "
+          f"单主题≤{_cap_line(int(q['per_topic_max']))} 总≤{stats['max_items']}）{reserved_part}"
+          f" → 第二轮 +{stats['round2']} 条（放开单源/单主题，论文配额不变）"
+          f" → 共 {stats['total']} 条", file=sys.stderr)
+    for note in stats['reserved']:
+        print(f'[quota] {note}', file=sys.stderr)
+    sources = Counter(_source_bucket(it, cfg) or '-' for it in picked)
+    topics = Counter(t for t in (_primary_topic(it) for it in picked) if t)
+    print('[quota] 源分布: ' + ' / '.join(f'{k} {v}' for k, v in sources.most_common()),
+          file=sys.stderr)
+    print('[quota] 方向分布: ' + ' / '.join(f'{k} {v}' for k, v in topics.most_common()),
+          file=sys.stderr)
+
+
 def pick_fresh(unique: list[dict], state: dict, cfg: dict) -> list[dict]:
-    """剔掉 state 里 STATE_KEEP_DAYS 天内推过的，再按源配比 + 总条数截断。
+    """剔掉 state 里 STATE_KEEP_DAYS 天内推过的，再按 R4 的两轮配额选条。
 
     先剔后截：反过来的话老条目会一直占满名额，新内容永远挤不进来（等于停更）。
     同事件合并让条目变少时也不放宽这里的配额：配额是按「每轮最多几条」定的，
     不该因为某一轮撞车多就让别的源顶上来。
     """
-    fresh = [it for it in unique if it['id'] not in state]
-    per_source: dict[str, int] = {}
-    picked = []
-    for it in fresh:
-        key = it['source'] if it['source'] in ('arXiv',) else 'news'
-        if per_source.get(key, 0) >= (4 if key == 'arXiv' else 8):
-            continue
-        per_source[key] = per_source.get(key, 0) + 1
-        picked.append(it)
-    return picked[:cfg['max_items']]
+    fresh = sorted((it for it in unique if it['id'] not in state), key=_sort_key)
+    picked, stats = select_by_quota(fresh, cfg)
+    _log_quota(stats, picked, cfg)
+    return picked
 
 
 INGESTORS = (('AI HOT', from_aihot), ('arXiv', from_arxiv), ('市场报告', from_market))
@@ -996,17 +1317,27 @@ def _print_sources(sources: list[dict]) -> None:
 
 
 def _print_preview(items: list[dict]) -> None:
-    """干跑用：把排序结果打成一张人看的表（不写任何文件）。"""
-    print(' # | 相关性 | 源权重 | 新鲜 | rank  | 分区 | 来源 | why | 标题')
-    print('---+--------+--------+------+-------+------+------+-----+-----')
+    """干跑用：把最终条目打成一张人看的表（不写任何文件）。
+
+    相关性后面带 * 表示这一条的 rank 里按 arxiv_relevance_discount 折过（score 本身没改）。
+    """
+    print(' # | section | 源 | 相关性 | rank  | 方向 | 标题')
+    print('---+---------+----+--------+-------+------+-----')
     for idx, it in enumerate(items, 1):
-        weight = it.get('sourceWeight')
-        weight = 1.0 if weight is None else float(weight)
-        why = '；'.join(it.get('why') or []) or '-'
-        print(f"{idx:>2} | {int(it.get('score') or 0):>6} | "
-              f"{weight:>6.2f} | {float(it.get('freshness') or 0.0):>4.2f} | "
-              f"{float(it.get('rank') or 0.0):>5.2f} | {it.get('section') or '-':>4} | "
-              f"{it.get('source') or '-'} | {why} | {str(it.get('title') or '')[:60]}")
+        mark = '*' if _is_arxiv(it) else ' '
+        source = str(it.get('source') or '-')
+        topic = _primary_topic(it) or '-'
+        print(f"{idx:>2} | {it.get('section') or '-':^7} | {source[:26]:26} | "
+              f"{int(it.get('score') or 0):>5}{mark} | {float(it.get('rank') or 0.0):>5.2f} | "
+              f"{topic} | {str(it.get('title') or '')[:56]}")
+
+
+def _print_distribution(items: list[dict], cfg: dict) -> None:
+    """干跑用：源 / 方向分布，用来说明多样性（同一批前后对比时直接抄这两行）。"""
+    sources = Counter(_source_bucket(it, cfg) or '-' for it in items)
+    topics = Counter(t for t in (_primary_topic(it) for it in items) if t)
+    print('[dry-run] 源分布: ' + (' / '.join(f'{k} {v}' for k, v in sources.most_common()) or '无'))
+    print('[dry-run] 方向分布: ' + (' / '.join(f'{k} {v}' for k, v in topics.most_common()) or '无'))
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -1041,7 +1372,8 @@ def main(argv: list[str] | None = None) -> int:
         unique.append(it)
 
     # R2：先按标题词集/2-gram、再按 simhash 把同一事件的多条合并成一条。
-    unique, groups = dedup_titles(unique)
+    # R4：比例阈值按语言/来源类型分档，所以要把 cfg 传下去（dedup_threshold）。
+    unique, groups = dedup_titles(unique, cfg)
     for group in groups:
         print(f"[dedup] via={group['via']} keep={group['keep']} "
               f"alsoIn={len(group['also'])} merged={group['also']} "
@@ -1062,10 +1394,11 @@ def main(argv: list[str] | None = None) -> int:
         _print_sources(sources)
         print(f'[dry-run] 候选 {len(items)} 条 → id 去重后 {merged_total} 条'
               f' → 同事件合并后 {merged_count} 条（跨批次再剔 {len(cross_hits)} 条）'
-              f' → 按已推送/源配额/上限筛后 {len(picked)} 条；'
+              f' → 按已推送/配额两轮筛后 {len(picked)} 条；'
               f'未写 digest.json / history / state')
         print('[info] ' + _dist_line('入选新鲜度', [float(it.get('freshness') or 0) for it in picked]))
         _print_preview(picked)
+        _print_distribution(picked, cfg)
         return 0
 
     secret_path = _secret_dir()

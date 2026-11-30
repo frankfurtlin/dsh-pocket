@@ -1,6 +1,7 @@
 {
  "_note": "兴趣推送的选材配置。由用户画像（/root/.agents/USER.md）推导，可直接改；改完下一次运行生效。",
  "max_items": 12,
+ "_note_max_items": "兼容旧字段：真正生效的是 quotas.max_items（这里两边都写 12，改配额请改 quotas）。",
  "ai_window_hours": 30,
  "_note_arxiv_days": "arXiv 截断天数。2026-11-30 从 3 改到 7：API 的 submittedDate 走美东且周末不更新，3 天在周一必然为空；近 N 天为 0 时代码还会兜底放宽到 14 天取最多 2 条。",
  "arxiv_days": 7,
@@ -53,9 +54,24 @@
   "Ed Zitron 长文 / Where’s Your Ed At（RSS）": "social"
  },
  "source_kind_prefixes": {
-  "_note": "按前缀兜底：新出现的 X 账号 / 公众号自动归到 social，不必逐个列。",
+  "_note": "按前缀兜底：新出现的 X 账号 / 公众号自动归到 social，不必逐个列；单源上限也按这些前缀归组（X： 整个频道算一个源）。",
   "X：": "social",
   "公众号：": "social"
+ },
+ "_note_quotas": "R4 配额。0 表示该上限不生效（不限）。缺任何一项都走代码内置默认，写坏了只丢那一项。reserved 的键可以是源名也可以是 section 名。arxiv_relevance_discount 只乘进 rank 的相关性项，items[].score 仍是原始相关性。",
+ "quotas": {
+  "_note_dedup": "两个比例阈值是去重的「严档 / 宽档」。严档 dedup_ratio_social 用于英文标题、论文↔论文、跨账号社交↔社交（英文实词集只有 7-12 个，0.5 就是 4 个通用词；跨账号社交 0.62 那对是同一话题的不同帖子，误合并代价高）。宽档 dedup_ratio_other 用于中文里同源或跨源的非社交组合（中文 2-gram 通常 15-30 个，0.32 已是 5 个以上具体 gram；真同事件对实测落在 0.33-0.40）。交集下限恒为 3。",
+  "news": 8,
+  "arxiv": 4,
+  "max_items": 12,
+  "per_source_max": 2,
+  "per_topic_max": 4,
+  "reserved": {
+   "每日市场报告": 1
+  },
+  "arxiv_relevance_discount": 0.85,
+  "dedup_ratio_social": 0.65,
+  "dedup_ratio_other": 0.32
  },
  "topics": [
   {

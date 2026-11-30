@@ -358,7 +358,7 @@ class R2SimhashTest(unittest.TestCase):
              'source': 'B', 'publishedAt': AT.isoformat(), 'score': 1, 'rank': 1.0, 'why': []},
         ]
         original = digest._titles_match
-        digest._titles_match = lambda _a, _b: False
+        digest._titles_match = lambda *_args, **_kwargs: False
         try:
             kept, groups = digest.dedup_titles(items)
         finally:

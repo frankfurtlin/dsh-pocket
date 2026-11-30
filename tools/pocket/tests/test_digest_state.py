@@ -98,13 +98,23 @@ class StateTest(unittest.TestCase):
         self.assertEqual(len(digest.pick_fresh(ranked, {}, {'max_items': 3})), 3)
 
     def test_per_source_caps_still_apply(self) -> None:
-        # 当前配额是 arXiv 4 / 新闻 8（与 pick_fresh 及 interests.json 一致）；
-        # 原断言写的 2/4 是更早一版的配额，实现扩到 12 条时漏改了测试。
+        # R4：配额改成 quotas（缺省 arXiv 4 / 新闻 8），而且分两轮——第一轮严格，
+        # 条数不够 12 的第二轮放开单源/单主题补位（论文配额不放）。
+        # 这里池子里只有 14 条、max_items 又给到 20：第一轮 4 篇论文 + 2 条新闻，
+        # 第二轮只补新闻、不放论文配额，最终 4 论文 + 9 新闻（论文配额是硬上限）。
         ranked = [item(f'p{i}', source='arXiv') for i in range(5)]
         ranked += [item(f'n{i}', source='AI HOT') for i in range(9)]
         picked = digest.pick_fresh(ranked, {}, {'max_items': 20})
         self.assertEqual(sum(1 for i in picked if i['source'] == 'arXiv'), 4)
-        self.assertEqual(sum(1 for i in picked if i['source'] != 'arXiv'), 8)
+        self.assertEqual(sum(1 for i in picked if i['source'] != 'arXiv'), 9)
+
+    def test_first_round_caps_hold_when_the_pool_is_big_enough(self) -> None:
+        # 池子够大时第一轮就选满 max_items，单源上限生效（AI HOT 只能进 2 条）。
+        ranked = [item(f'n{i}', source='AI HOT') for i in range(6)]
+        ranked += [item(f'm{i}', source=f'媒体{i}') for i in range(6)]
+        picked = digest.pick_fresh(ranked, {}, {'max_items': 6, 'quotas': {'per_topic_max': 100}})
+        self.assertEqual(len(picked), 6)
+        self.assertEqual(sum(1 for i in picked if i['source'] == 'AI HOT'), 2)
 
     # ── 空批次 ────────────────────────────────────────────────────────────
     def test_empty_payload_writes_no_history_batch(self) -> None:
