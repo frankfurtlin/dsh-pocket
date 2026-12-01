@@ -76,6 +76,56 @@ class LauncherIconsTest {
         assertEquals(listOf(alias(FROST)), device.on())
     }
 
+    @Test fun theNewEntryIsOnWhileTheOldOneWaitsForTheDesktop() {
+        // Picking an icon from a task opened through 雾蓝 (the entry every install starts with):
+        // the new entry has to be on at once, so the desktop and the drawer show it even while the
+        // old entry waits to be switched off.
+        val device = Device()
+        val plan = LauncherIcons.plan(LULU, device.stateOf, originalInUse = true)
+        assertEquals("[LauncherLulu=$STATE_ENABLED]", plan.enable.toString())
+        assertTrue(plan.enable.none { it.className == ORIGINAL.className })
+        assertTrue(plan.disable.isEmpty())
+        assertEquals("[LauncherMist=$STATE_DISABLED]", plan.pending.toString())
+        assertTrue(plan.deferred)
+        device.apply(plan)
+        assertEquals(listOf(ORIGINAL, alias(LULU)), device.on())
+        assertEquals(LULU, LauncherIcons.current(device.stateOf, LULU))
+    }
+
+    @Test fun theDesktopVisitTurnsTheOldEntryOffWithoutMigratingTheRecentsAgain() {
+        val device = Device()
+        val pick = LauncherIcons.plan(LULU, device.stateOf, originalInUse = true)
+        // The pick is when the recent conversations move to 噜噜: the system keeps them only on an
+        // enabled entry, so this has to happen while the old one is still on.
+        assertTrue(pick.needsRebind(null))
+        assertFalse(pick.needsRebind(alias(LULU).className))
+        device.apply(pick)
+        // Home, within a second: the pending step runs at once, and the ShortcutManager is not
+        // asked again — that extra binder round trip is exactly what used to delay the icon.
+        val settle = LauncherIcons.settlePlan(device.stateOf, LULU, originalInUse = false)
+        assertTrue(settle.enable.isEmpty())
+        assertEquals("[LauncherMist=$STATE_DISABLED]", settle.disable.toString())
+        assertTrue(settle.pending.isEmpty())
+        assertFalse(settle.needsRebind(alias(LULU).className))
+        // A migration that failed at pick time still gets its chance before the entry goes off.
+        assertTrue(settle.needsRebind(null))
+        device.apply(settle) { assertTrue(device.on().isNotEmpty()) }
+        assertEquals(listOf(alias(LULU)), device.on())
+        // And the next desktop visit has nothing left to write.
+        assertTrue(LauncherIcons.settlePlan(device.stateOf, LULU, originalInUse = false).isEmpty)
+    }
+
+    @Test fun pickingTheSameIconAgainLeavesTheWaitingEntryPending() {
+        val device = Device()
+        device.apply(LauncherIcons.plan(LULU, device.stateOf, originalInUse = true))
+        val again = LauncherIcons.plan(LULU, device.stateOf, originalInUse = true)
+        assertTrue(again.isEmpty)
+        assertTrue(again.deferred)
+        assertEquals("[LauncherMist=$STATE_DISABLED]", again.pending.toString())
+        device.apply(LauncherIcons.settlePlan(device.stateOf, LULU, originalInUse = false))
+        assertEquals(listOf(alias(LULU)), device.on())
+    }
+
     private fun task(
         opened: LauncherIcons.Alias,
         activities: Int,

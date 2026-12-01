@@ -31,10 +31,14 @@ import top.frankfurtlin.dshfusion.shortcuts.ShortcutsPlugin
  * - `set {id}` → `{current}`: switches the launcher entry (DONT_KILL_APP; new one first), moving
  *   the recent-conversation shortcuts over before the old entry goes off.
  *
- * When the original entry has to wait (a task of ours was opened through it), it is switched off
- * as soon as the app is in the background with nothing of another app on top — or at the next
- * start, if the process ends first. The foreground screen and external pickers are left alone.
- * Old entries also wait if recent-shortcut migration fails; later lifecycle events try again.
+ * The new entry is written first and nothing holds it back: `enable` goes in before any other step,
+ * so the pick is live on the desktop (or at least in the drawer) the moment it is made. Only
+ * [LauncherIcons.ORIGINAL] can wait — switching it off takes its task down with it while that task
+ * is on screen — and it is then written on the first visit to the desktop, at once and with a
+ * couple of quick retries in case the launcher draws before the write lands. A switch may show two
+ * icons for a second; it never shows none, and leaving the app is what finishes it, not what starts
+ * it. Old entries also wait if recent-shortcut migration fails; later lifecycle events try again,
+ * but a failed migration never holds the new entry back.
  */
 class LauncherIconPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
 
@@ -51,8 +55,31 @@ class LauncherIconPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
     @Volatile private var resumedTask: Int? = null
     @Volatile private var lifecycleReady = false
 
+    /** Attempts spent on the current time out of sight; a new one starts at the next start. */
+    private var retries = 0
+
+    /**
+     * Finishes a waiting switch-off while the app is out of sight: the desktop visit is when the
+     * old entry may go, and it goes now — not at the next unrelated background event.
+     */
     private val settleInBackground = Runnable {
-        ShortcutsPlugin.worker.execute { settle(context, background = true) }
+        ShortcutsPlugin.worker.execute {
+            settle(context, background = true)
+            main.post { retryInBackground() }
+        }
+    }
+
+    /**
+     * Another attempt, while the app stays out of sight: the desktop can draw before the write
+     * lands, and a task snapshot taken mid-transition still lists the old entry. The chain stops as
+     * soon as nothing is pending, the app comes back, or [RETRY_DELAYS] is spent.
+     */
+    private fun retryInBackground() {
+        if (!waiting || visible || retries >= RETRY_DELAYS.size) {
+            retries = 0
+            return
+        }
+        main.postDelayed(settleInBackground, RETRY_DELAYS[retries++])
     }
 
     override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
@@ -77,6 +104,7 @@ class LauncherIconPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
         probe?.unregister()
         probe = null
         main.removeCallbacks(settleInBackground)
+        retries = RETRY_DELAYS.size
         started.clear()
         resumedTask = null
         visible = false
@@ -128,14 +156,17 @@ class LauncherIconPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
             visible = true
             lifecycleReady = true
             main.removeCallbacks(settleInBackground)
+            retries = 0
         }
 
         override fun onActivityStopped(activity: Activity) {
             started.remove(activity)
             visible = started.isNotEmpty()
             if (!visible && !activity.isChangingConfigurations && waiting) {
-                // Finish pending switches when Home appears. The worker checks visibility/task tops
-                // again, so another activity starting first still protects its task.
+                // The desktop is about to be on screen: finish the pended switch-off now, so the
+                // icon is the new one 1–2 s after the pick instead of on some later background
+                // event. The worker checks visibility/task tops again, so another activity
+                // starting first still protects its task.
                 main.post(settleInBackground)
             }
         }
@@ -198,6 +229,16 @@ class LauncherIconPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
         /** Old entries wait for safe removal or successful recent-shortcut migration. */
         @Volatile private var waiting = false
 
+        /** The launcher entry the recent shortcuts were last published on, in this process. */
+        @Volatile private var boundEntry: String? = null
+
+        /**
+         * Extra attempts while the app stays out of sight, ms apart — so the pended step is written
+         * at ~0 s, 0.25 s, 1 s and 2.5 s after the switch to the desktop. Enough to beat the
+         * launcher's own draw and a task snapshot taken mid-transition; bounded, not a poll loop.
+         */
+        private val RETRY_DELAYS = longArrayOf(250, 750, 1500)
+
         private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
         private fun chosen(context: Context): String? = prefs(context).getString(KEY_CHOSEN, null)
@@ -235,17 +276,34 @@ class LauncherIconPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
             return LauncherIcons.current(stateOf, id)
         }
 
+        /**
+         * Writes [plan] (each step a setComponentEnabledSetting with DONT_KILL_APP): the new entry
+         * first, so a pick is live at once and nothing below can hold it back; then the recent
+         * conversations moved over; then the old entries off.
+         */
         private fun applyPlan(context: Context, plan: LauncherIcons.Plan) {
             waiting = plan.deferred
             if (plan.isEmpty) return
             val pm = context.packageManager
             for (step in plan.enable) set(pm, context, step)
-            // Before the old entry goes off: the system would delete them with it.
-            if (!ShortcutsPlugin.rebind(context, component(context, plan.target))) {
-                waiting = true
-                return
-            }
+            moveRecents(context, plan)
             for (step in plan.disable) set(pm, context, step)
+        }
+
+        /**
+         * Move the recent conversations to the new entry before an old one goes off — the system
+         * deletes them with it. The pick does this once, so the desktop visit that finally switches
+         * the old entry off only writes component states, which is what makes it feel immediate. A
+         * failure blocks nothing: Dart republishes the recents (setRecent) under the entry that is
+         * on, and the next switch tries again.
+         */
+        private fun moveRecents(context: Context, plan: LauncherIcons.Plan) {
+            if (!plan.needsRebind(boundEntry)) return
+            boundEntry = if (ShortcutsPlugin.rebind(context, component(context, plan.target))) {
+                plan.target.className
+            } else {
+                null
+            }
         }
 
         private fun set(pm: PackageManager, context: Context, step: LauncherIcons.Step) {

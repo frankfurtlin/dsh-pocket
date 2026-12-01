@@ -12,11 +12,13 @@ package top.frankfurtlin.dshfusion.icons
  *   back to DEFAULT does not. So every alias but [ORIGINAL] is `enabled="false"` in the manifest,
  *   and switching off one of those means DEFAULT, never DISABLED.
  * - [ORIGINAL] (enabled in the manifest: fresh installs need an entry) can only be switched off
- *   with DISABLED. That waits while its task is visible or has another app on top ([Plan.deferred]);
- *   going Home settles it immediately. It happens once: going back to 雾蓝 later uses its twin,
- *   [MIST_ALT]. No activity is recreated to switch an icon.
+ *   with DISABLED. That waits while its task is visible or has another app on top ([Plan.pending]);
+ *   the first desktop visit after the pick writes it, at once. It happens once: going back to 雾蓝
+ *   later uses its twin, [MIST_ALT]. No activity is recreated to switch an icon.
  *
- * New entry first, old ones after, so the app never has none.
+ * The new entry comes first and is never held back: a pick is visible on the desktop (or at least
+ * in the drawer) immediately, and only the old entry can wait — a switch may show two icons for a
+ * moment, never none.
  */
 internal object LauncherIcons {
     /** PackageManager.COMPONENT_ENABLED_STATE_*. */
@@ -97,16 +99,35 @@ internal object LauncherIcons {
     }
 
     /**
-     * Apply [enable], then [disable] (each step a setComponentEnabledSetting). [deferred]: [ORIGINAL]
-     * stays on for now, and goes once its task is safely out of sight (see [keepOriginal]).
+     * One switch, in the order the plugin writes it (each step a setComponentEnabledSetting):
+     * [enable] first — the new entry is on immediately, nothing below waits for the old one — then
+     * [disable], and [pending] last, at the desktop visit that makes it safe.
      */
-    class Plan(val target: Alias, val enable: List<Step>, val disable: List<Step>, val deferred: Boolean) {
+    class Plan(
+        val target: Alias,
+        val enable: List<Step>,
+        val disable: List<Step>,
+        /** [ORIGINAL] may not be switched off yet: its task is on screen (see [keepOriginal]). */
+        val pending: List<Step>,
+    ) {
+        /** Nothing to write now; a [pending] step may still be waiting for the desktop. */
         val isEmpty get() = enable.isEmpty() && disable.isEmpty()
+
+        val deferred get() = pending.isNotEmpty()
+
+        /**
+         * Whether the recent conversations have to be re-bound to [target] before an old entry goes
+         * off: the system deletes dynamic shortcuts of a disabled entry. [boundTo] names the entry
+         * they were last published on, so the pick moves them once and the desktop visit that
+         * finally switches the old entry off does not ask the ShortcutManager again.
+         */
+        fun needsRebind(boundTo: String?): Boolean = boundTo != target.className
     }
 
     /**
      * Makes [variant] the only launcher entry. [originalInUse]: a task of ours was opened through
-     * [ORIGINAL], so switching it off now would close the app (it is then left on, [Plan.deferred]).
+     * [ORIGINAL], so switching it off now would close the app — it is then left on ([Plan.pending])
+     * while everything else, the new entry included, is written right away.
      */
     fun plan(variant: String, stateOf: (String) -> Int, originalInUse: Boolean): Plan {
         require(variant in variants) { "unknown icon $variant" }
@@ -114,16 +135,16 @@ internal object LauncherIcons {
         val enable = if (isOn(target, stateOf(target.className))) emptyList()
         else listOf(Step(target.className, if (target.enabledByManifest) STATE_DEFAULT else STATE_ENABLED))
         val disable = ArrayList<Step>()
-        var deferred = false
+        val pending = ArrayList<Step>()
         for (alias in aliases) {
             if (alias === target || !isOn(alias, stateOf(alias.className))) continue
             when {
                 !alias.enabledByManifest -> disable += Step(alias.className, STATE_DEFAULT)
-                originalInUse -> deferred = true
+                originalInUse -> pending += Step(alias.className, STATE_DISABLED)
                 else -> disable += Step(alias.className, STATE_DISABLED)
             }
         }
-        return Plan(target, enable, disable, deferred)
+        return Plan(target, enable, disable, pending)
     }
 
     /** A task of ours as ActivityManager lists it: the components it was opened through, and its activity count. */
