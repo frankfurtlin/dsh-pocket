@@ -193,24 +193,6 @@ abstract class L10n {
   /// **'授权命令已复制'**
   String get a11yRestoreCopied;
 
-  /// No description provided for @accessPickTitle.
-  ///
-  /// In zh, this message translates to:
-  /// **'想让 DSH Pocket 帮你做哪些事'**
-  String get accessPickTitle;
-
-  /// No description provided for @accessPickMessage.
-  ///
-  /// In zh, this message translates to:
-  /// **'选好后逐项开启'**
-  String get accessPickMessage;
-
-  /// No description provided for @accessPickConfirm.
-  ///
-  /// In zh, this message translates to:
-  /// **'开启所选'**
-  String get accessPickConfirm;
-
   /// No description provided for @accessSkip.
   ///
   /// In zh, this message translates to:
@@ -288,18 +270,6 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'需要通知权限'**
   String get accessFeatureAlertsNeeds;
-
-  /// No description provided for @accessVoiceModel.
-  ///
-  /// In zh, this message translates to:
-  /// **'用手机的系统识别；也可以用设置里的 API Key 走云端转写'**
-  String get accessVoiceModel;
-
-  /// No description provided for @accessVoiceMetered.
-  ///
-  /// In zh, this message translates to:
-  /// **'当前是移动数据，云端转写会消耗流量'**
-  String get accessVoiceMetered;
 
   /// No description provided for @accessFilesRiskBody.
   ///
@@ -570,18 +540,6 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'去设置'**
   String get accessStateUnknown;
-
-  /// No description provided for @accessSummaryAllSet.
-  ///
-  /// In zh, this message translates to:
-  /// **'都开好了'**
-  String get accessSummaryAllSet;
-
-  /// No description provided for @accessSummaryLeft.
-  ///
-  /// In zh, this message translates to:
-  /// **'还有 {count} 项没开'**
-  String accessSummaryLeft(int count);
 
   /// No description provided for @accessSummaryMessage.
   ///
@@ -21869,66 +21827,6 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'当前无法处理技能草稿。请检查本机引擎状态后重试。'**
   String get phoneSkillUnavailable;
-
-  /// No description provided for @phoneModeTitle.
-  ///
-  /// In zh, this message translates to:
-  /// **'选择确认方式'**
-  String get phoneModeTitle;
-
-  /// No description provided for @phoneModeMessage.
-  ///
-  /// In zh, this message translates to:
-  /// **'随时可在设置里更改'**
-  String get phoneModeMessage;
-
-  /// No description provided for @phoneModeAsk.
-  ///
-  /// In zh, this message translates to:
-  /// **'关键步骤先问我'**
-  String get phoneModeAsk;
-
-  /// No description provided for @phoneModeAskHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'进新 App、发送、删除、付款前先问'**
-  String get phoneModeAskHint;
-
-  /// No description provided for @phoneModeAuto.
-  ///
-  /// In zh, this message translates to:
-  /// **'全程自动'**
-  String get phoneModeAuto;
-
-  /// No description provided for @phoneModeAutoHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'不再询问，全程免打扰'**
-  String get phoneModeAutoHint;
-
-  /// No description provided for @phoneModeAutoNoteTitle.
-  ///
-  /// In zh, this message translates to:
-  /// **'这些仍由你来操作'**
-  String get phoneModeAutoNoteTitle;
-
-  /// No description provided for @phoneModeAutoNote.
-  ///
-  /// In zh, this message translates to:
-  /// **'系统设置和权限页面、密码和验证码、DSH Pocket 自身仍由你来操作；银行、支付类 App 默认不碰，可在设置里调整。'**
-  String get phoneModeAutoNote;
-
-  /// No description provided for @phoneModeAutoUnlockNote.
-  ///
-  /// In zh, this message translates to:
-  /// **'如需让 AI 操作系统设置、密码等，可在 设置 › 手机操控 › 解除限制 中开启。'**
-  String get phoneModeAutoUnlockNote;
-
-  /// No description provided for @phoneModeConfirmAuto.
-  ///
-  /// In zh, this message translates to:
-  /// **'开启全程自动'**
-  String get phoneModeConfirmAuto;
 
   /// No description provided for @phoneYoursTitle.
   ///

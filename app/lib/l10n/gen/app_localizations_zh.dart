@@ -59,15 +59,6 @@ class L10nZh extends L10n {
   String get a11yRestoreCopied => '授权命令已复制';
 
   @override
-  String get accessPickTitle => '想让 DSH Pocket 帮你做哪些事';
-
-  @override
-  String get accessPickMessage => '选好后逐项开启';
-
-  @override
-  String get accessPickConfirm => '开启所选';
-
-  @override
   String get accessSkip => '跳过';
 
   @override
@@ -105,12 +96,6 @@ class L10nZh extends L10n {
 
   @override
   String get accessFeatureAlertsNeeds => '需要通知权限';
-
-  @override
-  String get accessVoiceModel => '用手机的系统识别；也可以用设置里的 API Key 走云端转写';
-
-  @override
-  String get accessVoiceMetered => '当前是移动数据，云端转写会消耗流量';
 
   @override
   String get accessFilesRiskBody => 'AI 能读取和修改相册、下载、文档等手机文件。';
@@ -258,14 +243,6 @@ class L10nZh extends L10n {
 
   @override
   String get accessStateUnknown => '去设置';
-
-  @override
-  String get accessSummaryAllSet => '都开好了';
-
-  @override
-  String accessSummaryLeft(int count) {
-    return '还有 $count 项没开';
-  }
 
   @override
   String get accessSummaryMessage => '随时可在「设置 › 通用 › 系统权限」补开';
@@ -12003,38 +11980,6 @@ class L10nZh extends L10n {
 
   @override
   String get phoneSkillUnavailable => '当前无法处理技能草稿。请检查本机引擎状态后重试。';
-
-  @override
-  String get phoneModeTitle => '选择确认方式';
-
-  @override
-  String get phoneModeMessage => '随时可在设置里更改';
-
-  @override
-  String get phoneModeAsk => '关键步骤先问我';
-
-  @override
-  String get phoneModeAskHint => '进新 App、发送、删除、付款前先问';
-
-  @override
-  String get phoneModeAuto => '全程自动';
-
-  @override
-  String get phoneModeAutoHint => '不再询问，全程免打扰';
-
-  @override
-  String get phoneModeAutoNoteTitle => '这些仍由你来操作';
-
-  @override
-  String get phoneModeAutoNote =>
-      '系统设置和权限页面、密码和验证码、DSH Pocket 自身仍由你来操作；银行、支付类 App 默认不碰，可在设置里调整。';
-
-  @override
-  String get phoneModeAutoUnlockNote =>
-      '如需让 AI 操作系统设置、密码等，可在 设置 › 手机操控 › 解除限制 中开启。';
-
-  @override
-  String get phoneModeConfirmAuto => '开启全程自动';
 
   @override
   String get phoneYoursTitle => '这些由你来操作';

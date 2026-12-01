@@ -63,15 +63,6 @@ class L10nEn extends L10n {
   String get a11yRestoreCopied => 'Command copied';
 
   @override
-  String get accessPickTitle => 'What should DSH Pocket help with?';
-
-  @override
-  String get accessPickMessage => 'Pick any, then turn each one on';
-
-  @override
-  String get accessPickConfirm => 'Turn on selected';
-
-  @override
   String get accessSkip => 'Skip';
 
   @override
@@ -110,14 +101,6 @@ class L10nEn extends L10n {
 
   @override
   String get accessFeatureAlertsNeeds => 'Needs notifications';
-
-  @override
-  String get accessVoiceModel =>
-      'Uses the phone\'s own recognition; an API key in Settings also allows cloud transcription';
-
-  @override
-  String get accessVoiceMetered =>
-      'You\'re on mobile data; cloud transcription will use it';
 
   @override
   String get accessFilesRiskBody =>
@@ -275,20 +258,6 @@ class L10nEn extends L10n {
 
   @override
   String get accessStateUnknown => 'Set up';
-
-  @override
-  String get accessSummaryAllSet => 'All set';
-
-  @override
-  String accessSummaryLeft(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count still off',
-      one: '1 still off',
-    );
-    return '$_temp0';
-  }
 
   @override
   String get accessSummaryMessage =>
@@ -13263,39 +13232,6 @@ class L10nEn extends L10n {
   @override
   String get phoneSkillUnavailable =>
       'Skill drafts are unavailable. Check the local engine state and try again.';
-
-  @override
-  String get phoneModeTitle => 'How DSH confirms';
-
-  @override
-  String get phoneModeMessage => 'You can change this in Settings anytime';
-
-  @override
-  String get phoneModeAsk => 'Ask me at key steps';
-
-  @override
-  String get phoneModeAskHint =>
-      'Before a new app, sending, deleting or paying';
-
-  @override
-  String get phoneModeAuto => 'Fully automatic';
-
-  @override
-  String get phoneModeAutoHint => 'Never asks, never interrupts';
-
-  @override
-  String get phoneModeAutoNoteTitle => 'These stay with you';
-
-  @override
-  String get phoneModeAutoNote =>
-      'System settings and permission pages, passwords and verification codes, and DSH Pocket itself stay with you. Banking and payment apps are off limits by default; you can change that in Settings.';
-
-  @override
-  String get phoneModeAutoUnlockNote =>
-      'To let AI handle system settings, passwords and the like, turn it on in Settings › Phone control › Lift limits.';
-
-  @override
-  String get phoneModeConfirmAuto => 'Go fully automatic';
 
   @override
   String get phoneYoursTitle => 'These stay with you';

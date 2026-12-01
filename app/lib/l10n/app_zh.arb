@@ -16,9 +16,6 @@
   "a11yRestoreComputer": "也可以连接电脑，执行一次：",
   "a11yRestoreCopy": "复制授权命令",
   "a11yRestoreCopied": "授权命令已复制",
-  "accessPickTitle": "想让 DSH Pocket 帮你做哪些事",
-  "accessPickMessage": "选好后逐项开启",
-  "accessPickConfirm": "开启所选",
   "accessSkip": "跳过",
   "accessFeatureFiles": "读写手机里的文件",
   "accessFeatureFilesNeeds": "需要文件访问权限",
@@ -32,8 +29,6 @@
   "accessFeatureVoiceNeeds": "需要麦克风权限",
   "accessFeatureAlerts": "回复提醒",
   "accessFeatureAlertsNeeds": "需要通知权限",
-  "accessVoiceModel": "用手机的系统识别；也可以用设置里的 API Key 走云端转写",
-  "accessVoiceMetered": "当前是移动数据，云端转写会消耗流量",
   "accessFilesRiskBody": "AI 能读取和修改相册、下载、文档等手机文件。",
   "accessStepCount": "{index} / {total}",
   "@accessStepCount": {
@@ -124,15 +119,6 @@
   "accessStateOff": "未开启",
   "accessStateVisited": "已去设置",
   "accessStateUnknown": "去设置",
-  "accessSummaryAllSet": "都开好了",
-  "accessSummaryLeft": "还有 {count} 项没开",
-  "@accessSummaryLeft": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "accessSummaryMessage": "随时可在「设置 › 通用 › 系统权限」补开",
   "accessVoiceDownload": "语音输入用手机的系统识别，也可以在「设置 › 通用 › 语音」里改成云端转写（填服务地址和 Key）",
   "accessPageTitle": "系统权限",
@@ -6882,16 +6868,6 @@
   "phoneSkillInvalid": "编辑内容或步骤顺序不符合限制。请减少文字，至少保留一个步骤。",
   "phoneSkillWriteFailed": "未能写入。请核对本机运行环境和存储；修改并更新预览后才能再次确认保存。",
   "phoneSkillUnavailable": "当前无法处理技能草稿。请检查本机引擎状态后重试。",
-  "phoneModeTitle": "选择确认方式",
-  "phoneModeMessage": "随时可在设置里更改",
-  "phoneModeAsk": "关键步骤先问我",
-  "phoneModeAskHint": "进新 App、发送、删除、付款前先问",
-  "phoneModeAuto": "全程自动",
-  "phoneModeAutoHint": "不再询问，全程免打扰",
-  "phoneModeAutoNoteTitle": "这些仍由你来操作",
-  "phoneModeAutoNote": "系统设置和权限页面、密码和验证码、DSH Pocket 自身仍由你来操作；银行、支付类 App 默认不碰，可在设置里调整。",
-  "phoneModeAutoUnlockNote": "如需让 AI 操作系统设置、密码等，可在 设置 › 手机操控 › 解除限制 中开启。",
-  "phoneModeConfirmAuto": "开启全程自动",
   "phoneYoursTitle": "这些由你来操作",
   "phoneYoursSystem": "系统设置和权限页面",
   "phoneYoursSecrets": "密码和验证码",

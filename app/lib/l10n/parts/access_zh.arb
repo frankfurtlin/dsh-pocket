@@ -1,8 +1,5 @@
 {
   "@@locale": "zh",
-  "accessPickTitle": "想让 DSH Pocket 帮你做哪些事",
-  "accessPickMessage": "选好后逐项开启",
-  "accessPickConfirm": "开启所选",
   "accessSkip": "跳过",
   "accessFeatureFiles": "读写手机里的文件",
   "accessFeatureFilesNeeds": "需要文件访问权限",
@@ -16,8 +13,6 @@
   "accessFeatureVoiceNeeds": "需要麦克风权限",
   "accessFeatureAlerts": "回复提醒",
   "accessFeatureAlertsNeeds": "需要通知权限",
-  "accessVoiceModel": "用手机的系统识别；也可以用设置里的 API Key 走云端转写",
-  "accessVoiceMetered": "当前是移动数据，云端转写会消耗流量",
   "accessFilesRiskBody": "AI 能读取和修改相册、下载、文档等手机文件。",
   "accessStepCount": "{index} / {total}",
   "@accessStepCount": {
@@ -108,15 +103,6 @@
   "accessStateOff": "未开启",
   "accessStateVisited": "已去设置",
   "accessStateUnknown": "去设置",
-  "accessSummaryAllSet": "都开好了",
-  "accessSummaryLeft": "还有 {count} 项没开",
-  "@accessSummaryLeft": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "accessSummaryMessage": "随时可在「设置 › 通用 › 系统权限」补开",
   "accessVoiceDownload": "语音输入用手机的系统识别，也可以在「设置 › 通用 › 语音」里改成云端转写（填服务地址和 Key）",
   "accessPageTitle": "系统权限",

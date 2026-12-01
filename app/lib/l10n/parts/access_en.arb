@@ -1,8 +1,5 @@
 {
   "@@locale": "en",
-  "accessPickTitle": "What should DSH Pocket help with?",
-  "accessPickMessage": "Pick any, then turn each one on",
-  "accessPickConfirm": "Turn on selected",
   "accessSkip": "Skip",
   "accessFeatureFiles": "Read and write phone files",
   "accessFeatureFilesNeeds": "Needs file access",
@@ -16,8 +13,6 @@
   "accessFeatureVoiceNeeds": "Needs the microphone",
   "accessFeatureAlerts": "Reply alerts",
   "accessFeatureAlertsNeeds": "Needs notifications",
-  "accessVoiceModel": "Uses the phone's own recognition; an API key in Settings also allows cloud transcription",
-  "accessVoiceMetered": "You're on mobile data; cloud transcription will use it",
   "accessFilesRiskBody": "AI can read and change your photos, downloads and documents.",
   "accessStepCount": "{index} / {total}",
   "@accessStepCount": {
@@ -108,15 +103,6 @@
   "accessStateOff": "Off",
   "accessStateVisited": "Visited",
   "accessStateUnknown": "Set up",
-  "accessSummaryAllSet": "All set",
-  "accessSummaryLeft": "{count, plural, =1{1 still off} other{{count} still off}}",
-  "@accessSummaryLeft": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "accessSummaryMessage": "Turn on the rest anytime in Settings › General › System permissions",
   "accessVoiceDownload": "Voice input uses the phone's own recognition. To transcribe in the cloud instead, set it up in Settings › General › Voice (service address and key).",
   "accessPageTitle": "System permissions",
