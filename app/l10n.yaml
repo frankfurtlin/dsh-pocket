@@ -1,6 +1,10 @@
-# gen-l10n config. Don't edit lib/l10n/app_*.arb or lib/l10n/gen/ by hand:
-# strings live in lib/l10n/parts/<area>_{zh,en}.arb and tool/l10n_merge.py
-# merges them, checks them and runs `flutter gen-l10n`.
+# Configuration for `flutter gen-l10n`, which tool/l10n_merge.py runs after
+# merging lib/l10n/parts/*.arb.
+#
+# The merged catalogs are lib/l10n/app_{zh,en}.arb. Chinese is the template
+# because the parts declare their placeholders (`@key` metadata) in the zh file;
+# gen-l10n takes placeholder types from the template. The generated Dart is
+# checked in as lib/l10n/gen/ and must never be edited by hand.
 arb-dir: lib/l10n
 template-arb-file: app_zh.arb
 output-dir: lib/l10n/gen
