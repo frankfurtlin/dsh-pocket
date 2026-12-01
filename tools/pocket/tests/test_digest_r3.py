@@ -7,6 +7,7 @@
   归一化加权：三项各除本批最大值、分母为 0 记 0、rankParts 0..1 且与 rank 对得上
   权重配置：坏值逐项回退、非 dict 回退、全 0 回退；arXiv 折扣不被归一化抵消
   负向词：全局 + topic 级叠加、同一词标题/正文只算一次、扣分下限 0、扣到 0 被剔除
+负向词倍数：从配置读、默认 2.5、单次命中扣 2.5、多次命中线性累计、发布配置与代码同源
   IDF：样本 < 20 退回 1.0、高频词 idf 低 / 低频词 idf 高、df 按标题条数、
        中文 2-gram 不走 IDF（配置里的中文整词才走）、重算后低频词得分更高
   history 语料：最近 N 批、坏文件跳过、index.json 不算一批
@@ -304,6 +305,105 @@ class HistoryCorpusTest(unittest.TestCase):
     def test_missing_history_directory_returns_empty(self) -> None:
         with mock.patch.object(digest, 'history_dir', return_value=''):
             self.assertEqual(digest.history_titles(), [])
+
+
+class NegativePenaltyValueTest(unittest.TestCase):
+    """negative_penalty 的取值与累计口径（2026-12-01 从 0.15 调到 2.5）。
+
+    这条参数是「配置驱动」的：interests.json 写 2.5，代码 DEFAULT_NEGATIVE_PENALTY
+    也是 2.5（配置读坏时回退用）。所以测试要同时锁住「从配置读」和「单次扣多少」。
+    """
+
+    # 正向 12 分（alpha 在标题里命中 → 2 次 → 封顶 3 时按 2/2 计 → 方向权重 6 × 2），
+    # 负向：全局 hiring + 方向甲 funding + 全局 广告，单次 -2.5，多命中线性累计。
+    WEIGHT = 6
+
+    def setUp(self) -> None:
+        digest._QUOTA_WARNED.clear()
+
+    def _cfg(self, penalty: float = 2.5) -> dict:
+        return {
+            'topics': [{'id': 't1', 'label': '方向甲', 'weight': self.WEIGHT,
+                        'keywords': ['alpha'], 'negative_keywords': ['funding']}],
+            'source_weights': {'default': 1.0},
+            'rank_weights': {'relevance': 0.55, 'source': 0.20, 'freshness': 0.25},
+            'negative_keywords': ['hiring', '广告'],
+            'negative_penalty': penalty,
+        }
+
+    def test_penalty_reads_from_config(self) -> None:
+        self.assertEqual(digest.negative_penalty({'negative_penalty': 2.5}), 2.5)
+        self.assertEqual(digest.negative_penalty({'negative_penalty': 3}), 3.0)
+        self.assertEqual(digest.negative_penalty({'negative_penalty': 0}), 0.0)
+        # 缺项 / 坏值回退代码默认值（也跟着调到 2.5，不能留 0.15 的老值）。
+        self.assertEqual(digest.negative_penalty({}), digest.DEFAULT_NEGATIVE_PENALTY)
+        self.assertEqual(digest.DEFAULT_NEGATIVE_PENALTY, 2.5)
+        for bad in ('oops', -1, None, True, []):
+            self.assertEqual(digest.negative_penalty({'negative_penalty': bad}), 2.5)
+
+    def test_shipped_config_matches_code_default(self) -> None:
+        """发布配置与代码默认值同源：只改一处会让「配置读不到」时悄悄退回弱惩罚。"""
+        cfg = digest.load_config()
+        self.assertEqual(cfg['negative_penalty'], 2.5)
+        self.assertEqual(digest.negative_penalty(cfg), 2.5)
+
+    def test_rescore_reports_the_configured_multiplier(self) -> None:
+        stats = digest.rescore_items([item('x', title='alpha hiring', score=0)],
+                                     self._cfg(), [])
+        self.assertEqual(stats['penalty'], 2.5)
+
+    def test_single_hit_deducts_two_point_five(self) -> None:
+        entry = item('x', title='alpha hiring', score=0)
+        stats = digest.rescore_items([entry], self._cfg(), [])
+        self.assertAlmostEqual(stats['negative'][0]['before'], 12.0)
+        self.assertAlmostEqual(entry['score'], 9.5)          # 12 - 2.5
+        self.assertEqual(stats['negative'][0]['words'], ['hiring'])
+        # 同一个条目在旧倍数 0.15 下只扣 0.15 —— 这次调参要解决的正是这个差距。
+        old = item('y', title='alpha hiring', score=0)
+        digest.rescore_items([old], self._cfg(penalty=0.15), [])
+        self.assertAlmostEqual(old['score'], 11.8)           # 12 - 0.15 = 11.85 → 舍入到 11.8
+
+    def test_multiple_hits_accumulate_linearly(self) -> None:
+        two = item('two', title='alpha hiring funding', score=0)       # 1 全局 + 1 topic
+        three = item('three', title='alpha hiring 广告 funding', score=0)  # 2 全局 + 1 topic
+        stats = digest.rescore_items([two, three], self._cfg(), [])
+        self.assertAlmostEqual(two['score'], 7.0)            # 12 - 2.5×2
+        self.assertAlmostEqual(three['score'], 4.5)          # 12 - 2.5×3
+        by_id = {entry['id']: entry for entry in stats['negative']}
+        self.assertEqual(by_id['two']['hits'], 2)
+        self.assertEqual(by_id['three']['hits'], 3)
+        self.assertEqual(by_id['three']['words'],
+                         ['hiring', '广告', 'funding'])
+
+    def test_score_floor_is_zero_and_zeroed_items_are_dropped(self) -> None:
+        # 6 个不同负向词 × 2.5 = 15 > 12 → 扣到 -3，下限 0；扣到 0 的条目等同
+        # 不相关，排序前剔除（同词重复在一次打分里只算一次，所以这里用 6 个不同的词）。
+        words = ['hiring', '广告', '促销', '抽奖', '报名']
+        cfg = self._cfg()
+        cfg['negative_keywords'] = words
+        entry = item('floor', title='alpha ' + ' '.join(words) + ' funding', score=0)
+        stats = digest.rescore_items([entry], cfg, [])
+        self.assertEqual(stats['negative'][0]['hits'], 6)
+        self.assertEqual(stats['negative'][0]['words'], words + ['funding'])
+        self.assertEqual(entry['score'], 0.0)
+        kept, dropped = digest.drop_irrelevant([entry])
+        self.assertEqual(kept, [])
+        self.assertEqual([it['id'] for it in dropped], ['floor'])
+
+    def test_dropped_item_does_not_join_the_ranked_list(self) -> None:
+        words = ['hiring', '广告', '促销', '抽奖', '报名']
+        cfg = self._cfg()
+        cfg['negative_keywords'] = words
+        clean = item('clean', title='alpha', score=0)
+        dirty = item('dirty', title='alpha ' + ' '.join(words) + ' funding', score=0)
+        items = [clean, dirty]
+        digest.rescore_items(items, cfg, [])
+        kept, dropped = digest.drop_irrelevant(items)
+        self.assertEqual([it['id'] for it in kept], ['clean'])
+        self.assertEqual([it['id'] for it in dropped], ['dirty'])
+        digest.rank_items(kept, cfg, AT)
+        self.assertEqual([it['id'] for it in sorted(kept, key=digest._sort_key)],
+                         ['clean'])
 
 
 if __name__ == '__main__':

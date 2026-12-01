@@ -61,8 +61,9 @@ items[].score 是最终相关性（保留 1 位小数，便于人工核对）；
        的 1.4 实际在替用户决定排序；归一化后每个维度最多贡献自己的权重。
        arXiv 相关性折扣改乘在归一后的相关性项上，所以归一化不会把折扣抵消掉。
   R3.2 负向词：全局 negative_keywords + 命中 topic 的 negative_keywords，每命中
-       一个词扣 negative_penalty（默认 0.15，可配），最终相关性下限 0；扣到 0 的
-       条目等同「不相关」，在排序前剔除。市场报告（自家管线指向器）不参与重算。
+       一个词扣 negative_penalty（默认 2.5，可配；2026-12-01 从 0.15 上调，见
+       DEFAULT_NEGATIVE_PENALTY 的注释），最终相关性下限 0；扣到 0 的条目等同
+       「不相关」，在排序前剔除。市场报告（自家管线指向器）不参与重算。
   R3.3 IDF：关键词权重乘 log(N/df)。语料 = 最近 30 批 history 标题 + 本批候选
        标题；样本 < 20 条标题时退回 1.0（噪声大）。只对配置里人工写的英文词与
        中文整词算；从标题机器切出来的中文 2-gram 不参与。
@@ -235,7 +236,11 @@ DEFAULT_QUOTAS = {
 # 源权重 0.8–1.4），官方源的 1.4 会盖过相关性差距；归一化后每个维度最多贡献自己的
 # 权重，official 不再单独决定排序。interests.json 的 rank_weights 逐项覆盖。
 DEFAULT_RANK_WEIGHTS = {'relevance': 0.55, 'source': 0.20, 'freshness': 0.25}
-DEFAULT_NEGATIVE_PENALTY = 0.15
+# R3.2 负向词默认扣分：2026-12-01 从 0.15 调到 2.5。IDF 把相关性抬到 5–61 之后，
+# 0.15 只等于典型条目的 0.5%（等于没扣）；2.5 对典型条目是 -10%~-30%，单次命中就
+# 明显影响名次，但仍然只是减分、不是一刀切（扣到 0 需要相关性 < 2.5）。
+# interests.json 的 negative_penalty 覆盖这里；配置读不了时才落到这个值，所以两边同步。
+DEFAULT_NEGATIVE_PENALTY = 2.5
 # IDF 语料：最近多少个 history 批次、样本少于多少条标题时退回 1.0（避免噪声）。
 IDF_MAX_BATCHES = 30
 IDF_MIN_SAMPLES = 20
@@ -412,7 +417,7 @@ def rank_weights(cfg: dict | None = None) -> dict:
 
 
 def negative_penalty(cfg: dict | None = None) -> float:
-    """命中一个负向词扣多少分（正数）；坏值回退 0.15。"""
+    """命中一个负向词扣多少分（正数）；坏值回退 DEFAULT_NEGATIVE_PENALTY（2.5）。"""
     cfg = cfg or {}
     raw = cfg.get('negative_penalty', DEFAULT_NEGATIVE_PENALTY)
     parsed = _as_weight(raw, -1.0)

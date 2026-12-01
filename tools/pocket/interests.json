@@ -28,7 +28,8 @@
   "freshness": 0.25
  },
  "_note_negative": "R3 负向词：全局 negative_keywords 对所有条目生效；topic 自己的 negative_keywords 只对该 topic 命中的条目生效。两层同词各扣一次（叠加）。命中一个词扣 negative_penalty，最终相关性下限 0（扣到 0 = 当条不推）。词是大小写不敏感的子串/词边界匹配，与正向关键词同一套规则。",
- "negative_penalty": 0.15,
+ "_note_negative_penalty": "2026-12-01 从 0.15 调到 2.5：R3 的 IDF 把相关性抬到 5-61 量级，0.15 只相当于典型条目的 0.5%，负向词几乎只能影响临界名次。2.5 对典型条目（相关性 8-25）是 -10%~-30%，单次命中不再能忽略，但仍在「减分」而不是「一刀切」的量级；要一次命中就扣到 0，需要相关性 < 2.5（本机 30 天历史里最低相关性约 3.7，没有出现过）。调到多少是 tradeoff：调大更狠地压促销/招聘/融资，调小更宽容；单次命中扣分 = negative_penalty × 命中词数，多命中线性累计。",
+ "negative_penalty": 2.5,
  "negative_keywords": [
   "促销",
   "抽奖",
