@@ -11141,6 +11141,30 @@ abstract class L10n {
   /// **'为什么重要'**
   String get digestAiSummaryWhy;
 
+  /// No description provided for @digestAiDetail.
+  ///
+  /// In zh, this message translates to:
+  /// **'AI 全文提炼'**
+  String get digestAiDetail;
+
+  /// No description provided for @digestAiDetailChars.
+  ///
+  /// In zh, this message translates to:
+  /// **'约 {count} 字'**
+  String digestAiDetailChars(int count);
+
+  /// No description provided for @digestAiDetailFromSummary.
+  ///
+  /// In zh, this message translates to:
+  /// **'基于已有摘要整理，未取到全文'**
+  String get digestAiDetailFromSummary;
+
+  /// No description provided for @digestRelated.
+  ///
+  /// In zh, this message translates to:
+  /// **'延伸阅读'**
+  String get digestRelated;
+
   /// No description provided for @digestSummaryPointCount.
   ///
   /// In zh, this message translates to:

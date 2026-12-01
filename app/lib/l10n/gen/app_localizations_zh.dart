@@ -6041,6 +6041,20 @@ class L10nZh extends L10n {
   String get digestAiSummaryWhy => '为什么重要';
 
   @override
+  String get digestAiDetail => 'AI 全文提炼';
+
+  @override
+  String digestAiDetailChars(int count) {
+    return '约 $count 字';
+  }
+
+  @override
+  String get digestAiDetailFromSummary => '基于已有摘要整理，未取到全文';
+
+  @override
+  String get digestRelated => '延伸阅读';
+
+  @override
   String digestSummaryPointCount(int count) {
     return '$count 个要点';
   }

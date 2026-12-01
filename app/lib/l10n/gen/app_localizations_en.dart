@@ -6673,6 +6673,21 @@ class L10nEn extends L10n {
   String get digestAiSummaryWhy => 'Why it matters';
 
   @override
+  String get digestAiDetail => 'AI full-text summary';
+
+  @override
+  String digestAiDetailChars(int count) {
+    return '~$count characters';
+  }
+
+  @override
+  String get digestAiDetailFromSummary =>
+      'Built from the existing summary; the full text wasn\'t available';
+
+  @override
+  String get digestRelated => 'Further reading';
+
+  @override
   String digestSummaryPointCount(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

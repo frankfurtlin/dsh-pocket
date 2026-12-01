@@ -14,6 +14,10 @@
   "digestAiSummary": "AI summary",
   "digestAiSummaryPoints": "Key points",
   "digestAiSummaryWhy": "Why it matters",
+  "digestAiDetail": "AI full-text summary",
+  "digestAiDetailChars": "~{count} characters",
+  "digestAiDetailFromSummary": "Built from the existing summary; the full text wasn't available",
+  "digestRelated": "Further reading",
   "digestSummaryPointCount": "{count, plural, =1{1 point} other{{count} points}}",
   "digestReadOriginal": "Read the original",
   "digestNoAiSummary": "No AI summary for this item yet"

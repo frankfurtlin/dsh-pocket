@@ -1,10 +1,15 @@
 // 兴趣推送的一条在 App 内打开：先看中文 AI 摘要，感兴趣再点「阅读原文」。
 //
 // 这一页本身就是「摘要页」：原文标题（「这是什么」的锚点）→ 来源 · 日期 →
-// 一张可折叠的「AI 摘要」卡片（tldr / 全部要点 / 为什么重要）→「阅读原文」。
-// 网页只有按了那个按钮才被推上来（[WebViewPage]：玻璃顶栏、只放行 http(s)、
+// 一张可折叠的「AI 摘要」卡片（tldr / 全部要点 / 为什么重要）→「AI 全文提炼」
+// 卡片（主机把原文压成几段带小标题的中文）→「延伸阅读」（别处对同一件事的
+// 报道，点开同样走内嵌页）→「阅读原文」。
+// 网页只有按了按钮才被推上来（[WebViewPage]：玻璃顶栏、只放行 http(s)、
 // 加载失败重试、renderer 崩溃恢复、深色与字号跟随）—— 默认不联网、不白屏，
 // 也不逼着人先等一页外文加载完才知道这条讲什么。
+//
+// 新加的两块都是「主机给了才摆」：`aiDetail` / `related` 可能整体缺失，
+// 缺失时这一页和上一版一模一样（摘要卡 → 阅读原文）。
 //
 // 摘要已经是中文，所以这一版没有「译 / 原文」那套入口；翻译模块
 // （`pocket_translation.dart`、`digest_translation_view.dart`）不再接进来。
@@ -41,8 +46,8 @@ class DigestReaderPage extends StatelessWidget {
   /// 内嵌页拿到 http 只会得到 `net::ERR_CLEARTEXT_NOT_PERMITTED` —— 服务端抓来的
   /// 链接就有这种（arXiv 一直是 `http://arxiv.org/abs/...`）。站点几乎都同时
   /// 提供 https；只认明文的站点交给「在浏览器打开」这个出口。
-  static Uri? uriOf(DigestItem item) {
-    final uri = Uri.tryParse(item.url.trim());
+  static Uri? uriOfUrl(String url) {
+    final uri = Uri.tryParse(url.trim());
     if (uri == null || uri.host.isEmpty) return null;
     return switch (uri.scheme) {
       'https' => uri,
@@ -51,11 +56,35 @@ class DigestReaderPage extends StatelessWidget {
     };
   }
 
+  /// 这一条自己的地址；规则见 [uriOfUrl]。
+  static Uri? uriOf(DigestItem item) => uriOfUrl(item.url);
+
+  /// `publishedAt` 的日期部分（前 10 位就是 `YYYY-MM-DD`）；短的（或空的）原样给。
+  static String dayOf(String publishedAt) => publishedAt.length >= 10 ? publishedAt.substring(0, 10) : publishedAt;
+
   /// 标题下面那一行：来源 · 日期，缺哪个就只写另一个（都没有时是空串）。
-  static String subtitleOf(DigestItem item) => [
-    if (item.source.isNotEmpty) item.source,
-    if (item.publishedAt.length >= 10) item.publishedAt.substring(0, 10),
-  ].join(' · ');
+  static String subtitleOf(DigestItem item) {
+    final day = dayOf(item.publishedAt);
+    return [if (item.source.isNotEmpty) item.source, if (day.isNotEmpty) day].join(' · ');
+  }
+
+  /// 延伸阅读那一条的副标题（交给内嵌页顶栏）：来源 · 日期。
+  static String subtitleOfRelated(DigestRelated item) {
+    final day = dayOf(item.publishedAt);
+    return [if (item.source.isNotEmpty) item.source, if (day.isNotEmpty) day].join(' · ');
+  }
+
+  /// 延伸阅读那一行的第二行：来源 · 日期 · 为什么相关，缺哪个跳哪个。
+  static String metaOf(DigestRelated item) {
+    final head = subtitleOfRelated(item);
+    return [if (head.isNotEmpty) head, if (item.reason.isNotEmpty) item.reason].join(' · ');
+  }
+
+  /// 延伸阅读里真正点得开的那几条：地址不是 http(s) 的不摆（点了也没有去处）。
+  static List<DigestRelated> openable(Iterable<DigestRelated> related) => [
+    for (final entry in related)
+      if (uriOfUrl(entry.url) != null) entry,
+  ];
 
   @override
   Widget build(BuildContext context) {
@@ -63,6 +92,8 @@ class DigestReaderPage extends StatelessWidget {
     if (uri == null) return _NoLinkPage(item: item);
     final l10n = context.l10n;
     final subtitle = subtitleOf(item);
+    final detail = item.aiDetail;
+    final related = openable(item.related);
     return AppPage(
       title: item.title,
       subtitle: subtitle.isEmpty ? null : Text(subtitle),
@@ -80,6 +111,20 @@ class DigestReaderPage extends StatelessWidget {
           sliver: SliverList.list(
             children: [
               _AiSummaryCard(item: item),
+              // 两块都在摘要卡之后、「阅读原文」之前；主机没给就不摆，页面上
+              // 不会留一段空白。
+              if (detail != null) ...[const SizedBox(height: AppSpace.lg), _AiDetailCard(detail: detail)],
+              if (related.isNotEmpty) ...[
+                const SizedBox(height: AppSpace.lg),
+                _RelatedSection(
+                  items: related,
+                  onOpen: (entry) {
+                    final target = uriOfUrl(entry.url);
+                    if (target == null) return;
+                    _openLink(context, uri: target, title: entry.title, subtitle: subtitleOfRelated(entry));
+                  },
+                ),
+              ],
               const SizedBox(height: AppSpace.lg),
               SizedBox(
                 width: double.infinity,
@@ -99,14 +144,15 @@ class DigestReaderPage extends StatelessWidget {
   /// 用户主动点「阅读原文」才把网页推上来：进这一页时一个请求都不发。
   void _openOriginal(BuildContext context, Uri uri) {
     final subtitle = subtitleOf(item);
+    _openLink(context, uri: uri, title: item.title, subtitle: subtitle.isEmpty ? null : subtitle);
+  }
+
+  /// 在 App 内打开一条链接。「阅读原文」与「延伸阅读」走的是同一条路 ——
+  /// 内嵌页 + 顶栏那个「在浏览器打开」的出口，谁都不直接拉系统浏览器。
+  static void _openLink(BuildContext context, {required Uri uri, required String title, String? subtitle}) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => WebViewPage(
-          url: uri,
-          title: item.title,
-          subtitle: subtitle.isEmpty ? null : subtitle,
-          allowOpenExternal: true,
-        ),
+        builder: (_) => WebViewPage(url: uri, title: title, subtitle: subtitle, allowOpenExternal: true),
       ),
     );
   }
@@ -160,11 +206,7 @@ class _AiSummaryCardState extends State<_AiSummaryCard> {
                   Expanded(
                     child: Text(context.l10n.digestAiSummary, style: AppType.eyebrow(color: colors.textTertiary)),
                   ),
-                  Icon(
-                    _expanded ? AppIcons.collapse : AppIcons.expand,
-                    size: 18,
-                    color: colors.textTertiary,
-                  ),
+                  Icon(_expanded ? AppIcons.collapse : AppIcons.expand, size: 18, color: colors.textTertiary),
                 ],
               ),
             ),
@@ -224,9 +266,158 @@ class _AiSummaryCardState extends State<_AiSummaryCard> {
       ],
     );
   }
+}
 
-  /// 摘要正文：界面正文那一档，行高放到 1.6（中文成段读起来松一点）。
-  TextStyle _reading(ThemeData theme) => theme.textTheme.bodyMedium!.copyWith(height: 1.6);
+/// 摘要 / 提炼正文：界面正文那一档（14），行高放到 1.6（中文成段读起来松一点）。
+TextStyle _reading(ThemeData theme) => theme.textTheme.bodyMedium!.copyWith(height: 1.6);
+
+/// 「AI 全文提炼」卡片：不可折叠（它本来就是摘要的加长版，收起来只会让人
+/// 多点一下），版式和摘要卡同一套 —— 同一层很淡的中性底、同一档圆角、没有
+/// 投影和渐变。
+///
+/// 卡头左边是分区小标题，右边「约 853 字」；`basis == summary` 时卡头下多一行
+/// 说明（这次只有摘要，没有全文）。每段：小标题 13/w600 正文色 + 段落 14/1.6
+/// 次要色，段间 16。
+class _AiDetailCard extends StatelessWidget {
+  const _AiDetailCard({required this.detail});
+
+  final DigestAiDetail detail;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = DshColors.of(context);
+    final l10n = context.l10n;
+    return Material(
+      color: theme.colorScheme.onSurface.withValues(alpha: 0.05),
+      shape: AppShape.card,
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        // 卡内边距 16（和摘要卡正文那一圈对齐）。
+        padding: const EdgeInsets.all(AppSpace.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(l10n.digestAiDetail, style: AppType.eyebrow(color: colors.textTertiary)),
+                ),
+                if (detail.chars > 0) ...[
+                  const SizedBox(width: AppSpace.sm),
+                  Text(
+                    l10n.digestAiDetailChars(detail.chars),
+                    style: theme.textTheme.labelSmall?.copyWith(color: colors.textTertiary),
+                  ),
+                ],
+              ],
+            ),
+            if (detail.fromSummary) ...[
+              const SizedBox(height: AppSpace.xs),
+              Text(
+                l10n.digestAiDetailFromSummary,
+                style: theme.textTheme.labelSmall?.copyWith(color: colors.textTertiary),
+              ),
+            ],
+            const SizedBox(height: AppSpace.md),
+            for (final (index, section) in detail.sections.indexed) ...[
+              // 段间 16；第一段紧跟着卡头那 12。
+              if (index > 0) const SizedBox(height: AppSpace.lg),
+              Text(
+                section.h,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  height: 1.4,
+                  color: theme.colorScheme.onSurface,
+                ),
+              ),
+              const SizedBox(height: AppSpace.xs),
+              Text(section.p, style: _reading(theme).copyWith(color: theme.colorScheme.onSurfaceVariant)),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 「延伸阅读」区块：不是卡片，就是一组行（区块标题 + 0–3 条），和上面的摘要卡
+/// 靠留白分开。
+class _RelatedSection extends StatelessWidget {
+  const _RelatedSection({required this.items, required this.onOpen});
+
+  final List<DigestRelated> items;
+  final void Function(DigestRelated item) onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = DshColors.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(context.l10n.digestRelated, style: AppType.eyebrow(color: colors.textTertiary)),
+        for (final (index, item) in items.indexed) ...[
+          // 标题到第一条 8，行间 12。
+          SizedBox(height: index == 0 ? AppSpace.sm : AppSpace.md),
+          _RelatedRow(item: item, onTap: () => onOpen(item)),
+        ],
+      ],
+    );
+  }
+}
+
+/// 延伸阅读的一行：标题 13/w500（最多两行）+ 第二行「来源 · 日期 · 理由」
+/// 11/三级色，右边一个细箭头（这一行会进内嵌页，和摘要卡里那些「进入」一样）。
+class _RelatedRow extends StatelessWidget {
+  const _RelatedRow({required this.item, required this.onTap});
+
+  final DigestRelated item;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = DshColors.of(context);
+    final meta = DigestReaderPage.metaOf(item);
+    return InkWell(
+      onTap: onTap,
+      borderRadius: AppShape.radiusSm,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  item.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                    height: 1.4,
+                    color: theme.colorScheme.onSurface,
+                  ),
+                ),
+                if (meta.isNotEmpty) ...[
+                  const SizedBox(height: AppSpace.xxs),
+                  Text(meta, style: theme.textTheme.labelSmall?.copyWith(color: colors.textTertiary)),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(width: AppSpace.sm),
+          // 和标题第一行对齐，不跟着两三行一起居中。
+          Padding(
+            padding: const EdgeInsets.only(top: AppSpace.xxs),
+            child: Icon(AppIcons.disclosure, size: 16, color: colors.textTertiary),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 /// 一条要点：行首的「· 」和正文分开摆，换行后对齐在正文起点（不是顶到行首）。

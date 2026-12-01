@@ -41,9 +41,108 @@ class DigestAiSummary {
     );
     return summary.isEmpty ? null : summary;
   }
+}
 
-  /// 字符串才认，别的类型（数字、null、对象）当空。
-  static String _text(Object? value) => value is String ? value.trim() : '';
+/// 「AI 全文提炼」里的一段：小标题 + 正文。
+///
+/// 主机按 背景 / 核心结果 / 影响与限制 切段；这里只认两个字段都在的那些段，
+/// 缺一个整段丢掉 —— 只有小标题、或者只有一坨没有来处的字，摆出来都不好读。
+class DigestAiSection {
+  const DigestAiSection({required this.h, required this.p});
+
+  /// 小标题（「背景」「核心结果」「影响与限制」）。
+  final String h;
+
+  /// 这一段的话。
+  final String p;
+
+  static DigestAiSection? fromJson(Object? json) {
+    if (json is! Map) return null;
+    final h = _text(json['h']);
+    final p = _text(json['p']);
+    if (h.isEmpty || p.isEmpty) return null;
+    return DigestAiSection(h: h, p: p);
+  }
+}
+
+/// 「AI 全文提炼」：主机把原文压成几段带小标题的中文（`items[].aiDetail`）。
+///
+/// 和 [DigestAiSummary] 一样，整块可能没有、可能只回了一半：`sections` 一段都
+/// 读不出来就返回 null，阅读器不摆这张卡。`basis` 记住这次读的是全文还是只有
+/// 摘要 —— `summary` 时卡头下要写一行说明，别让人以为看的是全文。
+class DigestAiDetail {
+  const DigestAiDetail({required this.sections, required this.chars, required this.basis});
+
+  final List<DigestAiSection> sections;
+
+  /// 提炼用了多少字；主机没给（或不是数字）就是 0，卡头右侧那行不画。
+  final int chars;
+
+  /// `fullText` 或 `summary`；缺失 / null / 类型不对都收成空串。
+  final String basis;
+
+  bool get isEmpty => sections.isEmpty;
+
+  /// 这次只拿到摘要、没取到全文：卡头下要说一句。
+  bool get fromSummary => basis == 'summary';
+
+  static DigestAiDetail? fromJson(Object? json) {
+    if (json is! Map) return null;
+    final detail = DigestAiDetail(
+      sections: [
+        // sections 是数组才读；字符串、null、对象都当没有。
+        for (final entry in (json['sections'] is List ? json['sections'] as List : const []))
+          ?DigestAiSection.fromJson(entry),
+      ],
+      chars: _int(json['chars']),
+      basis: _text(json['basis']),
+    );
+    return detail.isEmpty ? null : detail;
+  }
+}
+
+/// 「延伸阅读」里的一条：别处对同一件事的报道（`items[].related`）。
+///
+/// 标题或地址缺一条就整条丢掉：没有标题不知道是哪一条，没有地址点不开。
+class DigestRelated {
+  const DigestRelated({
+    required this.title,
+    required this.url,
+    required this.source,
+    required this.publishedAt,
+    required this.reason,
+  });
+
+  final String title;
+  final String url;
+  final String source;
+  final String publishedAt;
+
+  /// 为什么和这一条有关（「同为 Gemini 4 的报道」）。
+  final String reason;
+
+  static DigestRelated? fromJson(Object? json) {
+    if (json is! Map) return null;
+    final title = _text(json['title']);
+    final url = _text(json['url']);
+    if (title.isEmpty || url.isEmpty) return null;
+    return DigestRelated(
+      title: title,
+      url: url,
+      source: _text(json['source']),
+      publishedAt: _text(json['publishedAt']),
+      reason: _text(json['reason']),
+    );
+  }
+}
+
+/// 字符串才认，别的类型（数字、null、对象）当空。
+String _text(Object? value) => value is String ? value.trim() : '';
+
+/// 数字（也接受纯数字字符串）才认，别的当 0；负数夹到 0，免得「约 -3 字」。
+int _int(Object? value) {
+  final parsed = value is num ? value.toInt() : (value is String ? int.tryParse(value.trim()) : null);
+  return parsed == null || parsed < 0 ? 0 : parsed;
 }
 
 /// 服务端「兴趣摘要」里的一条内容。
@@ -57,6 +156,8 @@ class DigestItem {
     required this.publishedAt,
     required this.tags,
     this.aiSummary,
+    this.aiDetail,
+    this.related = const [],
   });
 
   final String id;
@@ -70,6 +171,12 @@ class DigestItem {
   /// 中文 AI 摘要；主机还没生成时是 null（列表与阅读器都退回 [summary]）。
   final DigestAiSummary? aiSummary;
 
+  /// 「AI 全文提炼」；主机没给（或者一段都读不出来）时是 null，阅读器不摆那张卡。
+  final DigestAiDetail? aiDetail;
+
+  /// 「延伸阅读」：别处对同一件事的报道，0–3 条。列表卡片不摆，只有阅读器用。
+  final List<DigestRelated> related;
+
   /// 有没有能显示的 AI 摘要：有对象、且里面至少有一句能读的话。列表卡片按它
   /// 分两种排法，阅读器按它决定卡片正文（解析时全空的摘要已经变成 null，
   /// 这里再兜一层手写的空对象）。
@@ -79,6 +186,11 @@ class DigestItem {
     if (json is! Map) return null;
     final title = (json['title'] as String? ?? '').trim();
     if (title.isEmpty) return null;
+    final related = [
+      // related 是数组才读；字符串、null、对象都当没有。
+      for (final entry in (json['related'] is List ? json['related'] as List : const []))
+        ?DigestRelated.fromJson(entry),
+    ];
     return DigestItem(
       id: json['id'] as String? ?? title,
       title: title,
@@ -91,6 +203,10 @@ class DigestItem {
           if (t is String && t.isNotEmpty) t,
       ],
       aiSummary: DigestAiSummary.fromJson(json['aiSummary']),
+      aiDetail: DigestAiDetail.fromJson(json['aiDetail']),
+      // 主机给 0–3 条；多了也只摆前三条 —— 阅读器里它是「看看别家怎么说」，
+      // 不是第二份列表。先解析再截断，坏条目不能把后面的好条目顶掉。
+      related: related.take(3).toList(),
     );
   }
 }

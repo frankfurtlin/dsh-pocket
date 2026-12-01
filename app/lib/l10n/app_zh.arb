@@ -3534,6 +3534,17 @@
   "digestAiSummary": "AI 摘要",
   "digestAiSummaryPoints": "要点",
   "digestAiSummaryWhy": "为什么重要",
+  "digestAiDetail": "AI 全文提炼",
+  "digestAiDetailChars": "约 {count} 字",
+  "@digestAiDetailChars": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "digestAiDetailFromSummary": "基于已有摘要整理，未取到全文",
+  "digestRelated": "延伸阅读",
   "digestSummaryPointCount": "{count} 个要点",
   "@digestSummaryPointCount": {
     "placeholders": {

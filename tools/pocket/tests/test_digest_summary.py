@@ -98,17 +98,17 @@ class SummaryTestCase(unittest.TestCase):
 class ConfigTest(SummaryTestCase):
     def test_defaults_and_overrides(self) -> None:
         self.assertEqual(digest.summary_config({}), {
-            'enabled': True, 'prompt_version': 'summary-v1', 'max_items': 12, 'model': 'qwen4-max',
+            'enabled': True, 'prompt_version': 'summary-v2', 'max_items': 12, 'model': 'qwen4-max',
         })
         custom = digest.summary_config({'summary': {
-            'enabled': False, 'prompt_version': 'summary-v2', 'max_items': 3, 'model': 'glm-5.3'}})
-        self.assertEqual(custom, {'enabled': False, 'prompt_version': 'summary-v2', 'max_items': 3, 'model': 'glm-5.3'})
+            'enabled': False, 'prompt_version': 'summary-v3', 'max_items': 3, 'model': 'glm-5.3'}})
+        self.assertEqual(custom, {'enabled': False, 'prompt_version': 'summary-v3', 'max_items': 3, 'model': 'glm-5.3'})
 
     def test_bad_values_fall_back_per_field(self) -> None:
         config = digest.summary_config({'summary': {
             'enabled': 'yes', 'prompt_version': '   ', 'max_items': 'x', 'model': 7}})
         self.assertEqual(config, {
-            'enabled': True, 'prompt_version': 'summary-v1', 'max_items': 12, 'model': 'qwen4-max',
+            'enabled': True, 'prompt_version': 'summary-v2', 'max_items': 12, 'model': 'qwen4-max',
         })
         self.assertEqual(digest.summary_config({'summary': 'nope'})['max_items'], 12)
         self.assertEqual(digest.summary_config({'summary': {'max_items': 0}})['max_items'], 0)
@@ -119,7 +119,7 @@ class ConfigTest(SummaryTestCase):
         block = config.get('summary')
         self.assertIsInstance(block, dict)
         self.assertIs(block.get('enabled'), True)
-        self.assertEqual(block.get('prompt_version'), 'summary-v1')
+        self.assertEqual(block.get('prompt_version'), 'summary-v2')
         self.assertEqual(block.get('max_items'), 12)
         self.assertEqual(block.get('model'), 'qwen4-max')
 
