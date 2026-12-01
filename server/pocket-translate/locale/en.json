@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Pocket summary",
+    "description": "Host-only Remote namespace (pocketTranslate) that turns one news item into a structured Chinese summary plus a 3-6 section full-text dig, backed by qwen4-max on the opencode-go route. No Agent session, no history, no tools; answers are cached in memory.",
+    "detail": "docs/DETAIL.md"
+  }
+}

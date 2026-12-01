@@ -1,0 +1,7 @@
+# dsh-pocket-translate — bundle patch.
+# Inserted by this bundle when the package is listed in a profile's
+# `dsh.profile.bundles`. A profile that instead references the package from its
+# own cordis.patch.yml must keep only one of the two rows (duplicate ids fail).
+- insert:
+    - id: pocket-translate
+      name: dsh-pocket-translate
