@@ -11,8 +11,7 @@
 // 新加的两块都是「主机给了才摆」：`aiDetail` / `related` 可能整体缺失，
 // 缺失时这一页和上一版一模一样（摘要卡 → 阅读原文）。
 //
-// 摘要已经是中文，所以这一版没有「译 / 原文」那套入口；翻译模块
-// （`pocket_translation.dart`、`digest_translation_view.dart`）不再接进来。
+// 摘要已经是中文，所以这一版没有「译 / 原文」那套入口。
 //
 // 不传 dshWeb：这是别人的网页，不是 DSH Web，按普通站点处理（禁用本地文件、
 // 第三方 cookie 与 mixed content 的都是 WebViewPage 那边统一做的）。
