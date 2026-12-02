@@ -74,8 +74,8 @@ items[].score 是最终相关性（保留 1 位小数，便于人工核对）；
   S1 items[].aiSummary = {tldr, points, why, lang, model, at}，只增不改；缺失时
      App 回退到 title/summary。摘要在「选出最终 N 条之后、写 digest.json 之前」
      生成，串行、带单次超时与整批预算。
-  S2 摘要由主机插件 dsh-pocket-translate 的 pocketTranslate/summarize 生成
-     （summary-v1 提示词、3-5 条要点、保留数字与专名、全中文、纯文本）。
+  S2 摘要由本文件调用主机 pocketLlm 通用桥生成（提示词、JSON 解析与字数预算
+     都在本文件，summary-v3：tldr ≤ 500 字、3-5 条要点、保留数字与专名）。
   S3 本地缓存 ~/.cache/pocket-digest/summary.json，键 sha256(title + summary 原文 +
      prompt_version)，7 天过期；命中不重复调用模型。
   S4 失败隔离：单条失败只缺该条 aiSummary，日志 warn 带 id；整批照常发布。
@@ -152,19 +152,28 @@ STATE_DIR = os.environ.get('POCKET_STATE_DIR', os.path.join(HOME, '.cache', 'poc
 STATE_FILE = os.path.join(STATE_DIR, 'state.json')
 STATE_KEEP_DAYS = 7          # 同一个 id 多少天内算「推过了」
 
-# AI 中文摘要（2026-11-30 第五批）：摘要由主机插件 dsh-pocket-translate 的
-# pocketTranslate/summarize 生成，本文件只负责取、缓存、校验、写进 items[].aiSummary。
+# AI 中文摘要（2026-12-02 第七批）：模型调用走主机 pocketLlm 通用桥；提示词、
+# JSON 解析、缓存与校验都在本文件，写进 items[].aiSummary / items[].aiDetail。
 # 缓存与 state.json 同目录，键 = sha256(title + summary原文 + prompt_version)。
 SUMMARY_CACHE_FILE = os.path.join(STATE_DIR, 'summary.json')
 SUMMARY_TTL_DAYS = 7
 SUMMARY_CACHE_MAX = 500      # 缓存条数上限，超了丢最旧的
-SUMMARY_TIMEOUT = 90         # 单次 HTTP 请求上限（秒）
+SUMMARY_TIMEOUT = 130        # 单次 HTTP 请求上限（秒）：桥的整次预算 120s
 SUMMARY_BUDGET = 420         # 整批摘要的时间预算（秒），超了不再发新请求
+SUMMARY_MAX_OUTPUT_TOKENS = 4096
+# summary-v3 的口径（2026-12-02）：提示词、JSON 解析、字数预算都在本文件，
+# 主机侧只负责凭据与路由；改这些数字不再需要重启 DSH。
+SUMMARY_TLDR_MAX = 500       # tldr 字数上限（提示词与解析同一口径）
+SUMMARY_POINT_MIN = 20       # 每条要点字数下限
+SUMMARY_POINT_MAX = 60       # 每条要点字数上限（提示词）
+SUMMARY_POINTS_MIN = 3
+SUMMARY_POINTS_MAX = 5
+SUMMARY_POINT_LIMIT = 66     # 解析容忍度：60 的基础上留 10% 余量
 SUMMARY_DEFAULTS = {
     'enabled': True,
-    'prompt_version': 'summary-v2',
+    'prompt_version': 'summary-v3',
     'max_items': 12,
-    'model': 'qwen4-max',    # 与 profile 里 pocket-translate 行的 model 保持一致
+    'model': 'qwen4-max',    # 与 profile 里 pocket-llm 行的 model 保持一致（漂移时告警）
 }
 # 全文提炼与延伸阅读（detail-v1，2026-12-01 第六批）：summary-v2 一次调用同时产出
 # 摘要（aiSummary）与分段全文提炼（aiDetail）；原文抓取只用标准库，失败静默降级成
@@ -182,6 +191,7 @@ DETAIL_SECTION_MIN = 120     # 每段正文字数下限
 DETAIL_SECTION_MAX = 300     # 每段正文字数上限
 DETAIL_TOTAL_MIN = 700       # detail 总字数下限
 DETAIL_TOTAL_MAX = 1500      # detail 总字数上限
+DETAIL_SUMMARY_SECTION_MIN = 240  # 只有摘要（没有正文）时每段字数下限
 DETAIL_MIN_BODY = 200        # 抓回纯文本少于这个字数算抓取失败（反爬壳页）
 DETAIL_RELATED_BATCHES = 30  # 延伸阅读候选：最近 30 批 history
 DETAIL_TIER = {'official': 3, 'paper': 3, 'media': 2, 'social': 1}
@@ -1829,19 +1839,19 @@ def _print_distribution(items: list[dict], cfg: dict) -> None:
     print('[dry-run] 方向分布: ' + (' / '.join(f'{k} {v}' for k, v in topics.most_common()) or '无'))
 
 
-# ── AI 中文摘要（summary-v1，2026-11-30 第五批）────────────────────────────────
-# 摘要由主机插件 dsh-pocket-translate 的 pocketTranslate/summarize 生成，模型走
-# profile 里那一行配置（默认 opencode-go / qwen4-max）。本文件的职责只有四件：
-#   1. 组请求（title + summary 原文），串行调用、带超时与整批预算；
-#   2. 本地缓存（~/.cache/pocket-digest/summary.json，7 天，键含 prompt_version）；
-#   3. 校验模型返回（3-5 条要点、非空、纯文本），不合格就整条不要；
+# ── AI 中文摘要（summary-v3，2026-12-02 第七批）────────────────────────────────
+# 摘要由本文件调用主机 pocketLlm 通用桥生成：桥只负责凭据/路由，提示词、JSON
+# 解析与字数预算都在本文件（改提示词或上限不再需要重启 DSH）。本文件的职责：
+#   1. 组系统提示词与 user 消息（title + summary 原文 + 可选正文），串行调用；
+#   2. 解析并校验模型返回（tldr ≤ 500、3-5 条要点、detail 3-6 段），不合格再试一次；
+#   3. 本地缓存（~/.cache/pocket-digest/summary.json，7 天，键含 prompt_version）；
 #   4. 失败隔离：任何一条失败只 warn 带 id，其它条目与整批发布照常。
 # App 端按 items[].aiSummary 渲染；该字段缺失时回退到 title/summary。
 #
 # 调用通道（为什么是这个）：cron 里的 Python 没有 DSH 会话 cookie，DSH 的 /api
 # 每个路由都要求浏览器会话。这里用「本机进程启动 token」换 cookie：
 #   读 systemd journal 里最新一行 `dsh web: …?token=…` → GET /connect?token=…
-#   → 拿 Set-Cookie → POST /api/pocketTranslate/summarize。
+#   → 拿 Set-Cookie → POST /api/pocketLlm/complete。
 # 不新增监听面，鉴权仍由 DSH 自己签发；token/cookie 不进日志、不进异常、不进产物。
 class SummaryError(RuntimeError):
     """摘要通道或摘要内容不可用。消息里永远不含 token / cookie。"""
@@ -1961,8 +1971,207 @@ def ai_summary_payload(summary: dict, model: str, at: str) -> dict:
     }
 
 
+# ── summary-v3 提示词与解析（2026-12-02 从主机插件搬回）─────────────────────────
+# 主机侧只做一次通用模型调用（pocketLlm/complete），提示词、JSON 解析、字数预算
+# 都在这里。好处：改提示词/上限不再需要重启 DSH；坏处：这些规则由本文件负责，
+# 别处（插件）不再有副本。口径与旧插件 1.2.1 完全一致。
+SUMMARY_LANGUAGE = '简体中文'
+_CUT_SENTENCE = '。！？；…!?;'
+_CUT_CLAUSE = '，、,：:'
+_POINT_JUNK_CHARS = 8
+
+
+class SummaryPayloadError(ValueError):
+    """模型回答不是可用摘要；field 指出是哪一项不合格。"""
+
+    def __init__(self, message: str, field: str | None = None, **details):
+        super().__init__(message)
+        self.field = field
+        self.details = details
+
+
+def build_summary_system_prompt(target_language: str = 'zh') -> str:
+    """summary-v3 的系统指令；target_language 只区分 zh 与显式语言名。"""
+    language = SUMMARY_LANGUAGE if target_language == 'zh' else target_language
+    return '\n'.join([
+        f'你是一个资讯精读引擎，为手机端资讯列表生成结构化摘要与全文提炼。输入是一条资讯的标题、摘要，可能还有原文正文（原文可能是英文），用{language}输出严格 JSON。',
+        '要求：',
+        '1. 只输出一个 JSON 对象，不要 Markdown 代码块、不要解释、不要任何前后缀。字段固定为：',
+        '   {"tldr": string, "points": string[], "why": string, "detail": {"basis": "fullText"|"summary", "sections": [{"h": string, "p": string}]}}',
+        f'2. tldr：结论，一到三句话，不超过 {SUMMARY_TLDR_MAX} 个字，直接给事实或结论，不要「本文介绍了」这类套话。',
+        f'3. points：{SUMMARY_POINTS_MIN} 到 {SUMMARY_POINTS_MAX} 条要点，每条 {SUMMARY_POINT_MIN}-{SUMMARY_POINT_MAX} 个字（含标点），按重要性排序。',
+        '   每条必须是一个写完整的短句：宁可换个更短的表达，也不要写到一半被截断，不要从句套从句。',
+        '   必须保留原文里的具体数字、百分比、金额、模型名、公司名、产品名、数据集名、版本号、时间；',
+        '   宁可写满 5 条，也不要把多条信息压成一句空话；没有把握的细节不要写，不要编造。',
+        '4. why：2-3 句话说明这条为什么值得关心（读者是做 AI 工程、前端与投资的人），不要复述要点。',
+        '5. detail：分段提炼，sections 是 3 到 6 段，每段 {"h": 小标题, "p": 正文}。',
+        f'   有原文正文时 basis 写 "fullText"：按原文写 3-6 段，覆盖背景、核心内容、关键数据、影响或限制等不同侧面；每段 {DETAIL_SECTION_MIN}-{DETAIL_SECTION_MAX} 个字，全部段落合计 {DETAIL_TOTAL_MIN}-{DETAIL_TOTAL_MAX} 个字。',
+        f'   只有摘要、没有正文时 basis 写 "summary"：恰好 3 段，每段 {DETAIL_SUMMARY_SECTION_MIN}-{DETAIL_SECTION_MAX} 个字，合计 700-900 个字，只写摘要里已经出现的信息，不要补充背景知识。',
+        f'   h 不超过 {DETAIL_HEADING_MAX} 个字，直接写小标题（如「背景」「核心内容」「关键数据」「影响」「限制」），不要编号、不要冒号。',
+        '   p 是成段的完整句子，段内不要换行、不要列表符号；',
+        '   p 要保留原文里的具体数字、百分比、金额、模型名、公司名、数据集名、版本号、日期，一条事实一句；',
+        '   信息不够就写短一点、宁可 3 段也不凑数；绝对不要编造输入里没有的数字、结论或引述。',
+        '6. 纯文本：不要 Markdown 语法（**、#、-、表格、代码块），不要 emoji，不要客套话和形容词堆砌。',
+        '7. 专有名词保留原文写法（如 GPT-5、Claude Code、SWE-bench），其余一律用中文。',
+    ])
+
+
+def build_summary_repair(with_detail: bool = True) -> str:
+    """解析失败后的那次重试附带的修复指令。"""
+    detail = (f'、detail（{{basis, sections}}，{DETAIL_DEFAULTS["sections_min"]}-{DETAIL_DEFAULTS["sections_max"]} 段，'
+              '每段 {h, p}）') if with_detail else ''
+    text = (
+        '上一次输出不合格（不是合法 JSON，或 tldr/要点/提炼字段超出规定）。\n'
+        f'这次只输出一个 JSON 对象本身，字段为 tldr（字符串）、points（字符串数组，{SUMMARY_POINTS_MIN}-{SUMMARY_POINTS_MAX} 条）、why（字符串）'
+        f'{detail}，不要代码块与解释。\n'
+        f'tldr 不超过 {SUMMARY_TLDR_MAX} 个字；每条要点 {SUMMARY_POINT_MIN}-{SUMMARY_POINT_MAX} 个字。'
+        '两者都必须是完整短句，保留原文的具体数字与专有名词。'
+    )
+    if with_detail:
+        text += (f'\ndetail.sections 每段 p 是 {DETAIL_SECTION_MIN}-{DETAIL_SECTION_MAX} 个字的完整段落，'
+                 f'h 不超过 {DETAIL_HEADING_MAX} 个字，全部段落合计 {DETAIL_TOTAL_MIN}-{DETAIL_TOTAL_MAX} 个字。')
+    return text
+
+
+def build_summary_messages(title: str, text: str, body: str = '', repair: bool = False) -> str:
+    """一条 user 消息的正文：标题 +（可选）原文 + 摘要，重试时追加修复指令。"""
+    parts = []
+    clean_title = (title or '').strip()
+    if clean_title:
+        parts.append(f'标题：{clean_title}')
+    article = (body or '').strip()
+    if article:
+        parts.append(f'原文：{article}')
+    parts.append(f'正文：{(text or "").strip()}')
+    head = '\n'.join(parts)
+    return f'{head}\n\n{build_summary_repair()}' if repair else head
+
+
+def _extract_json_object(raw: str) -> dict:
+    """从模型回答里取出最外层的 JSON 对象（容忍代码块与前后废话）。"""
+    text = str(raw or '').strip()
+    start, end = text.find('{'), text.rfind('}')
+    if start < 0 or end <= start:
+        raise SummaryPayloadError('model answer contains no JSON object')
+    candidates = [
+        re.sub(r'^```(?:json)?\s*', '', text, flags=re.I).strip().removesuffix('```').strip(),
+        text[start:end + 1],
+    ]
+    for candidate in candidates:
+        try:
+            value = json.loads(candidate)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(value, dict):
+            return value
+    raise SummaryPayloadError('model answer is not valid JSON')
+
+
+def _tidy_cut(value: str) -> str:
+    """截断后去掉悬空的分隔符，保留句末标点。"""
+    return re.sub(r'[，、,：:；;]+$', '', value).strip()
+
+
+def _clip_at_boundary(text: str, limit: int, min_chars: int = SUMMARY_POINT_MIN) -> str:
+    """按句末 → 分句 → 空格的顺序截断，避免把数字/专名切成两半。"""
+    if len(text) <= limit:
+        return text
+    window = text[:limit]
+    for marks in (_CUT_SENTENCE, _CUT_CLAUSE, ' '):
+        best = -1
+        for mark in marks:
+            best = max(best, window.rfind(mark))
+        if best >= min_chars - 1:
+            return _tidy_cut(window[:best + 1])
+    return text[:limit].strip()
+
+
+def _clip_chars(text: str, limit: int) -> str:
+    """按上限截断，尽量落在自然边界（tldr 用）。"""
+    return _clip_at_boundary(text, limit, limit // 3)
+
+
+def _clip_point(text: str, limit: int = SUMMARY_POINT_LIMIT) -> str:
+    """按解析上限截断一条要点。"""
+    return _clip_at_boundary(text, limit, SUMMARY_POINT_MIN)
+
+
+def _split_point(value: str, limit: int = SUMMARY_POINT_LIMIT,
+                 min_chars: int = SUMMARY_POINT_MIN) -> list[str] | None:
+    """超长要点在分句处拆成两条完整短句；拆不出就返回 None。"""
+    chars = list(value)
+    if len(chars) <= limit:
+        return None
+    for at in range(min(limit, len(chars) - 2), min_chars - 1, -1):
+        if chars[at] not in _CUT_CLAUSE:
+            continue
+        head = ''.join(chars[:at]).strip()
+        tail = ''.join(chars[at + 1:]).strip()
+        if len(head) >= min_chars and len(tail) >= min_chars:
+            return [head, tail]
+    return None
+
+
+def _clean_point(value) -> str:
+    """清洗一条要点：去 Markdown/列表符号/emoji，过滤碎片。"""
+    if not isinstance(value, str):
+        return ''
+    text = re.sub(r'^\s*(?:[-*•·]|\d{1,2}[.、)])\s*', '', _plain_text(value)).strip()
+    return '' if len(text) < _POINT_JUNK_CHARS else text
+
+
+def parse_summary_answer(raw: str, cfg: dict | None = None, basis: str | None = None,
+                         strict: bool = True, require_detail: bool = False) -> dict:
+    """解析并归一化一次模型回答；不合格抛 SummaryPayloadError。
+
+    strict（第一次尝试）：tldr 超过 SUMMARY_TLDR_MAX 直接判失败，交给重试；
+    require_detail：detail 不可用时同样判失败。最后一次尝试用宽松模式：
+    tldr 按边界截断，detail 不合格就只丢 detail，不丢整条摘要。
+    """
+    value = _extract_json_object(raw)
+    tldr = _plain_text(value.get('tldr'))
+    if not tldr:
+        raise SummaryPayloadError('summary has no tldr', 'tldr')
+    if strict and len(tldr) > SUMMARY_TLDR_MAX:
+        raise SummaryPayloadError(
+            f'summary tldr has {len(tldr)} characters; the limit is {SUMMARY_TLDR_MAX}',
+            'tldr', chars=len(tldr))
+    raw_points = value.get('points') if isinstance(value.get('points'), list) else []
+    cleaned = []
+    for entry in raw_points:
+        point = _clean_point(entry)
+        if point:
+            cleaned.append(point)
+        if len(cleaned) >= SUMMARY_POINTS_MAX:
+            break
+    expanded: list[str] = []
+    for point in cleaned:
+        if len(point) > SUMMARY_POINT_LIMIT and len(expanded) + 2 <= SUMMARY_POINTS_MAX:
+            split = _split_point(point)
+            if split is not None:
+                expanded.extend(split)
+                continue
+        expanded.append(point)
+    points = [_clip_point(point) for point in expanded[:SUMMARY_POINTS_MAX]]
+    if len(points) < SUMMARY_POINTS_MIN:
+        raise SummaryPayloadError(
+            f'summary has {len(points)} usable point(s); {SUMMARY_POINTS_MIN} are required', 'points')
+    why = _plain_text(value.get('why'))
+    if not why:
+        raise SummaryPayloadError('summary has no why', 'why')
+    detail = validate_detail(value.get('detail'), cfg, basis=basis)
+    if detail is None and require_detail:
+        raise SummaryPayloadError('summary has no usable detail block', 'detail')
+    return {
+        'tldr': _clip_chars(tldr, SUMMARY_TLDR_MAX),
+        'points': points,
+        'why': why,
+        'detail': detail,
+    }
+
+
 class SummaryChannel:
-    """本机 DSH 的 pocketTranslate/summarize 通道（token → cookie → /api）。
+    """本机 DSH 的 pocketLlm 通用模型桥（token → cookie → /api）。
 
     认证流程只发生在这一处：journal 里最新 token 换 /connect 的会话 cookie，
     401/403 时丢掉旧 cookie、重新取一次 token 再试一次，仍失败才抛 SummaryError。
@@ -2034,11 +2243,25 @@ class SummaryChannel:
                 self._cookie = None
         raise SummaryError('鉴权失败（401/403）')
 
+    def info(self) -> dict:
+        """桥的可用性、路由与限额。"""
+        value = self.call('info', {})
+        return value if isinstance(value, dict) else {}
+
+    def complete(self, system: str, messages: list[dict],
+                 max_output_tokens: int | None = SUMMARY_MAX_OUTPUT_TOKENS) -> dict:
+        """一次模型调用：系统指令 + 消息 → {text, usage, finish}。"""
+        args = {'system': system, 'messages': messages}
+        if max_output_tokens is not None:
+            args['maxOutputTokens'] = max_output_tokens
+        value = self.call('complete', args)
+        return value if isinstance(value, dict) else {}
+
     def _post(self, method: str, args: dict) -> object:
         body = {'type': 'client-request', 'rpcId': str(uuid.uuid4()),
-                'method': f'pocketTranslate/{method}', 'payload': {'args': args}}
+                'method': f'pocketLlm/{method}', 'payload': {'args': args}}
         request = urllib.request.Request(
-            f'{self.base_url}/api/pocketTranslate/{method}',
+            f'{self.base_url}/api/pocketLlm/{method}',
             data=json.dumps(body, ensure_ascii=False).encode('utf-8'),
             headers={'content-type': 'application/json', 'cookie': self._cookie or ''},
             method='POST',
@@ -2066,20 +2289,18 @@ class SummaryChannel:
         raise SummaryError(f"{method} 失败：{error.get('code') or 'unknown'} {error.get('message') or ''}".strip())
 
 
-def _summary_model(client: SummaryChannel | None, configured: str) -> str:
-    """优先用插件自报的模型（limits.model），拿不到再用 interests.json 的配置值。"""
+def _bridge_info(client: SummaryChannel | None, configured: str) -> str:
+    """优先用桥自报的模型（info.model），拿不到再用 interests.json 的配置值。"""
     if client is None:
         return configured
     try:
-        limits = client.call('limits', {})
+        info = client.info()
     except SummaryError as exc:
-        print(f'[warn] [summary] 主机摘要接口不可用：{exc}', file=sys.stderr)
+        print(f'[warn] [summary] 主机模型桥不可用：{exc}', file=sys.stderr)
         raise
-    if not isinstance(limits, dict):
-        return configured
-    if limits.get('available') is not True:
-        raise SummaryError(f"主机摘要接口不可用（{limits.get('reason') or 'unknown'}）")
-    live = limits.get('model')
+    if info.get('available') is not True:
+        raise SummaryError(f"主机模型桥不可用（{info.get('reason') or 'unknown'}）")
+    live = info.get('model')
     if isinstance(live, str) and live.strip():
         if live != configured:
             print(f'[warn] [summary] interests.json 的 summary.model={configured} 与主机实际模型 {live} 不一致，按主机模型记录',
@@ -2814,7 +3035,7 @@ def generate_summaries(items: list[dict], cfg: dict | None = None, client: Summa
     dspec = detail_config(cfg)
     stats = {'enabled': spec['enabled'], 'limit': limit, 'generated': 0, 'cached': 0,
              'failed': 0, 'skipped': 0, 'elapsed': 0.0, 'model': spec['model'],
-             'fetch_ok': 0, 'fetch_total': 0, 'detail_generated': 0,
+             'model_calls': 0, 'fetch_ok': 0, 'fetch_total': 0, 'detail_generated': 0,
              'detail_cached': 0, 'detail_failed': 0}
     if not spec['enabled']:
         print('[summary] 未启用（interests.json summary.enabled=false）', file=sys.stderr)
@@ -2835,7 +3056,7 @@ def generate_summaries(items: list[dict], cfg: dict | None = None, client: Summa
     try:
         if channel is None:
             channel = SummaryChannel()
-        model = _summary_model(channel, spec['model'])
+        model = _bridge_info(channel, spec['model'])
     except SummaryError as exc:
         print(f'[warn] [summary] 本轮跳过摘要：{exc}', file=sys.stderr)
         stats['failed'] = limit
@@ -2878,56 +3099,52 @@ def generate_summaries(items: list[dict], cfg: dict | None = None, client: Summa
                         stats['detail_failed'] += 1
                 stats['cached'] += 1
                 continue
-        args = {'texts': [text], 'titles': [title]}
-        if body:
-            args['articles'] = [{'text': body}]
-        # 上游（qwen4-max 路由）偶发 TRANSPORT 超时，插件会把该条记为 null 而不抛错；
-        # 两种情况都在这里各重试一次，仍失败才记 failed，其它条目不收影响。
-        entry = None
-        summary = None
-        budget = 2                        # 模型失败/返回值不可用各给两次机会
-        while budget > 0:
+        # 一次模型调用 → 本文件解析；失败时最多再调一次（第二次带修复指令）。
+        system = build_summary_system_prompt()
+        parsed = None
+        parse_rounds = 0
+        last_error = None
+        for _call_round in range(2):
+            user_text = build_summary_messages(title, text, body or '', repair=parse_rounds > 0)
+            messages = [{'role': 'user', 'content': [{'type': 'text', 'text': user_text}]}]
+            stats['model_calls'] += 1
             try:
-                value = channel.call('summarize', args)
+                value = channel.complete(system, messages)
             except SummaryError as exc:
-                message = str(exc).lower()
-                if 'articles' in args and 'unknown request field' in message:
-                    # 主机插件还是 v1（不认 articles）：降级成摘要档重发，不扣重试预算。
-                    args.pop('articles')
-                    body = None
-                    basis = 'summary'
-                    print(f'[warn] [summary] 主机插件不支持 articles，降级为摘要档 id={item.get("id")}',
-                          file=sys.stderr)
-                    continue
-                budget -= 1
-                if budget == 0:
-                    print(f'[warn] [summary] 生成失败 id={item.get("id")}：{exc}', file=sys.stderr)
-                    break
-                print(f'[warn] [summary] 调用失败 id={item.get("id")}：{exc}（重试一次）',
-                      file=sys.stderr)
-                time.sleep(1.0)
+                print(f'[warn] [summary] 调用失败 id={item.get("id")}：{exc}'
+                      f'{"（重试一次）" if _call_round == 0 else ""}', file=sys.stderr)
                 continue
-            entry = value[0] if isinstance(value, list) and value else None
-            summary = validate_summary(entry)
-            if summary is not None:
-                break
-            budget -= 1
-            if budget == 0:
-                print(f'[warn] [summary] 生成失败 id={item.get("id")}：返回值不是可用摘要',
+            raw = value.get('text') if isinstance(value, dict) else None
+            if not isinstance(raw, str) or not raw.strip():
+                last_error = '返回值不是可用摘要（空回答）'
+                print(f'[warn] [summary] 返回值不可用 id={item.get("id")}（重试一次）',
                       file=sys.stderr)
+                parse_rounds += 1
+                continue
+            try:
+                parsed = parse_summary_answer(raw, cfg, basis=basis,
+                                              strict=(parse_rounds == 0),
+                                              require_detail=(parse_rounds == 0 and dspec['enabled']))
                 break
-            print(f'[warn] [summary] 返回值不可用 id={item.get("id")}（重试一次）',
-                  file=sys.stderr)
-            time.sleep(1.0)
-        if summary is None:
+            except SummaryPayloadError as exc:
+                last_error = exc
+                if parse_rounds == 0:
+                    print(f'[warn] [summary] 返回值不可用 id={item.get("id")}（重试一次）：{exc}',
+                          file=sys.stderr)
+                parse_rounds += 1
+        if parsed is None:
             stats['failed'] += 1
+            reason = (f'返回值不是可用摘要（{last_error}）'
+                      if isinstance(last_error, SummaryPayloadError) else '模型调用失败或返回空')
+            print(f'[warn] [summary] 生成失败 id={item.get("id")}：{reason}', file=sys.stderr)
             continue
         stamp = now().isoformat()
-        item['aiSummary'] = ai_summary_payload(summary, model, stamp)
-        cache[key] = {'at': stamp, 'model': model, 'summary': summary}
+        item['aiSummary'] = ai_summary_payload(
+            {'tldr': parsed['tldr'], 'points': parsed['points'], 'why': parsed['why']}, model, stamp)
+        cache[key] = {'at': stamp, 'model': model, 'summary': {
+            'tldr': parsed['tldr'], 'points': parsed['points'], 'why': parsed['why']}}
         if dspec['enabled']:
-            detail = validate_detail(entry.get('detail') if isinstance(entry, dict) else None,
-                                     cfg, basis=basis)
+            detail = parsed.get('detail')
             if detail is None:
                 stats['detail_failed'] += 1
                 print(f'[warn] [detail] 提炼不合格 id={item.get("id")}（basis={basis}）',
@@ -2945,7 +3162,8 @@ def generate_summaries(items: list[dict], cfg: dict | None = None, client: Summa
         except OSError as exc:
             print(f'[warn] [summary] 缓存写入失败：{type(exc).__name__}', file=sys.stderr)
     print(f"[summary] 生成 {stats['generated']} 条 / 命中缓存 {stats['cached']} 条 / "
-          f"失败 {stats['failed']} 条 / 耗时 {stats['elapsed']:.1f} s", file=sys.stderr)
+          f"失败 {stats['failed']} 条 / 模型调用 {stats['model_calls']} 次 / "
+          f"耗时 {stats['elapsed']:.1f} s", file=sys.stderr)
     if dspec['enabled']:
         print(f"[detail] 抓取 ok/fail {stats['fetch_ok']}/{stats['fetch_total']} · "
               f"生成 {stats['detail_generated']} · 缓存 {stats['detail_cached']} · "

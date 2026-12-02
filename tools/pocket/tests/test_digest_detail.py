@@ -76,25 +76,32 @@ def item(item_id: str, title: str, summary: str = '摘要正文', source: str = 
 
 
 class FakeChannel:
-    """按正文查表返回 {summary..., detail...}；配 Exception 的正文视为通道失败。"""
+    """按正文查表返回 {summary..., detail...}；Exception 表示通道失败。"""
 
     def __init__(self, results: dict[str, dict] | None = None, model: str = 'qwen4-max'):
         self.results = results or {}
         self.model = model
-        self.calls: list[tuple[str, dict]] = []
+        self.calls: list[tuple[str, str]] = []
 
-    def call(self, method: str, args: dict):
-        self.calls.append((method, args))
-        if method == 'limits':
-            return {'available': True, 'model': self.model}
-        value = self.results.get(args['texts'][0])
+    @staticmethod
+    def body_of(user_text: str) -> str:
+        return user_text.split('正文：', 1)[-1].split('\n\n', 1)[0].strip()
+
+    def info(self):
+        return {'available': True, 'model': self.model}
+
+    def complete(self, system, messages):
+        user_text = messages[0]['content'][0]['text']
+        body = self.body_of(user_text)
+        self.calls.append((system, user_text))
+        value = self.results.get(body)
         if isinstance(value, Exception):
             raise value
-        return [value]
+        text = json.dumps(value, ensure_ascii=False) if value is not None else '不是 JSON'
+        return {'text': text, 'usage': {}, 'finish': 'stop'}
 
-    def summarize_calls(self) -> int:
-        return sum(1 for method, _ in self.calls if method == 'summarize')
-
+    def model_calls(self) -> int:
+        return len(self.calls)
 
 class FakeResponse:
     """urllib.request.urlopen 的最小替身。"""
@@ -293,7 +300,7 @@ class GenerateDetailTest(unittest.TestCase):
         self.assertEqual(entry['aiDetail']['basis'], 'fullText')
         self.assertTrue(700 <= entry['aiDetail']['chars'] <= 1500)
         self.assertEqual(entry['aiSummary']['tldr'], SUMMARY['tldr'])
-        self.assertEqual(channel.calls[-1][1]['articles'][0]['text'][:4], '原文正文')
+        self.assertIn('原文：原文正文', channel.calls[-1][1])
 
     def test_fetch_failure_degrades_to_summary_basis(self) -> None:
         entry = item('b', '标题乙', '正文乙', url='https://x.com/someone/status/1')
@@ -302,7 +309,7 @@ class GenerateDetailTest(unittest.TestCase):
         self.assertEqual(stats['fetch_ok'], 0)
         self.assertEqual(stats['fetch_total'], 1)
         self.assertEqual(entry['aiDetail']['basis'], 'summary')
-        self.assertNotIn('articles', channel.calls[-1][1], '没有正文就不该传 articles')
+        self.assertNotIn('原文：', channel.calls[-1][1], '没有正文就不该带原文段')
         self.assertIn('[detail] 抓取 ok/fail 0/1', err)
 
     def test_cache_key_contains_body_hash(self) -> None:
@@ -310,13 +317,13 @@ class GenerateDetailTest(unittest.TestCase):
         channel = self.channel_for('正文丙')
         with mock.patch.object(digest, 'fetch_article', lambda *a, **k: 'AAAA' * 60):
             digest.generate_summaries([first], CFG, channel)
-        self.assertEqual(channel.summarize_calls(), 1)
+        self.assertEqual(channel.model_calls(), 1)
 
         again = item('c', '标题丙', '正文丙')
         empty = FakeChannel({})
         with mock.patch.object(digest, 'fetch_article', lambda *a, **k: 'AAAA' * 60):
             stats = digest.generate_summaries([again], CFG, empty)
-        self.assertEqual(empty.summarize_calls(), 0, '正文没变必须命中缓存')
+        self.assertEqual(empty.model_calls(), 0, '正文没变必须命中缓存')
         self.assertEqual(stats['cached'], 1)
         self.assertEqual(stats['detail_cached'], 1)
         self.assertEqual(again['aiDetail'], first['aiDetail'])
@@ -326,7 +333,7 @@ class GenerateDetailTest(unittest.TestCase):
         self.assertIsNotNone(fresh)
         with mock.patch.object(digest, 'fetch_article', lambda *a, **k: 'BBBB' * 60):
             stats = digest.generate_summaries([changed], CFG, fresh)
-        self.assertEqual(fresh.summarize_calls(), 1, '正文变了必须重新提炼')
+        self.assertEqual(fresh.model_calls(), 1, '正文变了必须重新提炼')
         self.assertEqual(stats['cached'], 0)
 
     def test_body_hash_is_part_of_the_key(self) -> None:
@@ -375,48 +382,6 @@ class GenerateDetailTest(unittest.TestCase):
             stats, err = capture_stderr(digest.generate_summaries, [entry], CFG, None, True)
         self.assertEqual(stats['generated'], 0)
         self.assertIn('dry-run', err)
-
-
-class OldPluginFallbackTest(unittest.TestCase):
-    """主机插件还是 v1（不认 articles）时，降级成摘要档重发，不整批失败。"""
-
-    def setUp(self) -> None:
-        self.tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self.tmp.cleanup)
-        for patcher in (
-            mock.patch.object(digest, 'STATE_DIR', self.tmp.name),
-            mock.patch.object(digest, 'SUMMARY_CACHE_FILE', os.path.join(self.tmp.name, 'summary.json')),
-            mock.patch.object(digest, 'fetch_article', lambda *a, **k: '原文正文' * 80),
-        ):
-            patcher.start()
-            self.addCleanup(patcher.stop)
-
-    def test_unknown_articles_field_degrades_to_summary_only(self) -> None:
-        plain = {key: SUMMARY[key] for key in ('tldr', 'points', 'why')}
-
-        class OldChannel:
-            def __init__(self) -> None:
-                self.calls: list[tuple[str, dict]] = []
-
-            def call(self, method: str, args: dict):
-                self.calls.append((method, args))
-                if method == 'limits':
-                    return {'available': True, 'model': 'qwen4-max'}
-                if 'articles' in args:
-                    raise digest.SummaryError(
-                        'summarize 失败：INVALID_REQUEST unknown request field(s): "articles"')
-                return [plain]
-
-        channel = OldChannel()
-        entry = item('a', '标题甲', '正文甲')
-        stats, err = capture_stderr(digest.generate_summaries, [entry], CFG, channel)
-        self.assertEqual(stats['generated'], 1, '降级后摘要照常生成')
-        self.assertEqual(stats['failed'], 0)
-        self.assertEqual(stats['detail_failed'], 1, '老插件没有 detail，只缺这一项')
-        self.assertIn('aiSummary', entry)
-        self.assertNotIn('aiDetail', entry)
-        self.assertNotIn('articles', channel.calls[-1][1])
-        self.assertIn('不支持 articles', err)
 
 
 # ── 延伸阅读 ─────────────────────────────────────────────────────────────────

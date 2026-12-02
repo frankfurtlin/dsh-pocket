@@ -7,25 +7,28 @@ App 连的是**你自己的 DSH 主机**（`dsh.frankfurtlin.top`，DSH 本体�
 |---|---|---|---|
 | 手机桥（HTTP + WebSocket） | `packages/bridge-server/` | `dsh-pocket-bridge.service` | `dsh.frankfurtlin.top/bridge/ws` |
 | 兴趣推送生成 | `tools/pocket/digest.py`（cron `17 */6 * * *`） | 本机 cron | `hermes.frankfurtlin.top/pocket/<secret>/digest.json` + `history/` |
-| 推送摘要 / 全文提炼 | `tools/pocket/pocket-translate/`（DSH 主机插件） | 你的 DSH profile（`cordis.patch.yml` 里 link 一行） | App 不直连；由 `digest.py` 在生成时调用 |
+| 推送摘要 / 全文提炼 | `tools/pocket/llm-bridge/`（DSH 主机插件，通用模型桥） | 你的 DSH profile（`cordis.patch.yml` 里 link 一行） | App 不直连；由 `digest.py` 在生成时调用 |
 | 更新分发 | `tools/pocket/{release.py,publish_*.py,manifest_sign.py}` | 手动执行 | `static.frankfurtlin.top/apps/pocket/apk/…` + `update.json` |
 | 日志接收 | `tools/pocket/log_server.py` + `upload_logs.py` | `pocket-log.service` | App 崩溃/诊断日志上报 |
 
-## pocket-translate（DSH 主机插件）
+## llm-bridge（DSH 主机插件）
 
-一次性调用出摘要，不给会话、不带历史。装法：
+把 DSH 已经配置好的模型路由借给本机脚本用：一次调用进、一段文本出，不建会话、不带历史。
+摘要的提示词与结果解析全部在 `digest.py`，所以改提示词/字数上限不需要重启 DSH。
+
+装法：
 
 ```yaml
 # ~/.dsh/profiles/<profile>/cordis.patch.yml
-- id: pocket-translate
-  name: dsh-pocket-translate     # link 到本目录
+- id: pocket-llm
+  name: dsh-pocket-llm           # link 到本目录
   config:
     provider: opencode-go        # 走 llm-pi-ai
     model: qwen4-max
 ```
 
-接口：`pocketTranslate/limits`、`/summarize`、`/stats`。
-摘要风格改 `lib/summary.js` 的提示词，**必须同时 bump `PROMPT_VERSION`**，否则旧缓存继续命中。
+接口：`pocketLlm/info`、`pocketLlm/complete`（`{system, messages, maxOutputTokens?}`）。
+桥的宿主代码改动才需要重启 DSH；摘要风格改 `digest.py` 的 `build_summary_system_prompt`。
 
 ## 注意
 

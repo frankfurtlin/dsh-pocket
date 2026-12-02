@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""AI 中文摘要（summary-v1）的回归测试（标准库 unittest，不联网、不调模型）。
+"""AI 中文摘要（summary-v3，提示词与解析都在 digest.py）的回归测试（标准库 unittest，不联网、不调模型）。
 
     python3 tools/pocket/tests/test_digest_summary.py
 
@@ -35,6 +35,22 @@ spec.loader.exec_module(digest)
 
 TZ = timezone(timedelta(hours=8))
 
+_FILLER = '官方在 2026 年 12 月 1 日公布 Claude Opus 4.5，SWE-bench Verified 得分 80.9%，价格每百万 token 5 美元。'
+
+
+def _para(chars: int) -> str:
+    text = _FILLER
+    while len(text) < chars:
+        text += _FILLER
+    return text[:chars]
+
+
+DETAIL = {'basis': 'summary', 'sections': [
+    {'h': '背景', 'p': _para(250)},
+    {'h': '核心内容', 'p': _para(250)},
+    {'h': '关键数据', 'p': _para(250)},
+]}
+
 SUMMARY = {
     'tldr': '字节发布 Seed Audio 1.5，单次生成时长提升至 6 分钟。',
     'points': [
@@ -43,9 +59,10 @@ SUMMARY = {
         '官方评测纯人声分轨可用率超过 96%，时间戳任务可用率超过 85%。',
     ],
     'why': '分轨与时间戳控制让生成音频能直接进入剪辑流水线。',
+    'detail': DETAIL,
 }
 
-CFG = {'summary': {'enabled': True, 'prompt_version': 'summary-v1', 'max_items': 12, 'model': 'qwen4-max'}}
+CFG = {'summary': {'enabled': True, 'prompt_version': 'summary-v3', 'max_items': 12, 'model': 'qwen4-max'}}
 
 
 def item(item_id: str, title: str = '标题', body: str = '正文内容') -> dict:
@@ -53,27 +70,39 @@ def item(item_id: str, title: str = '标题', body: str = '正文内容') -> dic
 
 
 class FakeChannel:
-    """按正文查表返回摘要；没配的正文视为通道失败。"""
+    """按正文查表返回摘要 dict；通道故障用 Exception 表示。"""
 
     def __init__(self, results: dict[str, dict] | None = None,
-                 failing: set[str] | None = None, model: str = 'qwen4-max'):
+                 failing: set[str] | None = None, model: str = 'qwen4-max',
+                 available: bool = True, reason: str | None = None):
         self.results = results or {}
         self.failing = failing or set()
         self.model = model
-        self.calls: list[tuple[str, dict]] = []
+        self.available = available
+        self.reason = reason
+        self.calls: list[tuple[str, str]] = []
 
-    def call(self, method: str, args: dict):
-        self.calls.append((method, args))
-        if method == 'limits':
-            return {'available': True, 'model': self.model, 'summary': {'promptVersion': 'summary-v1'}}
-        text = args['texts'][0]
-        if text in self.failing:
-            raise digest.SummaryError('summarize 失败：pocket-translate/model-failed boom')
-        return [self.results.get(text)]
+    @staticmethod
+    def body_of(user_text: str) -> str:
+        """从 user 消息里取回「正文：」后的原文，用于查表。"""
+        return user_text.split('正文：', 1)[-1].split('\n\n', 1)[0].strip()
 
-    def summarize_calls(self) -> int:
-        return sum(1 for method, _ in self.calls if method == 'summarize')
+    def info(self):
+        return {'available': self.available, 'model': self.model,
+                'reason': self.reason or ('llm-service-missing' if not self.available else None)}
 
+    def complete(self, system, messages):
+        user_text = messages[0]['content'][0]['text']
+        body = self.body_of(user_text)
+        self.calls.append((system, user_text))
+        value = self.results.get(body)
+        if body in self.failing or isinstance(value, Exception):
+            raise digest.SummaryError('complete 失败：pocket-llm/model-failed boom')
+        text = json.dumps(value, ensure_ascii=False) if value is not None else '不是 JSON'
+        return {'text': text, 'usage': {}, 'finish': 'stop'}
+
+    def model_calls(self) -> int:
+        return len(self.calls)
 
 def capture_stderr(fn, *args, **kwargs):
     buffer = io.StringIO()
@@ -98,7 +127,7 @@ class SummaryTestCase(unittest.TestCase):
 class ConfigTest(SummaryTestCase):
     def test_defaults_and_overrides(self) -> None:
         self.assertEqual(digest.summary_config({}), {
-            'enabled': True, 'prompt_version': 'summary-v2', 'max_items': 12, 'model': 'qwen4-max',
+            'enabled': True, 'prompt_version': 'summary-v3', 'max_items': 12, 'model': 'qwen4-max',
         })
         custom = digest.summary_config({'summary': {
             'enabled': False, 'prompt_version': 'summary-v3', 'max_items': 3, 'model': 'glm-5.3'}})
@@ -108,7 +137,7 @@ class ConfigTest(SummaryTestCase):
         config = digest.summary_config({'summary': {
             'enabled': 'yes', 'prompt_version': '   ', 'max_items': 'x', 'model': 7}})
         self.assertEqual(config, {
-            'enabled': True, 'prompt_version': 'summary-v2', 'max_items': 12, 'model': 'qwen4-max',
+            'enabled': True, 'prompt_version': 'summary-v3', 'max_items': 12, 'model': 'qwen4-max',
         })
         self.assertEqual(digest.summary_config({'summary': 'nope'})['max_items'], 12)
         self.assertEqual(digest.summary_config({'summary': {'max_items': 0}})['max_items'], 0)
@@ -119,7 +148,7 @@ class ConfigTest(SummaryTestCase):
         block = config.get('summary')
         self.assertIsInstance(block, dict)
         self.assertIs(block.get('enabled'), True)
-        self.assertEqual(block.get('prompt_version'), 'summary-v2')
+        self.assertEqual(block.get('prompt_version'), 'summary-v3')
         self.assertEqual(block.get('max_items'), 12)
         self.assertEqual(block.get('model'), 'qwen4-max')
 
@@ -159,7 +188,7 @@ class GenerateTest(SummaryTestCase):
         stats, err = capture_stderr(digest.generate_summaries, items, CFG, channel)
         self.assertEqual(stats['generated'], 3)
         self.assertEqual(stats['failed'], 0)
-        self.assertEqual(channel.summarize_calls(), 3)
+        self.assertEqual(channel.model_calls(), 3)
         for entry in items:
             summary = entry['aiSummary']
             self.assertEqual(summary['tldr'], SUMMARY['tldr'])
@@ -178,12 +207,12 @@ class GenerateTest(SummaryTestCase):
         items = [item('a', body='正文甲'), item('b', body='正文乙')]
         channel = FakeChannel({entry['summary']: SUMMARY for entry in items})
         digest.generate_summaries(items, CFG, channel)
-        self.assertEqual(channel.summarize_calls(), 2)
+        self.assertEqual(channel.model_calls(), 2)
 
         again = [item('a', body='正文甲'), item('b', body='正文乙')]
         second = FakeChannel({})
         stats, err = capture_stderr(digest.generate_summaries, again, CFG, second)
-        self.assertEqual(second.summarize_calls(), 0, '命中缓存时一次模型都不调')
+        self.assertEqual(second.model_calls(), 0, '命中缓存时一次模型都不调')
         self.assertEqual(stats['cached'], 2)
         self.assertEqual(stats['generated'], 0)
         self.assertIn('命中缓存 2 条', err)
@@ -194,12 +223,12 @@ class GenerateTest(SummaryTestCase):
         items = [item('a', body='正文甲')]
         first = FakeChannel({'正文甲': SUMMARY})
         digest.generate_summaries(items, CFG, first)
-        self.assertEqual(first.summarize_calls(), 1)
+        self.assertEqual(first.model_calls(), 1)
 
         changed = {'summary': dict(CFG['summary'], prompt_version='summary-v2')}
         second = FakeChannel({'正文甲': SUMMARY})
         stats = digest.generate_summaries([item('a', body='正文甲')], changed, second)
-        self.assertEqual(second.summarize_calls(), 1, '版本变了必须重新生成')
+        self.assertEqual(second.model_calls(), 1, '版本变了必须重新生成')
         self.assertEqual(stats['cached'], 0)
 
     def test_one_failure_is_isolated(self) -> None:
@@ -257,20 +286,17 @@ class GenerateTest(SummaryTestCase):
         stats = digest.generate_summaries(items, CFG, channel)
         self.assertEqual(stats['skipped'], 1)
         self.assertEqual(stats['generated'], 1)
-        self.assertEqual(channel.summarize_calls(), 1)
+        self.assertEqual(channel.model_calls(), 1)
 
     def test_unavailable_host_skips_the_whole_batch(self) -> None:
         class Unavailable(FakeChannel):
-            def call(self, method, args):
-                self.calls.append((method, args))
-                if method == 'limits':
-                    return {'available': False, 'reason': 'llm-service-missing'}
-                return [SUMMARY]
+            def info(self):
+                return {'available': False, 'reason': 'llm-service-missing'}
 
         items = [item('a', body='正文甲')]
         channel = Unavailable({})
         stats, err = capture_stderr(digest.generate_summaries, items, CFG, channel)
-        self.assertEqual(channel.summarize_calls(), 0)
+        self.assertEqual(channel.model_calls(), 0)
         self.assertEqual(stats['failed'], 1)
         self.assertIn('本轮跳过摘要', err)
 
@@ -344,6 +370,69 @@ class ChannelTest(SummaryTestCase):
         done = mock.Mock(stdout=journal)
         with mock.patch('subprocess.run', return_value=done):
             self.assertEqual(channel._launch_token(), 'newer-token')
+
+
+class ParseTest(unittest.TestCase):
+    """summary-v3 的提示词与解析口径（模型调用在 digest.py，不在插件里）。"""
+
+    def test_prompt_and_repair_contract(self) -> None:
+        prompt = digest.build_summary_system_prompt()
+        for phrase in ('500', '20-60', '3 到 6 段', '700-1500', '具体数字', '不要编造', '严格 JSON'):
+            self.assertIn(phrase, prompt)
+        message = digest.build_summary_messages('标题甲', '正文乙', '原文丙' * 100)
+        self.assertIn('标题：标题甲', message)
+        self.assertIn('正文：正文乙', message)
+        self.assertIn('原文：原文丙', message)
+        repaired = digest.build_summary_messages('标题甲', '正文乙', repair=True)
+        self.assertIn('上一次输出不合格', repaired)
+        self.assertIn('500', repaired)
+
+    def test_tldr_ceiling_is_500_and_lenient_mode_clips(self) -> None:
+        points = ['第一条要点内容足够长可以用于测试解析逻辑是否正常。',
+                  '第二条要点内容也足够长用于测试解析逻辑。',
+                  '第三条要点内容同样足够长用于测试。']
+        long_tldr = 'OpenAI 预计今年现金消耗达到 450 亿美元，比 2 月的预测高出 80%，' * 16
+        base = {'points': points, 'why': '理由。', 'detail': DETAIL}
+        with self.assertRaises(digest.SummaryPayloadError) as caught:
+            digest.parse_summary_answer(json.dumps(dict(base, tldr=long_tldr), ensure_ascii=False),
+                                        CFG, basis='summary', strict=True)
+        self.assertEqual(caught.exception.field, 'tldr')
+        lenient = digest.parse_summary_answer(json.dumps(dict(base, tldr=long_tldr), ensure_ascii=False),
+                                              CFG, basis='summary', strict=False)
+        self.assertLessEqual(len(lenient['tldr']), digest.SUMMARY_TLDR_MAX)
+        accepted_tldr = '这' * 300
+        parsed = digest.parse_summary_answer(json.dumps(dict(base, tldr=accepted_tldr), ensure_ascii=False),
+                                             CFG, basis='summary')
+        self.assertEqual(parsed['tldr'], accepted_tldr, '300 字的 tldr 原样通过')
+
+    def test_over_long_point_is_split_and_junk_is_dropped(self) -> None:
+        long_point = ('Amodei 发布《We Must Pace the Frontier, Part 2》，提出风险评估要求、政府测试与审计、'
+                      '员工级权限的嵌入评估员、防止完全 RSI 的速度限制以及基于能力门槛的前沿发展限速')
+        payload = {'tldr': '结论。', 'points': [long_point, '太短', '合规测试需要外部审计员签字确认。'],
+                   'why': '理由。', 'detail': DETAIL}
+        parsed = digest.parse_summary_answer(json.dumps(payload, ensure_ascii=False), CFG, basis='summary')
+        self.assertGreaterEqual(len(parsed['points']), 3, '超长要点拆成两条，短碎片被丢掉')
+        for point in parsed['points']:
+            self.assertLessEqual(len(point), digest.SUMMARY_POINT_LIMIT)
+
+    def test_too_few_points_and_missing_detail(self) -> None:
+        with self.assertRaises(digest.SummaryPayloadError) as caught:
+            digest.parse_summary_answer(json.dumps({'tldr': '结论。', 'points': ['一条足够长的要点内容。'],
+                                                    'why': '理由。', 'detail': DETAIL}, ensure_ascii=False),
+                                        CFG, basis='summary')
+        self.assertEqual(caught.exception.field, 'points')
+        with self.assertRaises(digest.SummaryPayloadError) as caught:
+            digest.parse_summary_answer(json.dumps(SUMMARY | {'detail': None}, ensure_ascii=False),
+                                        CFG, basis='summary', strict=True, require_detail=True)
+        self.assertEqual(caught.exception.field, 'detail')
+        lenient = digest.parse_summary_answer(json.dumps(SUMMARY | {'detail': None}, ensure_ascii=False),
+                                              CFG, basis='summary', strict=False, require_detail=False)
+        self.assertIsNone(lenient['detail'], '宽模式只丢 detail，不丢摘要')
+
+    def test_fenced_json_and_markdown_are_tolerated(self) -> None:
+        body = '```json\n' + json.dumps(SUMMARY, ensure_ascii=False) + '\n```'
+        parsed = digest.parse_summary_answer('好的，这是摘要：\n' + body, CFG, basis='summary')
+        self.assertEqual(parsed['tldr'], SUMMARY['tldr'])
 
 
 if __name__ == '__main__':

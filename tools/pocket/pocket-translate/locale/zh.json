@@ -1,7 +1,0 @@
-{
-  "meta": {
-    "title": "口袋摘要",
-    "description": "给 DSH Pocket 推送流水线提供的中文摘要 Remote 命名空间（pocketTranslate）：一次模型调用同时产出摘要（tldr/points/why）与 3-6 段全文提炼，模型固定为 opencode-go 路由上的 qwen4-max。不建会话、不带历史、不挂工具；结果走内存缓存。",
-    "detail": "docs/DETAIL.md"
-  }
-}

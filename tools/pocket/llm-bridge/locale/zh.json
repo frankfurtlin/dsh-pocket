@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "模型桥",
+    "description": "给本机脚本用的一次性模型调用桥（pocketLlm Remote 命名空间）：走 profile 里配置的 provider/model，一次调用一段文本，不建会话、不带历史、不挂工具。提示词、JSON 解析与结果校验由调用方负责；DSH 只负责凭据与路由。",
+    "detail": "docs/DETAIL.md"
+  }
+}

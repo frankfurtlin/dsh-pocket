@@ -62,7 +62,7 @@ export function markRemoteMethods(prototype, endpoints) {
   if (Object.hasOwn(prototype, REMOTE_METHOD_DESCRIPTOR)) return
   const methods = endpoints.map(({ method, exportName }) => {
     if (typeof prototype[method] !== 'function') {
-      throw new TypeError(`pocket-translate: Remote marker ${JSON.stringify(method)} has no prototype method`)
+      throw new TypeError(`pocket-llm: Remote marker ${JSON.stringify(method)} has no prototype method`)
     }
     return Object.freeze({
       method,
@@ -90,7 +90,7 @@ export function remoteEndpointsOf(prototype) {
   const value = descriptor.value
   if (value === null || typeof value !== 'object' || value.version !== REMOTE_METHOD_DESCRIPTOR_VERSION
     || !Array.isArray(value.methods)) {
-    throw new TypeError('pocket-translate: Remote method descriptor is malformed')
+    throw new TypeError('pocket-llm: Remote method descriptor is malformed')
   }
   return value.methods.map(({ method, exportName }) => ({ method, ...(exportName === undefined ? {} : { exportName }) }))
 }

@@ -1,8 +1,8 @@
 {
-  "name": "dsh-pocket-translate",
-  "version": "1.2.0",
+  "name": "dsh-pocket-llm",
+  "version": "2.0.0",
   "private": true,
-  "description": "Chinese summary and full-text dig Remote namespace (pocketTranslate) for the DSH Pocket digest pipeline, backed by qwen4-max through the configured llm-pi-ai / opencode-go route.",
+  "description": "Generic one-shot LLM bridge for local scripts (pocketLlm Remote namespace): host-owned provider route, no Session, no history, no tools.",
   "type": "module",
   "main": "index.js",
   "license": "MIT",

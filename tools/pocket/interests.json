@@ -5,10 +5,10 @@
  "ai_window_hours": 30,
  "_note_arxiv_days": "arXiv 截断天数。2026-11-30 从 3 改到 7：API 的 submittedDate 走美东且周末不更新，3 天在周一必然为空；近 N 天为 0 时代码还会兜底放宽到 14 天取最多 2 条。",
  "arxiv_days": 7,
- "_note_summary": "AI 中文摘要（2026-12-01 第六批：summary-v2）：摘要由主机插件 dsh-pocket-translate 的 pocketTranslate/summarize 生成，一次调用同时产出 aiSummary（tldr/points/why）与 aiDetail（3-6 段全文提炼），App 端按 items[].aiSummary / items[].aiDetail 渲染，字段缺失时回退。enabled=false 整块关掉（不调用模型、不花钱）；prompt_version 进缓存键，改它等于让旧缓存全部失效；max_items 只给最终入选的前 N 条生成（0 = 不限）；model 会写进 aiSummary.model，必须与 profile 里 pocket-translate 那一行的 model 一致（当前 qwen4-max）。",
+ "_note_summary": "AI 中文摘要（2026-12-02 第七批：summary-v3）：提示词、JSON 解析与字数预算都在 digest.py，模型调用走主机 pocketLlm 通用桥（一次调用同时产出 aiSummary 与 aiDetail），App 端按 items[].aiSummary / items[].aiDetail 渲染，字段缺失时回退。enabled=false 整块关掉（不调用模型、不花钱）；prompt_version 进缓存键，改它等于让旧缓存全部失效；max_items 只给最终入选的前 N 条生成（0 = 不限）；model 会写进 aiSummary.model，必须与 profile 里 pocket-llm 那一行的 model 一致（当前 qwen4-max）。",
  "summary": {
   "enabled": true,
-  "prompt_version": "summary-v2",
+  "prompt_version": "summary-v3",
   "max_items": 12,
   "model": "qwen4-max"
  },

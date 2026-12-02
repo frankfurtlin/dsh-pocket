@@ -1,44 +1,42 @@
 /**
- * Failure vocabulary of the `pocketTranslate` Remote namespace.
+ * Failure vocabulary of the `pocketLlm` Remote namespace.
  *
  * The DSH Gateway and its Clients identify a Remote failure structurally —
  * `isDSHRemoteError === true` plus a string `code` — so a plain Error subclass
  * carrying those fields travels the wire with its code and details intact
  * (`{ code, message, details }` in `result.error`) without importing
  * `@deepseek-ai/dsh-typert-protocol`. `gateway/internal` is never produced for
- * these failures, which is what makes them diagnosable from the phone.
+ * these failures, which is what makes them diagnosable from a local script.
  */
 
 /** Stable failure codes raised by this plugin. */
 export const CODES = Object.freeze({
   /** The request object violated the documented shape. */
-  INVALID_REQUEST: 'pocket-translate/invalid-request',
+  INVALID_REQUEST: 'pocket-llm/invalid-request',
   /** Text exceeds a configured character or entry limit. */
-  TOO_LONG: 'pocket-translate/too-long',
+  TOO_LONG: 'pocket-llm/too-long',
   /** No `llm` service, or the configured provider route is not registered. */
-  LLM_UNAVAILABLE: 'pocket-translate/llm-unavailable',
+  LLM_UNAVAILABLE: 'pocket-llm/llm-unavailable',
   /** The per-call deadline elapsed. */
-  TIMEOUT: 'pocket-translate/timeout',
+  TIMEOUT: 'pocket-llm/timeout',
   /** The caller's carrier signal aborted. */
-  CANCELLED: 'pocket-translate/cancelled',
+  CANCELLED: 'pocket-llm/cancelled',
   /** The provider returned a terminal error finish (see `details.llmCode`). */
-  MODEL_FAILED: 'pocket-translate/model-failed',
+  MODEL_FAILED: 'pocket-llm/model-failed',
   /** The provider stopped at the output-token ceiling. */
-  TRUNCATED: 'pocket-translate/truncated',
+  TRUNCATED: 'pocket-llm/truncated',
   /** The model produced no visible text. */
-  EMPTY_OUTPUT: 'pocket-translate/empty-output',
-  /** The model answer was not a usable `{tldr, points, why}` summary. */
-  SUMMARY_PARSE: 'pocket-translate/summary-parse',
+  EMPTY_OUTPUT: 'pocket-llm/empty-output',
   /** The model produced non-text blocks (for example a tool call). */
-  NON_TEXT: 'pocket-translate/non-text-output',
+  NON_TEXT: 'pocket-llm/non-text-output',
   /** The stream ended without a terminal finish chunk. */
-  INCOMPLETE: 'pocket-translate/incomplete-stream',
+  INCOMPLETE: 'pocket-llm/incomplete-stream',
 })
 
 /**
  * One diagnosable failure of this Remote namespace.
  */
-export class PocketTranslateError extends Error {
+export class PocketLlmError extends Error {
   /**
    * @param {string} code - stable machine code from {@link CODES}.
    * @param {string} message - human-readable diagnostic carried across the wire.
@@ -46,7 +44,7 @@ export class PocketTranslateError extends Error {
    */
   constructor(code, message, details = {}) {
     super(message)
-    this.name = 'PocketTranslateError'
+    this.name = 'PocketLlmError'
     /** @type {string} */
     this.code = code
     /** @type {Record<string, unknown>} */
@@ -89,15 +87,15 @@ export function llmFailureOf(error) {
 }
 
 /**
- * Wrap an arbitrary thrown value from the model path as a diagnoseable failure.
+ * Wrap an arbitrary thrown value from the model path as a diagnosable failure.
  * @param {unknown} error - caught value.
  * @param {{stage: string, provider?: string, model?: string}} context - where it happened.
- * @returns {PocketTranslateError}
+ * @returns {PocketLlmError}
  */
 export function modelFailure(error, context) {
-  if (error instanceof PocketTranslateError) return error
+  if (error instanceof PocketLlmError) return error
   const facts = llmFailureOf(error)
-  return new PocketTranslateError(
+  return new PocketLlmError(
     CODES.MODEL_FAILED,
     `model call failed (${facts.code}): ${facts.message}`,
     {

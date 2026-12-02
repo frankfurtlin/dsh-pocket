@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "LLM bridge",
+    "description": "A generic one-shot LLM bridge (pocketLlm Remote namespace) for local scripts: uses the profile's configured provider/model, returns plain text, creates no Session, carries no history and offers no tools. Prompting, JSON parsing and validation belong to the caller; DSH only owns credentials and routing.",
+    "detail": "docs/DETAIL.md"
+  }
+}
