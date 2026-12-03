@@ -1987,23 +1987,27 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
                                     duration: AppMotion.of(context, AppMotion.standard),
                                     curve: AppMotion.std,
                                     alignment: Alignment.bottomCenter,
-                                    child: connected && sessionId != null && !(chat?.controlReady ?? true)
-                                        ? Padding(
-                                            padding: const EdgeInsets.only(bottom: 8),
-                                            child: ErrorBanner(
-                                              maxLines: null,
-                                              info: !(chat?.streamLost ?? false),
-                                              message: chat?.streamLost ?? false
-                                                  ? chat?.syncError ?? l10n.stateChatSyncInterrupted
-                                                  : l10n.stateChatSynchronizing,
-                                              action: chat?.resyncing ?? false
-                                                  ? null
-                                                  : (
-                                                      label: l10n.stateChatSyncRetry,
-                                                      onPressed: () {
-                                                        unawaited(ref.read(chatProvider(sessionId).notifier).resync());
-                                                      },
-                                                    ),
+                                    child: connected && sessionId != null
+                                        ? _SyncBannerGate(
+                                            active: !(chat?.controlReady ?? true),
+                                            urgent: chat?.streamLost ?? false,
+                                            child: Padding(
+                                              padding: const EdgeInsets.only(bottom: 8),
+                                              child: ErrorBanner(
+                                                maxLines: null,
+                                                info: !(chat?.streamLost ?? false),
+                                                message: chat?.streamLost ?? false
+                                                    ? chat?.syncError ?? l10n.stateChatSyncInterrupted
+                                                    : l10n.stateChatSynchronizing,
+                                                action: chat?.resyncing ?? false
+                                                    ? null
+                                                    : (
+                                                        label: l10n.stateChatSyncRetry,
+                                                        onPressed: () {
+                                                          unawaited(ref.read(chatProvider(sessionId).notifier).resync());
+                                                        },
+                                                      ),
+                                              ),
                                             ),
                                           )
                                         : error == null && notice == null
@@ -2346,6 +2350,73 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
 }
 
 /// The chat screen's composer, lent to plugin controls and capsules.
+/// 「正在同步对话」横幅的展示闸门。
+///
+/// 一次同步经常不到一秒（缓存命中或小会话），横幅一闪而过比不出现更烦人；
+/// 但会话正文的锁死是同步正在进行 —— 那看起来像卡住。所以只在同步持续超过
+/// [delay] 后才出现，而 [urgent]（对话同步中断）立刻出现。
+class _SyncBannerGate extends StatefulWidget {
+  const _SyncBannerGate({required this.active, required this.urgent, required this.child});
+
+  /// 同步或中断：横幅有理由出现。
+  final bool active;
+
+  /// 已经中断：不必等，直接显示「重新同步」。
+  final bool urgent;
+  final Widget child;
+
+  static const delay = Duration(milliseconds: 900);
+
+  @override
+  State<_SyncBannerGate> createState() => _SyncBannerGateState();
+}
+
+class _SyncBannerGateState extends State<_SyncBannerGate> {
+  Timer? _timer;
+  bool _show = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _sync();
+  }
+
+  @override
+  void didUpdateWidget(_SyncBannerGate old) {
+    super.didUpdateWidget(old);
+    if (old.active != widget.active || old.urgent != widget.urgent) _sync();
+  }
+
+  void _sync() {
+    if (!widget.active) {
+      _timer?.cancel();
+      _timer = null;
+      if (_show) setState(() => _show = false);
+      return;
+    }
+    if (widget.urgent) {
+      _timer?.cancel();
+      _timer = null;
+      if (!_show) setState(() => _show = true);
+      return;
+    }
+    if (_show || _timer != null) return;
+    _timer = Timer(_SyncBannerGate.delay, () {
+      _timer = null;
+      if (mounted && widget.active) setState(() => _show = true);
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => _show ? widget.child : const SizedBox(width: double.infinity);
+}
+
 class _ChatComposerHost implements NativeComposerHost {
   _ChatComposerHost(this._state);
 

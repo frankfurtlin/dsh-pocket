@@ -17,6 +17,7 @@ import 'models_state.dart';
 import 'notify_state.dart' show appForegroundProvider;
 import 'run_pulse.dart';
 import 'sessions_state.dart';
+import 'transcript_cache.dart';
 
 /// How a message sent while a turn is running reaches the agent.
 enum SendMode {
@@ -462,8 +463,25 @@ class ChatController extends Notifier<ChatState> {
 
   ChatController(this.sessionId);
 
+  /// 首屏窗口：官方网页客户端是 `500 / {50, 2}`，主机从尾部往回数到第 2 个
+  /// `turn/start` 才切片 —— 对「轮次少、每轮几百步」的会话，这一刀几乎等于
+  /// 整个会话（实测 2054 个事件 / 7.41 MB 原始 JSON）。网页端由
+  /// `dsh-history-window` 插件在浏览器里把请求改成 `50 / {25, 1}`，App 直接
+  /// 说协议、没有那层拦截，所以在这里显式用同一组数字；更早的历史仍是一次
+  /// [loadOlder] 的距离。
+  static const firstScreenMaxMessages = 50;
+  static const firstScreenTurnWindow = TurnWindow(25, 1);
+
+  /// 一份快照超过这么多事件时先画最新的 [progressiveSnapshotTail] 条，其余
+  /// 分块补到前面，首帧不必等旧事件解析完。
+  static const progressiveSnapshotThreshold = 400;
+  static const progressiveSnapshotTail = 300;
+  static const progressiveSnapshotChunk = 300;
+
   final String sessionId;
   final ChatTranscript _transcript = ChatTranscript();
+  TranscriptCache? _cache;
+  Timer? _cacheTimer;
   StreamSubscription<DshEvent>? _sub;
   StreamSubscription<DshConnectionState>? _states;
   Timer? _flush;
@@ -605,6 +623,7 @@ class ChatController extends Notifier<ChatState> {
 
     ref.onCancel(releaseLater);
     ref.onResume(() => release?.cancel());
+    _cache ??= ref.read(transcriptCacheProvider);
     final client = ref.watch(activeConnectionProvider.select((c) => c.value?.client));
     ref.onDispose(() {
       // Invalidation runs before a lazy rebuild replaces the still-mounted Ref.
@@ -617,6 +636,8 @@ class ChatController extends Notifier<ChatState> {
       _flush = null;
       _stopTimeout?.cancel();
       _awayTimer?.cancel();
+      // Leaving the screen keeps the last transcript for the next visit.
+      _saveCache();
       unawaited(_sub?.cancel());
       unawaited(_states?.cancel());
     });
@@ -713,6 +734,86 @@ class ChatController extends Notifier<ChatState> {
     }
   }
 
+  /// Apply one follow event; a very large snapshot goes in newest-first so the
+  /// first paint is not held up by its oldest events.
+  bool _applyFollowEvent(DshEvent event) {
+    if (event is! SessionSnapshotEvent) return _transcript.apply(event);
+    final events = event.events;
+    if (events.length <= progressiveSnapshotThreshold) return _transcript.apply(event);
+    final split = events.length - progressiveSnapshotTail;
+    final changed = _transcript.apply(event.withEvents(events.sublist(split)));
+    unawaited(_backfillSnapshot(event, events.sublist(0, split), _syncScope));
+    return changed;
+  }
+
+  /// Prepend the older half of a big snapshot in chunks, publishing between
+  /// them. Stops as soon as a newer follow (or a newer snapshot) takes over.
+  Future<void> _backfillSnapshot(
+    SessionSnapshotEvent owner,
+    List<SessionLogEvent> head,
+    Object scope,
+  ) async {
+    final ownerRef = ref;
+    var end = head.length;
+    while (end > 0) {
+      if (!ownerRef.mounted || !identical(scope, _syncScope) || !_synchronized) return;
+      final start = end - progressiveSnapshotChunk < 0 ? 0 : end - progressiveSnapshotChunk;
+      // The oldest slice carries the snapshot's own `hasMore`.
+      _transcript.prependHistory(HistoryPage(head.sublist(start, end), start == 0 && owner.hasMore));
+      end = start;
+      _publish();
+      // Yield between chunks so a frame can render and touches stay responsive.
+      await Future<void>.delayed(Duration.zero);
+    }
+    if (!ownerRef.mounted || !identical(scope, _syncScope)) return;
+    _scheduleCacheSave();
+  }
+
+  /// Draw the last visit's transcript while this one is still being prepared.
+  /// A real snapshot always wins: this only publishes when nothing landed yet.
+  Future<void> _restoreCached(DshClient client, Object listener) async {
+    if (_synchronized || _transcript.items.isNotEmpty) return;
+    final cache = _cache;
+    if (cache == null) return;
+    final cached = await cache.read(sessionId);
+    if (cached == null || cached.events.isEmpty) return;
+    if (!ref.mounted ||
+        !identical(client, _client) ||
+        !identical(listener, _listenOwner) ||
+        _synchronized ||
+        _transcript.items.isNotEmpty) {
+      return;
+    }
+    _transcript.apply(cached.snapshotOf(sessionId));
+    if (_transcript.items.isEmpty) return;
+    // `syncing` stays true: this content is a placeholder, not a baseline.
+    _publish();
+  }
+
+  /// Persist the transcript shortly after it settles (snapshot, turn end).
+  void _scheduleCacheSave() {
+    if (_cache == null || !_synchronized) return;
+    _cacheTimer?.cancel();
+    _cacheTimer = Timer(const Duration(seconds: 1), _saveCache);
+  }
+
+  void _saveCache() {
+    _cacheTimer?.cancel();
+    _cacheTimer = null;
+    final cache = _cache;
+    if (cache == null || !_synchronized) return;
+    final events = _transcript.events.toList(growable: false);
+    if (events.isEmpty) return;
+    unawaited(
+      cache.write(
+        sessionId,
+        cursor: _transcript.cursor,
+        hasMore: _transcript.hasMoreHistory,
+        events: events,
+      ),
+    );
+  }
+
   /// A first prompt may arrive immediately after session/create. Wait for the
   /// real baseline with one bounded future; keep the caller's draft meanwhile.
   /// An interrupt is never queued this way (it would target an unseen turn).
@@ -800,6 +901,9 @@ class ChatController extends Notifier<ChatState> {
     // cards forwarded only by the previous watch and settled while it was away.
     // Retire local cards before replay; consent and in-flight answers stay intact.
     _retireHostRequests();
+    // Draw last visit's content while the Host prepares this one. A real
+    // snapshot replaces it; anything that arrives first wins.
+    unawaited(_restoreCached(client, listener));
     _sub = client
         .watch(
           sessionId,
@@ -807,6 +911,8 @@ class ChatController extends Notifier<ChatState> {
             assistantStream: !_quiet,
             includeSyncEvents: true,
             activate: true,
+            turnWindow: firstScreenTurnWindow,
+            maxMessages: firstScreenMaxMessages,
             activationAllowed: () {
               if (!current()) return false;
               return _activationAllowed;
@@ -854,7 +960,7 @@ class ChatController extends Notifier<ChatState> {
                 (event is SessionSnapshotEvent && event.isResync);
             final before = reconcile ? _inboxIds() : const <String>{};
             if (event is SessionSnapshotEvent) _trackSnapshotClaims(event.events);
-            final changed = _transcript.apply(event);
+            final changed = _applyFollowEvent(event);
             if (_awayLong && !_quiet && _transcript.running) scheduleMicrotask(_quietIfRunning);
             if (reconcile) {
               final removed = before.difference(_inboxIds());
@@ -898,7 +1004,10 @@ class ChatController extends Notifier<ChatState> {
             }
             // The stopped turn is over, even when what waited in the inbox
             // starts the next one at once (running never reads false).
-            if (event is TurnEndedEvent && state.stopping) _endStopping();
+            if (event is TurnEndedEvent) {
+              if (state.stopping) _endStopping();
+              _scheduleCacheSave();
+            }
             _trackApprovals(event);
             if (event is SessionSnapshotEvent) {
               // A replacement transcript may have the same sequence bounds.
@@ -909,6 +1018,7 @@ class ChatController extends Notifier<ChatState> {
               _publish(freshSnapshot: true);
               if (!_syncReady.isCompleted) _syncReady.complete(true);
               _activateInteraction();
+              _scheduleCacheSave();
             } else if (changed) {
               _schedule();
             }
@@ -920,6 +1030,7 @@ class ChatController extends Notifier<ChatState> {
             if (!_syncReady.isCompleted) _syncReady.complete(false);
             // Deleted elsewhere: back to a new chat, nothing to report.
             if (e is DshRemoteException && e.code == 'session/not-found') {
+              unawaited(_cache?.clear(sessionId) ?? Future<void>.value());
               if (ref.read(currentSessionProvider) == sessionId) {
                 ref.read(currentSessionProvider.notifier).select(null);
               }
