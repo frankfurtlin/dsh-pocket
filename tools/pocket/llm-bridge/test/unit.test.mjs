@@ -12,8 +12,8 @@ import { REMOTE_METHOD_DESCRIPTOR, bindTypertRemote, markRemoteMethods, remoteEn
 import { PocketLlmService } from '../lib/service.js'
 
 test('config: defaults, overrides and unknown fields', () => {
-  assert.equal(normalizeConfig(undefined).provider, 'opencode-go')
-  assert.equal(normalizeConfig(undefined).model, 'qwen4-max')
+  assert.equal(normalizeConfig(undefined).provider, 'gw')
+  assert.equal(normalizeConfig(undefined).model, 'deepseek-v4.1-flash')
   assert.equal(normalizeConfig(undefined).maxOutputTokens, 4096)
   const custom = normalizeConfig({ model: 'other-model', maxOutputTokens: 2048, chunkTimeoutMs: 5000, timeoutMs: 20000 })
   assert.equal(custom.model, 'other-model')
@@ -73,8 +73,8 @@ test('info: reports unavailable when the llm service is missing', async () => {
   const info = await service.info()
   assert.equal(info.available, false)
   assert.equal(info.reason, 'llm-service-missing')
-  assert.equal(info.model, 'qwen4-max')
-  assert.equal(info.provider, 'opencode-go')
+  assert.equal(info.model, 'deepseek-v4.1-flash')
+  assert.equal(info.provider, 'gw')
   assert.equal(info.maxOutputTokens, DEFAULTS.maxOutputTokens)
   assert.equal(info.version, 'test')
   assert.equal(info.stats.modelCalls, 0)
@@ -85,7 +85,7 @@ test('info: reports unavailable when the provider route is not registered', asyn
   const service = new PocketLlmService(llmContext(llm), normalizeConfig(undefined), { version: 'test' })
   const info = await service.info()
   assert.equal(info.available, false)
-  assert.equal(info.reason, 'provider-not-registered:opencode-go')
+  assert.equal(info.reason, 'provider-not-registered:gw')
 })
 
 test('complete: sends the wire request once and returns text plus usage', async () => {

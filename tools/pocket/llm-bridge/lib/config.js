@@ -9,10 +9,10 @@
  */
 
 /** Default provider route (the profile's `llm-pi-ai` route). */
-export const DEFAULT_PROVIDER = 'opencode-go'
+export const DEFAULT_PROVIDER = 'gw'
 
 /** Default exact model id on that route. */
-export const DEFAULT_MODEL = 'qwen4-max'
+export const DEFAULT_MODEL = 'deepseek-v4.1-flash'
 
 /**
  * @typedef {object} PocketLlmConfig

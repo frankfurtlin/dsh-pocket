@@ -62,7 +62,7 @@ SUMMARY = {
     'detail': DETAIL,
 }
 
-CFG = {'summary': {'enabled': True, 'prompt_version': 'summary-v3', 'max_items': 12, 'model': 'qwen4-max'}}
+CFG = {'summary': {'enabled': True, 'prompt_version': 'summary-v3', 'max_items': 12, 'model': 'deepseek-v4.1-flash'}}
 
 
 def item(item_id: str, title: str = '标题', body: str = '正文内容') -> dict:
@@ -127,7 +127,7 @@ class SummaryTestCase(unittest.TestCase):
 class ConfigTest(SummaryTestCase):
     def test_defaults_and_overrides(self) -> None:
         self.assertEqual(digest.summary_config({}), {
-            'enabled': True, 'prompt_version': 'summary-v3', 'max_items': 12, 'model': 'qwen4-max',
+            'enabled': True, 'prompt_version': 'summary-v3', 'max_items': 12, 'model': 'deepseek-v4.1-flash',
         })
         custom = digest.summary_config({'summary': {
             'enabled': False, 'prompt_version': 'summary-v3', 'max_items': 3, 'model': 'glm-5.3'}})
@@ -137,7 +137,7 @@ class ConfigTest(SummaryTestCase):
         config = digest.summary_config({'summary': {
             'enabled': 'yes', 'prompt_version': '   ', 'max_items': 'x', 'model': 7}})
         self.assertEqual(config, {
-            'enabled': True, 'prompt_version': 'summary-v3', 'max_items': 12, 'model': 'qwen4-max',
+            'enabled': True, 'prompt_version': 'summary-v3', 'max_items': 12, 'model': 'deepseek-v4.1-flash',
         })
         self.assertEqual(digest.summary_config({'summary': 'nope'})['max_items'], 12)
         self.assertEqual(digest.summary_config({'summary': {'max_items': 0}})['max_items'], 0)
@@ -150,7 +150,7 @@ class ConfigTest(SummaryTestCase):
         self.assertIs(block.get('enabled'), True)
         self.assertEqual(block.get('prompt_version'), 'summary-v3')
         self.assertEqual(block.get('max_items'), 12)
-        self.assertEqual(block.get('model'), 'qwen4-max')
+        self.assertEqual(block.get('model'), 'deepseek-v4.1-flash')
 
 
 class CacheKeyTest(SummaryTestCase):

@@ -53,8 +53,8 @@ The Loader row may set every field; defaults are returned by `info`:
 
 | field | default |
 |---|---|
-| `provider` | `opencode-go` |
-| `model` | `qwen4-max` |
+| `provider` | `gw` |
+| `model` | `deepseek-v4.1-flash` |
 | `maxOutputTokens` | `4096` |
 | `timeoutMs` | `120000` |
 | `chunkTimeoutMs` | `90000` |

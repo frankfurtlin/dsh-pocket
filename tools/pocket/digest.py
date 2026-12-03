@@ -173,7 +173,7 @@ SUMMARY_DEFAULTS = {
     'enabled': True,
     'prompt_version': 'summary-v3',
     'max_items': 12,
-    'model': 'qwen4-max',    # 与 profile 里 pocket-llm 行的 model 保持一致（漂移时告警）
+    'model': 'deepseek-v4.1-flash',    # 与 profile 里 pocket-llm 行的 model 保持一致（漂移时告警）
 }
 # 全文提炼与延伸阅读（detail-v1，2026-12-01 第六批）：summary-v2 一次调用同时产出
 # 摘要（aiSummary）与分段全文提炼（aiDetail）；原文抓取只用标准库，失败静默降级成

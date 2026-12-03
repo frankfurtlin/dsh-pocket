@@ -23,8 +23,8 @@ App 连的是**你自己的 DSH 主机**（`dsh.frankfurtlin.top`，DSH 本体�
 - id: pocket-llm
   name: dsh-pocket-llm           # link 到本目录
   config:
-    provider: opencode-go        # 走 llm-pi-ai
-    model: qwen4-max
+    provider: gw                 # 走 llm-pi-ai
+    model: deepseek-v4.1-flash
 ```
 
 接口：`pocketLlm/info`、`pocketLlm/complete`（`{system, messages, maxOutputTokens?}`）。

@@ -4,8 +4,8 @@ Host-only DSH plugin exposing one Typert Remote namespace, `pocketLlm`, so a loc
 script (cron job, CLI, sidecar) can make a one-shot model call through the DSH
 host's already-configured provider route.
 
-- model route: whatever the profile's `llm-pi-ai` row configures (`opencode-go` /
-  `qwen4-max` by default)
+- model route: whatever the profile's `llm-pi-ai` row configures (`gw` /
+  `deepseek-v4.1-flash` by default)
 - one-shot: no Session, no Agent history, no tools, no DSH write
 - methods: `info`, `complete`
 - **no prompt and no answer parsing**: the caller owns the prompt, the expected
