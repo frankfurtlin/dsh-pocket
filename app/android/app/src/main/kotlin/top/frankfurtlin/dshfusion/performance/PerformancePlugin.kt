@@ -117,7 +117,9 @@ class PerformancePlugin : FlutterPlugin, EventChannel.StreamHandler {
         return mapOf(
             "cpuMs" to android.os.Process.getElapsedCpuTime(),
             "pssKb" to pss,
-            "heapUsedKb" to (runtime.totalMemory() - runtime.freeMemory()) / 1024,
+            // 这是 JVM 堆：Flutter 的 Dart 堆不在里面，只作为「平台侧内存」参考；
+            // 进程真实占用看 Dart 侧的 rssKb 与上面的 pssKb。
+            "jheapKb" to (runtime.totalMemory() - runtime.freeMemory()) / 1024,
             "batteryPct" to if (level >= 0 && scale > 0) level * 100 / scale else null,
             "batteryTempC" to if (temp != Int.MIN_VALUE) temp / 10.0 else null,
             "charging" to (status == android.os.BatteryManager.BATTERY_STATUS_CHARGING ||

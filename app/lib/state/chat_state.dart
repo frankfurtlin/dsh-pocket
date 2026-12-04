@@ -433,6 +433,40 @@ class ChatState {
   );
 }
 
+/// 同一时刻只让一个会话的 transcript 活着。
+///
+/// 会话 provider 是 autoDispose：有屏幕在看时由引用计数保活，离开屏幕后靠
+/// [ChatController] 自己 `keepAlive` 撑着。这份登记表把「撑多久」从固定的
+/// 60 秒改成「直到下一个会话接手」—— 连开多个会话时内存不再线性增长。
+class _ChatKeepAlive {
+  String? _held;
+  final _releasers = <String, void Function()>{};
+
+  /// 让 [sessionId] 成为当前唯一保留的会话，并释放上一个（若有）。
+  void hold(String sessionId, void Function() release) {
+    final previous = _held;
+    _releasers[sessionId] = release;
+    _held = sessionId;
+    if (previous != null && previous != sessionId) releaseOf(previous);
+  }
+
+  /// 主动交还（有活在跑的会话在跑完后调用）。
+  void release(String sessionId) {
+    if (_held == sessionId) _held = null;
+    releaseOf(sessionId);
+  }
+
+  /// 释放一个会话的保活（幂等）。
+  void releaseOf(String sessionId) {
+    final release = _releasers.remove(sessionId);
+    if (_held == sessionId) _held = null;
+    release?.call();
+  }
+}
+
+/// 见 [_ChatKeepAlive]。
+final chatKeepAliveProvider = Provider<_ChatKeepAlive>((ref) => _ChatKeepAlive());
+
 /// Folds `DshClient.watch(sessionId)` into [ChatState] through [ChatTranscript].
 class ChatController extends Notifier<ChatState> {
   final _interactions = <Object, bool Function()>{};
@@ -483,6 +517,7 @@ class ChatController extends Notifier<ChatState> {
   final String sessionId;
   final ChatTranscript _transcript = ChatTranscript();
   TranscriptCache? _cache;
+  _ChatKeepAlive? _keepAlive;
   Timer? _cacheTimer;
   StreamSubscription<DshEvent>? _sub;
   StreamSubscription<DshConnectionState>? _states;
@@ -607,21 +642,30 @@ class ChatController extends Notifier<ChatState> {
     _syncScope = Object();
     _resyncFuture = null;
     _resyncOwner = null;
-    // Kept a minute after the last screen leaves (a quick switch back reuses
-    // it), and as long as a turn, an unechoed prompt or auto-approve still
-    // needs the stream.
+    // 一次只留一个会话在内存里（见 [_ChatKeepAlive]）：切走的那一份立刻释放，
+    // 除非它还有活要干（回合在跑、有待确认的提示、自动批准）。
+    //
+    // 为什么不再是「离开后保留 60 秒」：实测连开 6 个会话，PSS 从 237 MB 涨到
+    // 458 MB —— 每份 transcript（300+ 事件，带原始 data）都还在。快速切回
+    // 的便利不值得几十分钟的内存峰值。
     final link = ref.keepAlive();
     Timer? release;
     void releaseLater() {
       release?.cancel();
-      release = Timer(const Duration(seconds: 60), () {
-        if (_transcript.running || _pending.isNotEmpty || _autoApprove) {
-          releaseLater();
-        } else {
-          link.close();
-        }
-      });
+      if (_transcript.running || _pending.isNotEmpty || _autoApprove) {
+        // 有活在跑：自己守着自己，等它跑完再交出去。
+        release = Timer(const Duration(seconds: 30), releaseLater);
+        return;
+      }
+      _keepAlive?.release(sessionId);
     }
+
+    final _ChatKeepAlive keepAlive = ref.read(chatKeepAliveProvider);
+    _keepAlive = keepAlive;
+    keepAlive.hold(sessionId, () {
+      release?.cancel();
+      link.close();
+    });
 
     ref.onCancel(releaseLater);
     ref.onResume(() => release?.cancel());
@@ -800,6 +844,18 @@ class ChatController extends Notifier<ChatState> {
     _publish();
   }
 
+  /// 放掉远处事件的原始 `data`（类型化字段仍在，渲染不变）。
+  ///
+  /// 一个长会话里 `assistant/message` + `tool/result` 的 `data` 是字段的
+  /// 完整副本，占日志 70% 以上；只在快照落地与回合结束时做，成本是一次线性
+  /// 扫描。
+  void _compactTranscript() {
+    final released = _transcript.compactLog();
+    if (released > 0) {
+      PerfTrace.note('chat_compact', 0, {'released': released});
+    }
+  }
+
   /// Persist the transcript shortly after it settles (snapshot, turn end).
   void _scheduleCacheSave() {
     if (_cache == null || !_synchronized) return;
@@ -970,7 +1026,11 @@ class ChatController extends Notifier<ChatState> {
                 (event is SessionSnapshotEvent && event.isResync);
             final before = reconcile ? _inboxIds() : const <String>{};
             if (event is SessionSnapshotEvent) _trackSnapshotClaims(event.events);
+            final applyWatch = Stopwatch()..start();
             final changed = _applyFollowEvent(event);
+            if (event is SessionSnapshotEvent) {
+              PerfTrace.note('chat_apply', applyWatch.elapsedMilliseconds, {'records': event.events.length});
+            }
             if (_awayLong && !_quiet && _transcript.running) scheduleMicrotask(_quietIfRunning);
             if (reconcile) {
               final removed = before.difference(_inboxIds());
@@ -1018,6 +1078,7 @@ class ChatController extends Notifier<ChatState> {
               if (state.stopping) _endStopping();
               _scheduleCacheSave();
               ref.read(resourceProbeProvider).sample('turn-end');
+              _compactTranscript();
             }
             _trackApprovals(event);
             if (event is SessionSnapshotEvent) {
@@ -1026,11 +1087,15 @@ class ChatController extends Notifier<ChatState> {
               _snapshotGeneration = client.mux.generation;
               _synchronized = true;
               // One publication: no ready state containing the old inbox.
+              final publishWatch = Stopwatch()..start();
               _publish(freshSnapshot: true);
+              PerfTrace.note('chat_publish', publishWatch.elapsedMilliseconds,
+                  {'items': state.items.length});
               if (!_syncReady.isCompleted) _syncReady.complete(true);
               _activateInteraction();
               _scheduleCacheSave();
               ref.read(resourceProbeProvider).sample('open', foreground: true);
+              _compactTranscript();
             } else if (changed) {
               _schedule();
             }

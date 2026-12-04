@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
@@ -47,11 +48,44 @@ Future<void> _startApp() async {
   // through AnnotatedRegion(dshSystemOverlay(...)).
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   SystemChrome.setSystemUIOverlayStyle(dshSystemOverlay(PlatformDispatcher.instance.platformBrightness));
+  _capImageCache();
   runApp(const ProviderScope(child: DshApp()));
   // 第一帧画完算 boot 结束：之后的等待都在页面里（建链、列表、开会话，各有自己的账）。
   WidgetsBinding.instance.addPostFrameCallback((_) {
     PerfTrace.end('boot');
   });
+}
+
+/// 图片内存缓存的上限。
+///
+/// Flutter 默认 1000 张 / 100 MiB —— 对一台 6 GB 的手机来说，光图片就能占到
+/// 常驻内存的四分之一（实测连开几个图文会话，PSS 峰值 458 MB）。这里按设备
+/// 内存分档收紧；磁盘缓存（`image_disk_cache.dart`）负责「重开不用重下」，
+/// 内存只留「正在看的」。
+void _capImageCache() {
+  final cache = PaintingBinding.instance.imageCache;
+  final total = _totalMemoryBytes();
+  if (total != null && total > 0 && total < 4 * 1024 * 1024 * 1024) {
+    cache.maximumSizeBytes = 24 * 1024 * 1024;
+    cache.maximumSize = 200;
+  } else {
+    cache.maximumSizeBytes = 48 * 1024 * 1024;
+    cache.maximumSize = 400;
+  }
+}
+
+/// 设备总内存（字节）；读不到就返回 null（走默认档）。
+int? _totalMemoryBytes() {
+  try {
+    for (final line in File('/proc/meminfo').readAsLinesSync()) {
+      if (!line.startsWith('MemTotal:')) continue;
+      final kb = int.tryParse(RegExp(r'(\d+)').firstMatch(line)?.group(1) ?? '');
+      return kb == null ? null : kb * 1024;
+    }
+  } on Object {
+    return null;
+  }
+  return null;
 }
 
 /// 稳定但不敏感的设备标识：装一次生成，之后一直用它归类日志。

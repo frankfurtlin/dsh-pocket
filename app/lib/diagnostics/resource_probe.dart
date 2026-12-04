@@ -29,7 +29,8 @@ class ResourceSample {
     required this.label,
     this.cpuMs,
     this.pssKb,
-    this.heapUsedKb,
+    this.rssKb,
+    this.jheapKb,
     this.batteryPct,
     this.batteryTempC,
     this.charging,
@@ -50,7 +51,12 @@ class ResourceSample {
   final String label;
   final int? cpuMs;
   final int? pssKb;
-  final int? heapUsedKb;
+
+  /// Dart 进程常驻内存（`ProcessInfo.currentRss`）。
+  final int? rssKb;
+
+  /// 平台侧 JVM 堆；对 Flutter 参考意义有限，保留它是为了看得出差别。
+  final int? jheapKb;
   final int? batteryPct;
   final double? batteryTempC;
   final bool? charging;
@@ -72,7 +78,8 @@ class ResourceSample {
     label: label,
     cpuMs: cpuMs,
     pssKb: pssKb,
-    heapUsedKb: heapUsedKb,
+    rssKb: rssKb,
+    jheapKb: jheapKb,
     batteryPct: batteryPct,
     batteryTempC: batteryTempC,
     charging: charging,
@@ -98,7 +105,7 @@ class ResourceSample {
     }
     if (pssKb != null) parts.add('pss=${(pssKb! / 1024).toStringAsFixed(0)}MB');
     if (pssKb != null && dPssKb != null) parts.add('Δpss=${_signed((dPssKb! / 1024).round())}MB');
-    if (heapUsedKb != null) parts.add('heap=${(heapUsedKb! / 1024).toStringAsFixed(0)}MB');
+    if (rssKb != null) parts.add('rss=${(rssKb! / 1024).toStringAsFixed(0)}MB');
     if (batteryPct != null) parts.add('batt=${batteryPct!}%');
     if (batteryPct != null && dBatteryPct != null) parts.add('Δbatt=${_signed(dBatteryPct!)}%');
     if (batteryTempC != null) parts.add('t=${batteryTempC!.toStringAsFixed(1)}°C');
@@ -158,7 +165,8 @@ class ResourceProbe {
         label: label,
         cpuMs: _int(raw?['cpuMs']),
         pssKb: _int(raw?['pssKb']),
-        heapUsedKb: _int(raw?['heapUsedKb']) ?? _dartRssKb(),
+        rssKb: _dartRssKb(),
+        jheapKb: _int(raw?['jheapKb']),
         batteryPct: _int(raw?['batteryPct']),
         batteryTempC: (raw?['batteryTempC'] as num?)?.toDouble(),
         charging: raw?['charging'] as bool?,

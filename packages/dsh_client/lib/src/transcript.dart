@@ -415,6 +415,40 @@ class ChatTranscript {
   }
 
   /// Merges an older page from `DshClient.history(beforeSeq: oldestSeq)`.
+  /// 把「离实时边缘很远」的事件的原始 `data` 放掉。
+  ///
+  /// 为什么：一个长会话里 `assistant/message` 与 `tool/result` 的 `data`
+  /// 是类型化字段的完整副本（实测占整份日志的 56% / 16%），而 transcript
+  /// 渲染只用类型化字段。保留最近 [keepRecent] 条，更早的只留
+  /// seq/time/type —— 顺序、跨越、折叠都不受影响。
+  ///
+  /// `command/run` / `command/done` 的 `data` 稍后还会被读（命令行的
+  /// 名字与参数），这几类不动。
+  ///
+  /// @param keepRecent - 保留原始数据的最近事件条数。
+  /// @returns 这次放掉了多少条。
+  int compactLog({int keepRecent = 200}) {
+    if (_log.isEmpty) return 0;
+    final cut = _log.length - keepRecent;
+    if (cut <= 0) return 0;
+    var released = 0;
+    var index = 0;
+    for (final event in _log.values) {
+      if (index++ >= cut) break;
+      if (event.data.isEmpty) continue;
+      if (event.type == 'command/run' || event.type == 'command/done') continue;
+      // `data` 是 final 字段，但它在解码时是每个事件自己的可写 map：就地清空
+      // 即可，不动类型定义（否则 21 个子类的 const 构造函数全要跟着改）。
+      try {
+        event.data.clear();
+      } on UnsupportedError {
+        continue;
+      }
+      released++;
+    }
+    return released;
+  }
+
   void prependHistory(HistoryPage page) {
     for (final e in page.events) {
       _log[e.seq] = e;

@@ -14,6 +14,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../diagnostics/perf_trace.dart';
 import '../../l10n/l10n.dart';
 import '../../pets/pet_signals.dart' show petHeadroomProvider;
 import '../../plugins/native/native_surface.dart' show nativeTurnNoteProvider;
@@ -691,7 +692,16 @@ class _ChatListState extends ConsumerState<ChatList> with SingleTickerProviderSt
     if (oldestTurn != null) _oldestRowSeq = math.min(_oldestRowSeq ?? oldestTurn, oldestTurn);
     final prepended = previousOldest != null && _oldestRowSeq != null && _oldestRowSeq! < previousOldest;
     final hadPending = _rows.any((r) => r is PendingRow);
+    final rowsWatch = Stopwatch()..start();
     _rows = _rowCache.update(s, foldTurns: foldTurns, artifacts: artifacts);
+    // 打开会话的三段账：apply（对象化）/ publish（折叠）/ rows（建行+布局准备）。
+    if (rowsWatch.elapsedMilliseconds >= 8) {
+      PerfTrace.note('chat_rows', rowsWatch.elapsedMilliseconds, {
+        'items': s.items.length,
+        'rows': _rows.length,
+        'draftOnly': _rowCache.onlyDraftChanged,
+      });
+    }
     _index = _rowCache.index;
     // Only a draft streaming on keeps the other rows' widgets: anything else
     // may change what a row shows beyond its own item (running, pending,
