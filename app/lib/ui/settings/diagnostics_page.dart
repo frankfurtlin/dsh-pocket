@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/l10n.dart';
 import '../../diagnostics/perf_trace.dart';
+import '../../diagnostics/resource_probe.dart';
 import '../../diagnostics/redact.dart';
 import '../../diagnostics/system_ime_diagnostics.dart';
 import '../../state/android_features.dart';
@@ -91,14 +92,18 @@ class DiagnosticsPage extends ConsumerWidget {
 
 /// 本次启动的性能账本（diagnostics/perf_trace.dart）：一行一个阶段，可复制。
 /// 不写入磁盘、不含会话内容；进程重开后重新记。
-class PerfSection extends StatelessWidget {
+class PerfSection extends ConsumerWidget {
   const PerfSection({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
-    final text = PerfTrace.text();
+    final resources = formatResourceSamples(ref.watch(resourceProbeProvider).samples);
+    final text = [
+      PerfTrace.text(),
+      if (resources.isNotEmpty) ...['', resources],
+    ].where((line) => line.isNotEmpty).join('\n');
     Future<void> copy() async {
       await Clipboard.setData(ClipboardData(text: text));
       if (context.mounted) showBriefNotice(context, l10n.perfCopied);

@@ -16,6 +16,7 @@ library;
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -85,13 +86,20 @@ class CachedTranscript {
 class TranscriptCache {
   TranscriptCache({
     required Future<Directory> Function() directory,
-    this.maxEvents = 1200,
+    this.maxBytes = 512 * 1024,
+    this.maxEvents = 400,
     this.maxSessions = 12,
   }) : _directory = directory;
 
   final Future<Directory> Function() _directory;
 
-  /// 一个会话最多留多少条事件（从最新往前留）。
+  /// 一个会话最多留多少字节（从最新往前留）。
+  ///
+  /// 为什么按字节而不是条数：一条事件的大小差 100 倍（一个工具结果是
+  /// 几百字节，一轮长回答是几 KB），按条数限流等于对长会话没有上限。
+  final int maxBytes;
+
+  /// 条数兜底（字节没到但条数过多时也停），给解码留一个确定的上界。
   final int maxEvents;
 
   /// 最多留几个会话，超了删最久没写的。
@@ -126,7 +134,10 @@ class TranscriptCache {
       if (!await file.exists()) return null;
       final text = await file.readAsString();
       if (text.length > 16 * 1024 * 1024) return null;
-      return CachedTranscript.fromJson(jsonDecode(text), sessionId: sessionId);
+      // jsonDecode 是同步的：几百 KB 会让主 isolate 掉一帧，而这正好发生在
+      // 「点开会话」那一瞬间。解码放到后台 isolate，主 isolate 只做事件对象化。
+      final decoded = await Isolate.run(() => jsonDecode(text));
+      return CachedTranscript.fromJson(decoded, sessionId: sessionId);
     } on Object {
       // 缓存永远是尽力而为：坏文件、无权限、无存储都当作没有缓存。
       return null;
@@ -142,8 +153,18 @@ class TranscriptCache {
     try {
       final list = events.where((event) => event.seq >= 0).toList(growable: false);
       if (list.isEmpty) return;
-      final kept = list.length <= maxEvents ? list : list.sublist(list.length - maxEvents);
-      final payload = CachedTranscript(cursor: cursor, hasMore: hasMore, events: kept);
+      // 从最新往前收，凑够 maxBytes / maxEvents 就停：留下的永远是最新一段。
+      final kept = <SessionLogEvent>[];
+      var bytes = 0;
+      for (var index = list.length - 1; index >= 0; index--) {
+        final event = list[index];
+        final size = jsonEncode({'seq': event.seq, 'type': event.type, 'data': event.data}).length;
+        if (kept.isNotEmpty && (bytes + size > maxBytes || kept.length >= maxEvents)) break;
+        kept.add(event);
+        bytes += size;
+      }
+      final ordered = kept.reversed.toList(growable: false);
+      final payload = CachedTranscript(cursor: cursor, hasMore: hasMore, events: ordered);
       final file = _fileOf(await _dirOf(), sessionId);
       final tmp = File('${file.path}.tmp');
       await tmp.writeAsString(jsonEncode(payload.toJson(sessionId)), flush: true);

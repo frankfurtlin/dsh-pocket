@@ -24,6 +24,7 @@ class PerformancePlugin : FlutterPlugin, EventChannel.StreamHandler {
     private var attached = false
     private var generation = 0L
     private var profile: DeviceProfile? = null
+    private var app: Context? = null
     private var sequence = 0L
     private var thermal = ThermalPolicy()
     private val pending = ArrayList<MethodChannel.Result>()
@@ -39,11 +40,14 @@ class PerformancePlugin : FlutterPlugin, EventChannel.StreamHandler {
         thermal = ThermalPolicy()
         listenerError = null
         val app = binding.applicationContext
+        this.app = app
         methods = MethodChannel(binding.binaryMessenger, "dsh/performance").also { channel ->
             channel.setMethodCallHandler { call, result ->
                 if (!attached || generation != currentGeneration) result.error("detached", "Performance channel detached", null)
-                else if (call.method != "snapshot") result.notImplemented()
-                else if (profile != null) result.success(snapshot()) else pending.add(result)
+                else if (call.method == "snapshot") {
+                    if (profile != null) result.success(snapshot()) else pending.add(result)
+                } else if (call.method == "resources") result.success(resources())
+                else result.notImplemented()
             }
         }
         events = EventChannel(binding.binaryMessenger, "dsh/performance/events").also { it.setStreamHandler(this) }
@@ -81,6 +85,46 @@ class PerformancePlugin : FlutterPlugin, EventChannel.StreamHandler {
     private fun scheduleRecovery() {
         main.removeCallbacks(recovery)
         thermal.recoveryAt?.let { main.postDelayed(recovery, (it - SystemClock.uptimeMillis()).coerceAtLeast(0)) }
+    }
+
+    /**
+     * 进程级资源占用：CPU 时间、PSS、Java 堆、电量/温度/充电、流量。
+     *
+     * 都是「读一次系统计数」，没有轮询、没有监听器；调用方按需（转前台/转
+     * 后台/回合结束/每分钟一次）取样即可。任何一项拿不到就给 null，不抛。
+     */
+    private fun resources(): Map<String, Any?> {
+        val context = app ?: return emptyMap()
+        val pss = runCatching {
+            android.os.Debug.MemoryInfo().also { android.os.Debug.getMemoryInfo(it) }.totalPss
+        }.getOrNull()
+        val runtime = Runtime.getRuntime()
+        val battery = runCatching {
+            val filter = android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED)
+            // Android 13+ 要求显式声明导出标志；读粘性广播不需要接收者，标志位被忽略。
+            if (Build.VERSION.SDK_INT >= 33) {
+                context.registerReceiver(null, filter, Context.RECEIVER_NOT_EXPORTED)
+            } else {
+                @Suppress("UnspecifiedRegisterReceiverFlag")
+                context.registerReceiver(null, filter)
+            }
+        }.getOrNull()
+        val level = battery?.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1) ?: -1
+        val scale = battery?.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, -1) ?: -1
+        val status = battery?.getIntExtra(android.os.BatteryManager.EXTRA_STATUS, -1) ?: -1
+        val temp = battery?.getIntExtra(android.os.BatteryManager.EXTRA_TEMPERATURE, Int.MIN_VALUE) ?: Int.MIN_VALUE
+        val uid = android.os.Process.myUid()
+        return mapOf(
+            "cpuMs" to android.os.Process.getElapsedCpuTime(),
+            "pssKb" to pss,
+            "heapUsedKb" to (runtime.totalMemory() - runtime.freeMemory()) / 1024,
+            "batteryPct" to if (level >= 0 && scale > 0) level * 100 / scale else null,
+            "batteryTempC" to if (temp != Int.MIN_VALUE) temp / 10.0 else null,
+            "charging" to (status == android.os.BatteryManager.BATTERY_STATUS_CHARGING ||
+                status == android.os.BatteryManager.BATTERY_STATUS_FULL),
+            "rxBytes" to android.net.TrafficStats.getUidRxBytes(uid).takeIf { it >= 0 },
+            "txBytes" to android.net.TrafficStats.getUidTxBytes(uid).takeIf { it >= 0 },
+        )
     }
 
     private fun snapshot(): Map<String, Any?> = mapOf(

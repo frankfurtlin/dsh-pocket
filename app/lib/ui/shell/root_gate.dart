@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../diagnostics/perf_trace.dart';
+import '../../diagnostics/resource_probe.dart';
 import '../../launch/launch_state.dart';
 import '../../launch/startup_trace.dart';
 import '../../state/hosts_state.dart';
@@ -37,6 +38,8 @@ class _RootGateState extends ConsumerState<RootGate> {
   @override
   Widget build(BuildContext context) {
     final settings = ref.watch(settingsProvider);
+    // 资源账本从这里开始跑（前台每分钟一次，转后台只取一次）。
+    ref.watch(resourceProbeProvider);
     final host = ref.watch(activeHostProvider);
     final hostRestored = ref.watch(activeHostRestoredProvider);
 

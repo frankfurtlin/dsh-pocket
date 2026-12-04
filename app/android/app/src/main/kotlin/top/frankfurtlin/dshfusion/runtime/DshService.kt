@@ -34,6 +34,11 @@ class DshService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
+    override fun onCreate() {
+        super.onCreate()
+        instance = this
+    }
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val controller = RuntimeController.get(this)
         when (intent?.action) {
@@ -85,6 +90,7 @@ class DshService : Service() {
                         intent.getIntExtra(EXTRA_STOP_GENERATION, -1) else null
                     if (controller.stopProcess(expected, intent.getStringExtra(EXTRA_STOP_OWNER))) {
                         running = false
+                        releaseWakeLock()
                         stopForegroundCompat()
                     }
                 }
@@ -94,7 +100,6 @@ class DshService : Service() {
                 val notification = buildNotification(this, controller)
                 foreground(notification)
                 running = true
-                acquireWakeLock()
                 registerNetworkCallback(controller)
                 logBackgroundPolicy(controller)
                 controller.startProcess()
@@ -116,8 +121,8 @@ class DshService : Service() {
             runCatching { cm.unregisterNetworkCallback(callback) }
         }
         networkCallback = null
-        wakeLock?.let { if (it.isHeld) it.release() }
-        wakeLock = null
+        releaseWakeLock()
+        if (instance === this) instance = null
         super.onDestroy()
     }
 
@@ -166,6 +171,7 @@ class DshService : Service() {
         controller.note(line)
     }
 
+    /** 装包/升级期间必须按住 CPU；运行期按需（见 companion.setWakeLock）。 */
     private fun acquireWakeLock() {
         if (wakeLock?.isHeld == true) return
         val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
@@ -175,12 +181,40 @@ class DshService : Service() {
         }
     }
 
+    private fun releaseWakeLock() {
+        wakeLock?.let { if (it.isHeld) it.release() }
+        wakeLock = null
+    }
+
+    /**
+     * 运行期按需持锁。
+     *
+     * 为什么不再常驻：过去服务一启动就拿 PARTIAL_WAKE_LOCK、只在 onDestroy 放，
+     * 等于后台待机时 CPU 从不深睡。但前台服务的进程本来就活着，TCP 包到达会
+     * 唤醒 CPU —— 真正需要按住不放的只有「App 在后台且还有回合在跑」，等它
+     * 跑完弹通知。装包期间另算（见 ACTION_INSTALL 分支）。
+     */
+    private fun setHoldWakeLock(hold: Boolean) {
+        if (installSink != null) return      // 装包期间由 ACTION_INSTALL 管
+        if (hold) acquireWakeLock() else releaseWakeLock()
+    }
+
     private fun stopForegroundCompat() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) stopForeground(STOP_FOREGROUND_REMOVE)
         else @Suppress("DEPRECATION") stopForeground(true)
     }
 
     companion object {
+        /** 当前活着的服务（没有就是 null）；只用于外部按需开关持锁。 */
+        @Volatile
+        private var instance: DshService? = null
+
+        /** Flutter 侧通过 `dsh/runtime` 的 setWakeLock 调这里；服务没起就忽略。 */
+        @JvmStatic
+        fun requestWakeLock(hold: Boolean) {
+            instance?.setHoldWakeLock(hold)
+        }
+
         const val ACTION_INSTALL = "top.frankfurtlin.dshfusion.INSTALL"
         const val ACTION_INSTALL_DONE = "top.frankfurtlin.dshfusion.INSTALL_DONE"
         const val ACTION_START = "top.frankfurtlin.dshfusion.START"

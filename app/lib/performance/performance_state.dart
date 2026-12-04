@@ -33,6 +33,24 @@ class PerformanceChannel {
     }
   }
 
+  /// 进程级资源计数（CPU 时间、PSS、电量、流量），每次调用都读一次系统计数。
+  /// 平台没有这个通道（桌面/iOS/测试）时返回 null。
+  Future<Map<String, Object?>?> resources() async {
+    try {
+      final map = await _methods.invokeMapMethod<Object?, Object?>('resources');
+      return map == null
+          ? null
+          : {
+              for (final entry in map.entries)
+                if (entry.key is String) entry.key as String: entry.value,
+            };
+    } on MissingPluginException {
+      return null;
+    } on PlatformException {
+      return null;
+    }
+  }
+
   /// HarmonyOS only; see [PerformancePrefs.frameCache].
   Future<void> setFrameCache(bool enabled) async {
     try {

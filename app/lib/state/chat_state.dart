@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../diagnostics/app_error_log.dart';
 import '../diagnostics/perf_trace.dart';
+import '../diagnostics/resource_probe.dart';
 import '../l10n/l10n.dart';
 import '../usage/usage_stats.dart';
 import 'attachments.dart';
@@ -18,6 +19,7 @@ import 'notify_state.dart' show appForegroundProvider;
 import 'run_pulse.dart';
 import 'sessions_state.dart';
 import 'transcript_cache.dart';
+import 'wake_lock_policy.dart';
 
 /// How a message sent while a turn is running reaches the agent.
 enum SendMode {
@@ -638,6 +640,7 @@ class ChatController extends Notifier<ChatState> {
       _awayTimer?.cancel();
       // Leaving the screen keeps the last transcript for the next visit.
       _saveCache();
+      ref.read(wakeLockPolicyProvider).forget(sessionId);
       unawaited(_sub?.cancel());
       unawaited(_states?.cancel());
     });
@@ -775,7 +778,14 @@ class ChatController extends Notifier<ChatState> {
     if (_synchronized || _transcript.items.isNotEmpty) return;
     final cache = _cache;
     if (cache == null) return;
-    final cached = await cache.read(sessionId);
+    // 和网络快照赛跑：缓存只值 250 毫秒。链接好的时候快照往往在这之前就
+    // 落地了，此时再解码几百 KB 的缓存纯属浪费（还占主 isolate）。
+    final CachedTranscript? cached;
+    try {
+      cached = await cache.read(sessionId).timeout(const Duration(milliseconds: 250));
+    } on TimeoutException {
+      return;
+    }
     if (cached == null || cached.events.isEmpty) return;
     if (!ref.mounted ||
         !identical(client, _client) ||
@@ -1007,6 +1017,7 @@ class ChatController extends Notifier<ChatState> {
             if (event is TurnEndedEvent) {
               if (state.stopping) _endStopping();
               _scheduleCacheSave();
+              ref.read(resourceProbeProvider).sample('turn-end');
             }
             _trackApprovals(event);
             if (event is SessionSnapshotEvent) {
@@ -1019,6 +1030,7 @@ class ChatController extends Notifier<ChatState> {
               if (!_syncReady.isCompleted) _syncReady.complete(true);
               _activateInteraction();
               _scheduleCacheSave();
+              ref.read(resourceProbeProvider).sample('open', foreground: true);
             } else if (changed) {
               _schedule();
             }
@@ -1284,6 +1296,8 @@ class ChatController extends Notifier<ChatState> {
     _moving.removeWhere((_, operation) => !_currentOperation(operation));
     final items = _transcript.items;
     final running = _transcript.running;
+    // 后台且有回合在跑时才需要按住 CPU（见 wake_lock_policy.dart）。
+    ref.read(wakeLockPolicyProvider).setRunning(sessionId, running);
     if (!running) {
       _stopTimeout?.cancel();
       _stoppingOperation = null;

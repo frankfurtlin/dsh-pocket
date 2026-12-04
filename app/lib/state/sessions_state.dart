@@ -11,7 +11,7 @@ import '../companion/companion_state.dart';
 import '../diagnostics/perf_trace.dart';
 import 'session_row_snapshot.dart';
 import 'connection_state.dart';
-import 'notify_state.dart' show chatOnScreenProvider;
+import 'notify_state.dart' show appForegroundProvider, chatOnScreenProvider;
 import 'hosts_state.dart';
 import 'read_list_cache.dart';
 import 'read_list_identity.dart';
@@ -331,6 +331,9 @@ class SessionsController extends AsyncNotifier<List<SessionSummary>> {
         // 让路：有列表读在飞、或用户正在某个会话里，就等下一次机会
         // （事件 edge、回到前台、下拉刷新都会再触发）。
         if (_listsOut > 0) return;
+        // 后台不发：这条刷新只为「校准列表」，回到前台会有 edge 与刷新补上，
+        // 半夜里为它唤醒一次射频不值得。
+        if (!r.read(appForegroundProvider)) return;
         if (r.read(chatOnScreenProvider)) return;
         unawaited(_refresh(afterBuild: false));
       });

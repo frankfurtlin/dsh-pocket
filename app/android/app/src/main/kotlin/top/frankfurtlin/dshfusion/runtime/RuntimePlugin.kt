@@ -139,6 +139,11 @@ class RuntimePlugin :
                     if (error == null) result.success(null) else result.error("install_failed", error.message, null)
                 }
             }
+            "setWakeLock" -> {
+                // 后台 + 有回合在跑时才真的按住 CPU；其它时候让 CPU 睡。
+                DshService.requestWakeLock(call.argument<Boolean>("hold") == true)
+                result.success(null)
+            }
             "start" -> {
                 val env = (call.argument<Map<String, Any?>>("env") ?: emptyMap())
                     .mapNotNull { (k, v) -> v?.toString()?.let { k to it } }.toMap()
