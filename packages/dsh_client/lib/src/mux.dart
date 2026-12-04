@@ -122,6 +122,19 @@ class DshMux {
 
   DshConnectionState _state = DshConnectionState.idle;
   DshMuxLink? _link;
+
+  /// 客户端心跳间隔；App 在后台空闲时调大（见 [setPingInterval]）。
+  Duration? _pingInterval;
+
+  /// 调整心跳间隔：立刻作用到当前链路，之后新建的链路也用这个值。
+  ///
+  /// 只有在「后台且没有活在跑」时才值得调大 —— 主机侧本来就每 2 s 发 ping，
+  /// 客户端这发只影响自己多快发现死链。
+  void setPingInterval(Duration interval) {
+    if (_pingInterval == interval) return;
+    _pingInterval = interval;
+    _link?.setPingInterval(interval);
+  }
   String? _eventsStreamId;
   MuxGeneration? _generation;
   int _generationCounter = 0;
@@ -308,6 +321,7 @@ class DshMux {
       return;
     }
     _link = link;
+    if (_pingInterval case final interval?) link.setPingInterval(interval);
     link.start(
       onFrame: (frame) => _onFrame(link, frame),
       onLost: (failure, cause) {

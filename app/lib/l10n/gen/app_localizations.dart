@@ -5237,90 +5237,6 @@ abstract class L10n {
   /// **'一直显示'**
   String get botsPetAlways;
 
-  /// No description provided for @botsPetOverlayShows.
-  ///
-  /// In zh, this message translates to:
-  /// **'悬浮窗里显示'**
-  String get botsPetOverlayShows;
-
-  /// No description provided for @botsPetOverlayPixel.
-  ///
-  /// In zh, this message translates to:
-  /// **'像素宠物'**
-  String get botsPetOverlayPixel;
-
-  /// No description provided for @botsPetOverlayCompanion.
-  ///
-  /// In zh, this message translates to:
-  /// **'小屋里的她'**
-  String get botsPetOverlayCompanion;
-
-  /// No description provided for @botsPetOverlayCompanionNamed.
-  ///
-  /// In zh, this message translates to:
-  /// **'小屋里的{name}'**
-  String botsPetOverlayCompanionNamed(String name);
-
-  /// No description provided for @botsPetOverlayNoPack.
-  ///
-  /// In zh, this message translates to:
-  /// **'先去伙伴小屋里请一位角色'**
-  String get botsPetOverlayNoPack;
-
-  /// No description provided for @botsPetOverlayPackBroken.
-  ///
-  /// In zh, this message translates to:
-  /// **'角色包不完整，去伙伴小屋里重新导入'**
-  String get botsPetOverlayPackBroken;
-
-  /// No description provided for @botsPetOverlayUnavailable.
-  ///
-  /// In zh, this message translates to:
-  /// **'这台手机暂时请不出她'**
-  String get botsPetOverlayUnavailable;
-
-  /// No description provided for @botsPetOverlayCompanionHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'点一下和她互动，连点两下打开对话。比像素宠物更耗电，熄屏和隐藏时会停下来'**
-  String get botsPetOverlayCompanionHint;
-
-  /// No description provided for @botsPetOverlayLoading.
-  ///
-  /// In zh, this message translates to:
-  /// **'正在请她出来…'**
-  String get botsPetOverlayLoading;
-
-  /// No description provided for @botsPetOverlayFallback.
-  ///
-  /// In zh, this message translates to:
-  /// **'她没能出来，先由像素宠物顶班'**
-  String get botsPetOverlayFallback;
-
-  /// No description provided for @botsPetOverlayFraming.
-  ///
-  /// In zh, this message translates to:
-  /// **'取景'**
-  String get botsPetOverlayFraming;
-
-  /// No description provided for @botsPetOverlayFramingFull.
-  ///
-  /// In zh, this message translates to:
-  /// **'全身'**
-  String get botsPetOverlayFramingFull;
-
-  /// No description provided for @botsPetOverlayFramingHalf.
-  ///
-  /// In zh, this message translates to:
-  /// **'半身'**
-  String get botsPetOverlayFramingHalf;
-
-  /// No description provided for @botsPetOverlayFramingHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'换取景会重新加载她'**
-  String get botsPetOverlayFramingHint;
-
   /// No description provided for @botsPetSwitchDisabled.
   ///
   /// In zh, this message translates to:
@@ -7247,18 +7163,6 @@ abstract class L10n {
   /// **'去设置'**
   String get chatGoToSettings;
 
-  /// No description provided for @chatListeningEllipsis.
-  ///
-  /// In zh, this message translates to:
-  /// **'正在聆听…'**
-  String get chatListeningEllipsis;
-
-  /// No description provided for @chatTranscribingEllipsis.
-  ///
-  /// In zh, this message translates to:
-  /// **'正在转写…'**
-  String get chatTranscribingEllipsis;
-
   /// No description provided for @chatConnectToSend.
   ///
   /// In zh, this message translates to:
@@ -7282,18 +7186,6 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'停止生成'**
   String get chatStopGenerating;
-
-  /// No description provided for @chatVoiceInput.
-  ///
-  /// In zh, this message translates to:
-  /// **'语音输入'**
-  String get chatVoiceInput;
-
-  /// No description provided for @chatStopVoiceInput.
-  ///
-  /// In zh, this message translates to:
-  /// **'停止语音输入'**
-  String get chatStopVoiceInput;
 
   /// No description provided for @chatGoal.
   ///
@@ -7678,54 +7570,6 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'图表已关闭'**
   String get chatChartClosed;
-
-  /// No description provided for @chatVoiceMicrophoneFailed.
-  ///
-  /// In zh, this message translates to:
-  /// **'没能打开麦克风'**
-  String get chatVoiceMicrophoneFailed;
-
-  /// No description provided for @chatVoicePermissionOff.
-  ///
-  /// In zh, this message translates to:
-  /// **'麦克风权限已关闭'**
-  String get chatVoicePermissionOff;
-
-  /// No description provided for @chatVoicePermissionNeeded.
-  ///
-  /// In zh, this message translates to:
-  /// **'需要麦克风权限才能语音输入'**
-  String get chatVoicePermissionNeeded;
-
-  /// No description provided for @chatVoiceNotHeard.
-  ///
-  /// In zh, this message translates to:
-  /// **'没有听清，再说一次'**
-  String get chatVoiceNotHeard;
-
-  /// No description provided for @chatVoiceTranscriptionFailed.
-  ///
-  /// In zh, this message translates to:
-  /// **'没能转写这段语音'**
-  String get chatVoiceTranscriptionFailed;
-
-  /// No description provided for @chatListening.
-  ///
-  /// In zh, this message translates to:
-  /// **'正在聆听'**
-  String get chatListening;
-
-  /// No description provided for @chatTranscribing.
-  ///
-  /// In zh, this message translates to:
-  /// **'正在转写'**
-  String get chatTranscribing;
-
-  /// No description provided for @chatCancelVoiceInput.
-  ///
-  /// In zh, this message translates to:
-  /// **'取消语音输入'**
-  String get chatCancelVoiceInput;
 
   /// No description provided for @chatViewTurnTrace.
   ///
@@ -14052,41 +13896,11 @@ abstract class L10n {
   /// **'只保存在这台手机上，由系统密钥库加密。支持 Ed25519、RSA、ECDSA'**
   String get harmonyKeyStorageHelp;
 
-  /// No description provided for @harmonyVoiceSystemHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'使用系统的语音识别'**
-  String get harmonyVoiceSystemHint;
-
-  /// No description provided for @harmonyVoiceSystemHintChinese.
-  ///
-  /// In zh, this message translates to:
-  /// **'使用系统的语音识别，只认中文'**
-  String get harmonyVoiceSystemHintChinese;
-
-  /// No description provided for @harmonyVoiceAutoHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'系统识别，或下面选的云端转写接口'**
-  String get harmonyVoiceAutoHint;
-
-  /// No description provided for @harmonyVoiceSystemUnavailable.
-  ///
-  /// In zh, this message translates to:
-  /// **'系统语音识别不可用'**
-  String get harmonyVoiceSystemUnavailable;
-
   /// No description provided for @harmonyNetworkRelayOnly.
   ///
   /// In zh, this message translates to:
   /// **'当前版本走 Relay 中继，全程端到端加密。'**
   String get harmonyNetworkRelayOnly;
-
-  /// No description provided for @harmonyNetworkFallbackRelayOnly.
-  ///
-  /// In zh, this message translates to:
-  /// **'当前版本只走 Relay 中继'**
-  String get harmonyNetworkFallbackRelayOnly;
 
   /// No description provided for @harmonyKwAccent.
   ///
@@ -14099,12 +13913,6 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'宠物,小鲸,桌宠,鲸鱼'**
   String get harmonyKwPets;
-
-  /// No description provided for @harmonyKwVoice.
-  ///
-  /// In zh, this message translates to:
-  /// **'语音识别,麦克风,听写,说话,语音'**
-  String get harmonyKwVoice;
 
   /// No description provided for @harmonySaveToFile.
   ///
@@ -15030,18 +14838,6 @@ abstract class L10n {
   /// **'没能打开系统设置。到「设置 → DSH Pocket → 通知」里开启'**
   String get iosNotificationSettingsFailed;
 
-  /// No description provided for @iosVoiceSystemHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'使用系统的语音识别'**
-  String get iosVoiceSystemHint;
-
-  /// No description provided for @iosVoiceAllowSystem.
-  ///
-  /// In zh, this message translates to:
-  /// **'请在系统设置里允许语音识别'**
-  String get iosVoiceAllowSystem;
-
   /// No description provided for @iosPluginsPermissionLocalThirdParty.
   ///
   /// In zh, this message translates to:
@@ -15341,12 +15137,6 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'连不上本机服务。先确认用于本机连接的 LocalDevVPN 已接通、开发者模式已打开，再检查连接。'**
   String get iosPhoneLinkErrorTunnel;
-
-  /// No description provided for @iosSpeechCallEndNoRecognizer.
-  ///
-  /// In zh, this message translates to:
-  /// **'语音通话需要能识别整段录音的方式：设置里的 DeepSeek API Key，或设置 › 语音里的云端转写。iOS 上的系统识别不能整段转写。'**
-  String get iosSpeechCallEndNoRecognizer;
 
   /// No description provided for @iosPhoneLinkErrorPairingRejected.
   ///
@@ -17214,42 +17004,6 @@ abstract class L10n {
   /// **'已保存 {count} 个文件到相册'**
   String mediaSavedFilesCount(int count);
 
-  /// No description provided for @modeSheetTitle.
-  ///
-  /// In zh, this message translates to:
-  /// **'模式'**
-  String get modeSheetTitle;
-
-  /// No description provided for @modeKeyTooltip.
-  ///
-  /// In zh, this message translates to:
-  /// **'切换模式'**
-  String get modeKeyTooltip;
-
-  /// No description provided for @modeWork.
-  ///
-  /// In zh, this message translates to:
-  /// **'工作'**
-  String get modeWork;
-
-  /// No description provided for @modeWorkSubtitle.
-  ///
-  /// In zh, this message translates to:
-  /// **'和 DSH 一起干活'**
-  String get modeWorkSubtitle;
-
-  /// No description provided for @modeCompanionShort.
-  ///
-  /// In zh, this message translates to:
-  /// **'伙伴'**
-  String get modeCompanionShort;
-
-  /// No description provided for @modeStartup.
-  ///
-  /// In zh, this message translates to:
-  /// **'启动时进入'**
-  String get modeStartup;
-
   /// No description provided for @nearbyThisChat.
   ///
   /// In zh, this message translates to:
@@ -17285,12 +17039,6 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'本对话的权限：{name}'**
   String nearbyPermissionPill(String name);
-
-  /// No description provided for @nearbyChange.
-  ///
-  /// In zh, this message translates to:
-  /// **'更换'**
-  String get nearbyChange;
 
   /// No description provided for @perfCopy.
   ///
@@ -17489,30 +17237,6 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'桌宠麦克风随手机本地引擎一起删除了；录音也不会自己送到云端'**
   String get petActionVoiceMissing;
-
-  /// No description provided for @petActionVoiceTitle.
-  ///
-  /// In zh, this message translates to:
-  /// **'语音问一句'**
-  String get petActionVoiceTitle;
-
-  /// No description provided for @petActionVoiceReturn.
-  ///
-  /// In zh, this message translates to:
-  /// **'返回桌宠'**
-  String get petActionVoiceReturn;
-
-  /// No description provided for @petActionVoiceStop.
-  ///
-  /// In zh, this message translates to:
-  /// **'结束录音'**
-  String get petActionVoiceStop;
-
-  /// No description provided for @petActionVoiceStart.
-  ///
-  /// In zh, this message translates to:
-  /// **'开始录音'**
-  String get petActionVoiceStart;
 
   /// No description provided for @phoneDiagnosticsCollecting.
   ///
@@ -19428,18 +19152,6 @@ abstract class L10n {
   /// **'技术详情'**
   String get phoneSelfCheckTechnicalDetails;
 
-  /// No description provided for @phoneLocalOcrSummary.
-  ///
-  /// In zh, this message translates to:
-  /// **'本机识别；结果可发给模型，SDK 会收集使用统计。'**
-  String get phoneLocalOcrSummary;
-
-  /// No description provided for @phoneLocalOcrPrivacyDetails.
-  ///
-  /// In zh, this message translates to:
-  /// **'隐私详情'**
-  String get phoneLocalOcrPrivacyDetails;
-
   /// No description provided for @phoneSelfCheckPartial.
   ///
   /// In zh, this message translates to:
@@ -19631,30 +19343,6 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'任务记录尚未确认，请重试'**
   String get phoneInterruptionActionFailed;
-
-  /// No description provided for @phoneLocalOcrTitle.
-  ///
-  /// In zh, this message translates to:
-  /// **'文字识别'**
-  String get phoneLocalOcrTitle;
-
-  /// No description provided for @phoneLocalOcrUnknown.
-  ///
-  /// In zh, this message translates to:
-  /// **'暂时无法读取本机文字识别设置，请刷新后再试。'**
-  String get phoneLocalOcrUnknown;
-
-  /// No description provided for @phoneLocalOcrDisclosure.
-  ///
-  /// In zh, this message translates to:
-  /// **'识别在本机进行，截图和文字不会发给 Google；Google 的 SDK 会收集机型、应用版本、耗时等使用统计。'**
-  String get phoneLocalOcrDisclosure;
-
-  /// No description provided for @phoneLocalOcrDetails.
-  ///
-  /// In zh, this message translates to:
-  /// **'默认开启。关闭时，文字识别请求不会触发 SDK 加载或初始化；Remote 扫码配对会独立按需初始化共用的 SDK，不会开启文字识别。截图和识别文字可能发送给你配置的模型。关闭后不再开始新的本机文字识别；已经开始的识别可能仍在收尾。关闭不会卸载 SDK，也不承诺清除或停止发送此前积累的 SDK 统计。'**
-  String get phoneLocalOcrDetails;
 
   /// No description provided for @phoneBackgroundParallelTitle.
   ///
@@ -24506,18 +24194,6 @@ abstract class L10n {
   /// **'已连接 · {path} · 端到端加密'**
   String remoteConnectedVia(String path);
 
-  /// No description provided for @remotePathDirect.
-  ///
-  /// In zh, this message translates to:
-  /// **'直连'**
-  String get remotePathDirect;
-
-  /// No description provided for @remotePathTurn.
-  ///
-  /// In zh, this message translates to:
-  /// **'TURN'**
-  String get remotePathTurn;
-
   /// No description provided for @remotePathRelay.
   ///
   /// In zh, this message translates to:
@@ -25242,29 +24918,11 @@ abstract class L10n {
   /// **'{message}（{detail}）'**
   String remoteErrorDetail(String message, String detail);
 
-  /// No description provided for @remotePathLan.
-  ///
-  /// In zh, this message translates to:
-  /// **'LAN 局域网'**
-  String get remotePathLan;
-
-  /// No description provided for @remotePathP2p.
-  ///
-  /// In zh, this message translates to:
-  /// **'P2P 点对点'**
-  String get remotePathP2p;
-
   /// No description provided for @remoteNetworkDetails.
   ///
   /// In zh, this message translates to:
   /// **'网络详情'**
   String get remoteNetworkDetails;
-
-  /// No description provided for @remoteNetworkAutomatic.
-  ///
-  /// In zh, this message translates to:
-  /// **'自动依次尝试 LAN → P2P → TURN → Relay，连接全程端到端加密。'**
-  String get remoteNetworkAutomatic;
 
   /// No description provided for @remoteNetworkCurrentPath.
   ///
@@ -25277,12 +24935,6 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'连接耗时'**
   String get remoteNetworkConnectDuration;
-
-  /// No description provided for @remoteNetworkRoundTripTime.
-  ///
-  /// In zh, this message translates to:
-  /// **'往返延迟（RTT）'**
-  String get remoteNetworkRoundTripTime;
 
   /// No description provided for @remoteNetworkUnmeasured.
   ///
@@ -25301,96 +24953,6 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'{value} 毫秒'**
   String remoteNetworkMilliseconds(int value);
-
-  /// No description provided for @remoteNetworkMeasure.
-  ///
-  /// In zh, this message translates to:
-  /// **'刷新网络信息 / 测量延迟'**
-  String get remoteNetworkMeasure;
-
-  /// No description provided for @remoteNetworkMeasuring.
-  ///
-  /// In zh, this message translates to:
-  /// **'正在测量…'**
-  String get remoteNetworkMeasuring;
-
-  /// No description provided for @remoteNetworkMeasureFailed.
-  ///
-  /// In zh, this message translates to:
-  /// **'暂时无法测量，可以稍后重试'**
-  String get remoteNetworkMeasureFailed;
-
-  /// No description provided for @remoteNetworkDisconnected.
-  ///
-  /// In zh, this message translates to:
-  /// **'连接已断开，重新连接后可测量'**
-  String get remoteNetworkDisconnected;
-
-  /// No description provided for @remoteNetworkFallback.
-  ///
-  /// In zh, this message translates to:
-  /// **'回落原因'**
-  String get remoteNetworkFallback;
-
-  /// No description provided for @remoteNetworkFallbackUnknown.
-  ///
-  /// In zh, this message translates to:
-  /// **'直连未能建立，已自动使用可用路径'**
-  String get remoteNetworkFallbackUnknown;
-
-  /// No description provided for @remoteNetworkFallbackWebrtcUnavailable.
-  ///
-  /// In zh, this message translates to:
-  /// **'设备暂不支持 WebRTC，已使用 Relay 中继'**
-  String get remoteNetworkFallbackWebrtcUnavailable;
-
-  /// No description provided for @remoteNetworkFallbackDirectFailed.
-  ///
-  /// In zh, this message translates to:
-  /// **'LAN / P2P 直连未成功，已自动尝试后续路径'**
-  String get remoteNetworkFallbackDirectFailed;
-
-  /// No description provided for @remoteNetworkFallbackDirectTimeout.
-  ///
-  /// In zh, this message translates to:
-  /// **'LAN / P2P 直连超时，已自动尝试后续路径'**
-  String get remoteNetworkFallbackDirectTimeout;
-
-  /// No description provided for @remoteNetworkFallbackDirectRecentlyFailed.
-  ///
-  /// In zh, this message translates to:
-  /// **'近期直连未成功，本次先使用可用中继'**
-  String get remoteNetworkFallbackDirectRecentlyFailed;
-
-  /// No description provided for @remoteNetworkFallbackTurnUnavailable.
-  ///
-  /// In zh, this message translates to:
-  /// **'TURN 服务暂不可用，已使用 Relay 中继'**
-  String get remoteNetworkFallbackTurnUnavailable;
-
-  /// No description provided for @remoteNetworkFallbackTurnFailed.
-  ///
-  /// In zh, this message translates to:
-  /// **'TURN 未能连接，已使用 Relay 中继'**
-  String get remoteNetworkFallbackTurnFailed;
-
-  /// No description provided for @remoteNetworkFallbackTurnTimeout.
-  ///
-  /// In zh, this message translates to:
-  /// **'TURN 连接超时，已使用 Relay 中继'**
-  String get remoteNetworkFallbackTurnTimeout;
-
-  /// No description provided for @remoteNetworkFallbackPathUnverified.
-  ///
-  /// In zh, this message translates to:
-  /// **'尚未确认 WebRTC 路径类型'**
-  String get remoteNetworkFallbackPathUnverified;
-
-  /// No description provided for @remoteNetworkSnapshotHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'显示最近一次确认的路径与延迟，刷新可重新检测。'**
-  String get remoteNetworkSnapshotHint;
 
   /// No description provided for @remoteNetworkObservedAt.
   ///
@@ -25439,24 +25001,6 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'未能停止分享，链接仍然有效。请重试。'**
   String get remoteHostedStopFailed;
-
-  /// No description provided for @remoteNetworkLocalIpVersion.
-  ///
-  /// In zh, this message translates to:
-  /// **'手机 ICE IP 版本'**
-  String get remoteNetworkLocalIpVersion;
-
-  /// No description provided for @remoteNetworkRemoteIpVersion.
-  ///
-  /// In zh, this message translates to:
-  /// **'主机 ICE IP 版本'**
-  String get remoteNetworkRemoteIpVersion;
-
-  /// No description provided for @remoteNetworkIceProtocol.
-  ///
-  /// In zh, this message translates to:
-  /// **'ICE 协议'**
-  String get remoteNetworkIceProtocol;
 
   /// No description provided for @remoteTransferSettings.
   ///
@@ -25932,12 +25476,6 @@ abstract class L10n {
   /// **'省电,流畅,卡顿,发热,轻量,完整'**
   String get searchKwPerformance;
 
-  /// No description provided for @searchKwVoice.
-  ///
-  /// In zh, this message translates to:
-  /// **'语音识别,麦克风,听写,说话,语音,朗读,语音通话,打电话,TTS,声音'**
-  String get searchKwVoice;
-
   /// No description provided for @searchKwNotifications.
   ///
   /// In zh, this message translates to:
@@ -26207,18 +25745,6 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'宠物显示,显示时机'**
   String get searchKwPetDisplayWhen;
-
-  /// No description provided for @searchKwPetOverlayShows.
-  ///
-  /// In zh, this message translates to:
-  /// **'悬浮伙伴,小屋里的她,像素宠物,Live2D'**
-  String get searchKwPetOverlayShows;
-
-  /// No description provided for @searchKwPetOverlayFraming.
-  ///
-  /// In zh, this message translates to:
-  /// **'取景,全身,半身'**
-  String get searchKwPetOverlayFraming;
 
   /// No description provided for @searchKwWorkshop.
   ///
@@ -28416,89 +27942,11 @@ abstract class L10n {
   /// **'停止朗读'**
   String get speechReadAloudStop;
 
-  /// No description provided for @speechVoiceDeepseek.
-  ///
-  /// In zh, this message translates to:
-  /// **'DeepSeek'**
-  String get speechVoiceDeepseek;
-
-  /// No description provided for @speechVoiceDeepseekHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'登录的 DeepSeek 账号付费；没登录，或账号不能用于语音时，用设置里的 API Key。不用另外配置'**
-  String get speechVoiceDeepseekHint;
-
-  /// No description provided for @speechVoiceDeepseekFooter.
-  ///
-  /// In zh, this message translates to:
-  /// **'按朗读的字数计费，价格见 DeepSeek 开放平台。读出前会去掉代码块、表格和链接地址。'**
-  String get speechVoiceDeepseekFooter;
-
-  /// No description provided for @speechVoiceStella.
-  ///
-  /// In zh, this message translates to:
-  /// **'海星（女声）'**
-  String get speechVoiceStella;
-
-  /// No description provided for @speechVoiceTide.
-  ///
-  /// In zh, this message translates to:
-  /// **'暗潮（男声）'**
-  String get speechVoiceTide;
-
-  /// No description provided for @speechVoiceFollow.
-  ///
-  /// In zh, this message translates to:
-  /// **'跟朗读一样'**
-  String get speechVoiceFollow;
-
-  /// No description provided for @speechVoiceFollowHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'用设置 › 语音里朗读的声音'**
-  String get speechVoiceFollowHint;
-
   /// No description provided for @speechNotSetUp.
   ///
   /// In zh, this message translates to:
   /// **'朗读的声音还没设置好，去设置 › 语音看看'**
   String get speechNotSetUp;
-
-  /// No description provided for @speechNoCredential.
-  ///
-  /// In zh, this message translates to:
-  /// **'先在设置里填 DeepSeek API Key'**
-  String get speechNoCredential;
-
-  /// No description provided for @speechAccountUnusable.
-  ///
-  /// In zh, this message translates to:
-  /// **'已登录的账号在这里付不了 DeepSeek 语音：当前连接的 DSH 版本较旧（更新后就行），或正经 DSH Remote 中继连接。在设置里填 DeepSeek API Key 就能用'**
-  String get speechAccountUnusable;
-
-  /// No description provided for @speechSignIn.
-  ///
-  /// In zh, this message translates to:
-  /// **'DeepSeek 账号用不了语音（可能登录过期，或语音只认 API Key）。重新登录，或在设置里填上 API Key'**
-  String get speechSignIn;
-
-  /// No description provided for @speechUnauthorized.
-  ///
-  /// In zh, this message translates to:
-  /// **'DeepSeek API Key 无效，请在设置里检查'**
-  String get speechUnauthorized;
-
-  /// No description provided for @speechBalance.
-  ///
-  /// In zh, this message translates to:
-  /// **'DeepSeek 余额不足'**
-  String get speechBalance;
-
-  /// No description provided for @speechRateLimited.
-  ///
-  /// In zh, this message translates to:
-  /// **'请求太频繁，稍后再试'**
-  String get speechRateLimited;
 
   /// No description provided for @speechNothingToRead.
   ///
@@ -28506,503 +27954,11 @@ abstract class L10n {
   /// **'这条回复没有可以朗读的文字'**
   String get speechNothingToRead;
 
-  /// No description provided for @speechNotHeard.
-  ///
-  /// In zh, this message translates to:
-  /// **'没听清，再说一次'**
-  String get speechNotHeard;
-
-  /// No description provided for @speechTooLong.
-  ///
-  /// In zh, this message translates to:
-  /// **'录音太长了，分几段说吧'**
-  String get speechTooLong;
-
-  /// No description provided for @speechBusy.
-  ///
-  /// In zh, this message translates to:
-  /// **'语音服务正忙，稍后再试'**
-  String get speechBusy;
-
-  /// No description provided for @speechNetwork.
-  ///
-  /// In zh, this message translates to:
-  /// **'连不上语音服务，请检查网络'**
-  String get speechNetwork;
-
   /// No description provided for @speechReadFailed.
   ///
   /// In zh, this message translates to:
   /// **'朗读失败'**
   String get speechReadFailed;
-
-  /// No description provided for @speechListenFailed.
-  ///
-  /// In zh, this message translates to:
-  /// **'识别失败'**
-  String get speechListenFailed;
-
-  /// No description provided for @speechCloudNotice.
-  ///
-  /// In zh, this message translates to:
-  /// **'语音会发给 DeepSeek 识别（用你的 API Key）。想在本机识别，可以在设置 › 语音里换成「系统」。'**
-  String get speechCloudNotice;
-
-  /// No description provided for @speechCloudNotSetUp.
-  ///
-  /// In zh, this message translates to:
-  /// **'还没设置云端识别服务'**
-  String get speechCloudNotSetUp;
-
-  /// No description provided for @speechCallTile.
-  ///
-  /// In zh, this message translates to:
-  /// **'语音通话'**
-  String get speechCallTile;
-
-  /// No description provided for @speechCallSection.
-  ///
-  /// In zh, this message translates to:
-  /// **'语音通话'**
-  String get speechCallSection;
-
-  /// No description provided for @speechCallFooter.
-  ///
-  /// In zh, this message translates to:
-  /// **'通话时说完一句停一下，就会发出去；回答边写边读。'**
-  String get speechCallFooter;
-
-  /// No description provided for @speechCallBargeIn.
-  ///
-  /// In zh, this message translates to:
-  /// **'插话打断'**
-  String get speechCallBargeIn;
-
-  /// No description provided for @speechCallBargeInHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'AI 说话时你一开口，它先轻下来；「嗯」「对」它接着说，说别的它就停下听你'**
-  String get speechCallBargeInHint;
-
-  /// No description provided for @speechCallSpoken.
-  ///
-  /// In zh, this message translates to:
-  /// **'口语回答'**
-  String get speechCallSpoken;
-
-  /// No description provided for @speechCallSpokenHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'通话的第一条消息会请 AI 简短、口语化地回答'**
-  String get speechCallSpokenHint;
-
-  /// No description provided for @speechCallSpeaker.
-  ///
-  /// In zh, this message translates to:
-  /// **'默认免提'**
-  String get speechCallSpeaker;
-
-  /// No description provided for @speechCallSpeakerHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'接上耳机时总用耳机'**
-  String get speechCallSpeakerHint;
-
-  /// No description provided for @speechCallHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'（这是语音通话，我说的话由语音识别转成文字。请用简短、口语化的中文回答，不要用 Markdown、列表、表格和代码块。）'**
-  String get speechCallHint;
-
-  /// No description provided for @speechCallCutNote.
-  ///
-  /// In zh, this message translates to:
-  /// **'（你说到「{heard}」时我打断了你，后面的我没听到。）'**
-  String speechCallCutNote(String heard);
-
-  /// No description provided for @speechCallCutEarly.
-  ///
-  /// In zh, this message translates to:
-  /// **'（你刚开口我就打断了你，这条回答我没听到。）'**
-  String get speechCallCutEarly;
-
-  /// No description provided for @speechCallCue.
-  ///
-  /// In zh, this message translates to:
-  /// **'思考提示音'**
-  String get speechCallCue;
-
-  /// No description provided for @speechCallCueHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'回答一时没出声时，轻响一声表示还在想'**
-  String get speechCallCueHint;
-
-  /// No description provided for @speechLiveSection.
-  ///
-  /// In zh, this message translates to:
-  /// **'实时字幕'**
-  String get speechLiveSection;
-
-  /// No description provided for @speechLiveName.
-  ///
-  /// In zh, this message translates to:
-  /// **'流式识别模型'**
-  String get speechLiveName;
-
-  /// No description provided for @speechLiveSystemName.
-  ///
-  /// In zh, this message translates to:
-  /// **'系统识别（普通话）'**
-  String get speechLiveSystemName;
-
-  /// No description provided for @speechLiveSystemReadyNote.
-  ///
-  /// In zh, this message translates to:
-  /// **'由鸿蒙系统提供，不用下载模型，通话时自动使用'**
-  String get speechLiveSystemReadyNote;
-
-  /// No description provided for @speechLiveSystemBusy.
-  ///
-  /// In zh, this message translates to:
-  /// **'使用中'**
-  String get speechLiveSystemBusy;
-
-  /// No description provided for @speechLiveSystemBusyNote.
-  ///
-  /// In zh, this message translates to:
-  /// **'语音输入或另一项识别正在用它，用完后点重试'**
-  String get speechLiveSystemBusyNote;
-
-  /// No description provided for @speechLiveSystemFailedNote.
-  ///
-  /// In zh, this message translates to:
-  /// **'这台手机现在用不了系统识别：{reason}'**
-  String speechLiveSystemFailedNote(String reason);
-
-  /// No description provided for @speechLiveSystemFooter.
-  ///
-  /// In zh, this message translates to:
-  /// **'字幕和插话判断由鸿蒙系统识别在手机上完成；发给 AI 的文字仍由上面选的识别方式给出，选了云端识别录音就会上传。'**
-  String get speechLiveSystemFooter;
-
-  /// No description provided for @speechLiveAbsentNote.
-  ///
-  /// In zh, this message translates to:
-  /// **'下载后，通话时一边说一边出字，插话也停得更快。约 {mb}，在手机上运行'**
-  String speechLiveAbsentNote(String mb);
-
-  /// No description provided for @speechLiveReadyNote.
-  ///
-  /// In zh, this message translates to:
-  /// **'已占用 {mb}，通话时自动使用'**
-  String speechLiveReadyNote(String mb);
-
-  /// No description provided for @speechLiveBlocked.
-  ///
-  /// In zh, this message translates to:
-  /// **'已停用'**
-  String get speechLiveBlocked;
-
-  /// No description provided for @speechLiveBlockedNote.
-  ///
-  /// In zh, this message translates to:
-  /// **'在这台手机上运行时出过问题，实时字幕已停用，通话照常。删除后重新下载可以再试。'**
-  String get speechLiveBlockedNote;
-
-  /// No description provided for @speechLiveFooter.
-  ///
-  /// In zh, this message translates to:
-  /// **'字幕和插话判断在手机上完成；发给 AI 的文字仍由上面选的识别方式给出，选了云端识别录音就会上传。'**
-  String get speechLiveFooter;
-
-  /// No description provided for @speechLiveDeleteTitle.
-  ///
-  /// In zh, this message translates to:
-  /// **'删除流式识别模型？'**
-  String get speechLiveDeleteTitle;
-
-  /// No description provided for @speechLiveDeleteBody.
-  ///
-  /// In zh, this message translates to:
-  /// **'删除后通话不再显示实时字幕，随时可以重新下载。'**
-  String get speechLiveDeleteBody;
-
-  /// No description provided for @speechCallStarting.
-  ///
-  /// In zh, this message translates to:
-  /// **'正在接通'**
-  String get speechCallStarting;
-
-  /// No description provided for @speechCallListening.
-  ///
-  /// In zh, this message translates to:
-  /// **'在听'**
-  String get speechCallListening;
-
-  /// No description provided for @speechCallHearing.
-  ///
-  /// In zh, this message translates to:
-  /// **'你在说'**
-  String get speechCallHearing;
-
-  /// No description provided for @speechCallThinking.
-  ///
-  /// In zh, this message translates to:
-  /// **'想一想'**
-  String get speechCallThinking;
-
-  /// No description provided for @speechCallSpeaking.
-  ///
-  /// In zh, this message translates to:
-  /// **'正在说，轻点光球可以跳过'**
-  String get speechCallSpeaking;
-
-  /// No description provided for @speechCallMuted.
-  ///
-  /// In zh, this message translates to:
-  /// **'已静音'**
-  String get speechCallMuted;
-
-  /// No description provided for @speechCallEnded.
-  ///
-  /// In zh, this message translates to:
-  /// **'通话已结束'**
-  String get speechCallEnded;
-
-  /// No description provided for @speechCallEndPermission.
-  ///
-  /// In zh, this message translates to:
-  /// **'没有麦克风权限'**
-  String get speechCallEndPermission;
-
-  /// No description provided for @speechCallEndMicrophone.
-  ///
-  /// In zh, this message translates to:
-  /// **'麦克风被占用或打不开'**
-  String get speechCallEndMicrophone;
-
-  /// No description provided for @speechCallEndNoRecognizer.
-  ///
-  /// In zh, this message translates to:
-  /// **'通话需要能识别整段录音的方式：设置里的 DeepSeek API Key，或设置 › 语音里的云端转写'**
-  String get speechCallEndNoRecognizer;
-
-  /// No description provided for @speechCallEndBackground.
-  ///
-  /// In zh, this message translates to:
-  /// **'切到后台时通话会结束'**
-  String get speechCallEndBackground;
-
-  /// No description provided for @speechCallEndFailed.
-  ///
-  /// In zh, this message translates to:
-  /// **'录音出错，通话已结束'**
-  String get speechCallEndFailed;
-
-  /// No description provided for @speechCallSendFailed.
-  ///
-  /// In zh, this message translates to:
-  /// **'没发出去，再说一次'**
-  String get speechCallSendFailed;
-
-  /// No description provided for @speechCallSkipHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'跳过这段回答'**
-  String get speechCallSkipHint;
-
-  /// No description provided for @speechCallTranscript.
-  ///
-  /// In zh, this message translates to:
-  /// **'字幕'**
-  String get speechCallTranscript;
-
-  /// No description provided for @speechCallTranscriptHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'这次通话的全部字幕'**
-  String get speechCallTranscriptHint;
-
-  /// No description provided for @speechCallTranscriptEmpty.
-  ///
-  /// In zh, this message translates to:
-  /// **'还没开口。你们说的话会一句句记在这里。'**
-  String get speechCallTranscriptEmpty;
-
-  /// No description provided for @speechCallTranscriptCut.
-  ///
-  /// In zh, this message translates to:
-  /// **'你在这里插话'**
-  String get speechCallTranscriptCut;
-
-  /// No description provided for @speechCallMute.
-  ///
-  /// In zh, this message translates to:
-  /// **'静音'**
-  String get speechCallMute;
-
-  /// No description provided for @speechCallUnmute.
-  ///
-  /// In zh, this message translates to:
-  /// **'取消静音'**
-  String get speechCallUnmute;
-
-  /// No description provided for @speechCallHangUp.
-  ///
-  /// In zh, this message translates to:
-  /// **'挂断'**
-  String get speechCallHangUp;
-
-  /// No description provided for @speechCallSpeakerOn.
-  ///
-  /// In zh, this message translates to:
-  /// **'免提'**
-  String get speechCallSpeakerOn;
-
-  /// No description provided for @speechCallEarpiece.
-  ///
-  /// In zh, this message translates to:
-  /// **'听筒'**
-  String get speechCallEarpiece;
-
-  /// No description provided for @speechBackdropTitle.
-  ///
-  /// In zh, this message translates to:
-  /// **'通话背景'**
-  String get speechBackdropTitle;
-
-  /// No description provided for @speechCallSettings.
-  ///
-  /// In zh, this message translates to:
-  /// **'通话设置'**
-  String get speechCallSettings;
-
-  /// No description provided for @speechCallPause.
-  ///
-  /// In zh, this message translates to:
-  /// **'停顿多久算说完'**
-  String get speechCallPause;
-
-  /// No description provided for @speechCallPauseQuick.
-  ///
-  /// In zh, this message translates to:
-  /// **'快'**
-  String get speechCallPauseQuick;
-
-  /// No description provided for @speechCallPauseNormal.
-  ///
-  /// In zh, this message translates to:
-  /// **'适中'**
-  String get speechCallPauseNormal;
-
-  /// No description provided for @speechCallPausePatient.
-  ///
-  /// In zh, this message translates to:
-  /// **'耐心'**
-  String get speechCallPausePatient;
-
-  /// No description provided for @speechCallPauseHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'说话爱停顿、常被她抢话，就选「耐心」；嫌她接得慢，选「快」。'**
-  String get speechCallPauseHint;
-
-  /// No description provided for @speechCallSpeechSection.
-  ///
-  /// In zh, this message translates to:
-  /// **'声音和识别'**
-  String get speechCallSpeechSection;
-
-  /// No description provided for @speechCallSpeechHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'改了从下一句开始生效。'**
-  String get speechCallSpeechHint;
-
-  /// No description provided for @speechBackdropSea.
-  ///
-  /// In zh, this message translates to:
-  /// **'深海'**
-  String get speechBackdropSea;
-
-  /// No description provided for @speechBackdropImage.
-  ///
-  /// In zh, this message translates to:
-  /// **'我的图片'**
-  String get speechBackdropImage;
-
-  /// No description provided for @speechBackdropImagePick.
-  ///
-  /// In zh, this message translates to:
-  /// **'选一张图'**
-  String get speechBackdropImagePick;
-
-  /// No description provided for @speechBackdropCompanion.
-  ///
-  /// In zh, this message translates to:
-  /// **'伙伴'**
-  String get speechBackdropCompanion;
-
-  /// No description provided for @speechBackdropHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'图片会虚化、压暗，字幕看得清。选伙伴时，她会跟着声音说话。'**
-  String get speechBackdropHint;
-
-  /// No description provided for @speechBackdropHintChange.
-  ///
-  /// In zh, this message translates to:
-  /// **'再点一次「我的图片」可以换一张。选伙伴时，她会跟着声音说话。'**
-  String get speechBackdropHintChange;
-
-  /// No description provided for @speechBackdropNoCompanion.
-  ///
-  /// In zh, this message translates to:
-  /// **'先在伙伴小屋里请她住进来，才能把她放进通话里。'**
-  String get speechBackdropNoCompanion;
-
-  /// No description provided for @speechBackdropReplace.
-  ///
-  /// In zh, this message translates to:
-  /// **'换一张图'**
-  String get speechBackdropReplace;
-
-  /// No description provided for @speechBackdropPickFailed.
-  ///
-  /// In zh, this message translates to:
-  /// **'这张图用不了，换一张试试'**
-  String get speechBackdropPickFailed;
-
-  /// No description provided for @speechCallVisual.
-  ///
-  /// In zh, this message translates to:
-  /// **'光效'**
-  String get speechCallVisual;
-
-  /// No description provided for @speechCallVisualRing.
-  ///
-  /// In zh, this message translates to:
-  /// **'光环'**
-  String get speechCallVisualRing;
-
-  /// No description provided for @speechCallVisualMono.
-  ///
-  /// In zh, this message translates to:
-  /// **'细线'**
-  String get speechCallVisualMono;
-
-  /// No description provided for @speechCallVisualGlass.
-  ///
-  /// In zh, this message translates to:
-  /// **'光球'**
-  String get speechCallVisualGlass;
-
-  /// No description provided for @speechInsecure.
-  ///
-  /// In zh, this message translates to:
-  /// **'这个云端服务的地址不是 https，Key 不能这样发出去'**
-  String get speechInsecure;
 
   /// The star prompt's first line. hours is the whole hours of use so far, rounded down; 0 is half an hour (the first ask comes after 30 minutes). The word joiner keeps the ~ on the line of the word before it.
   ///
@@ -32956,12 +31912,6 @@ abstract class L10n {
   /// **'改动卡里长按某个文件，可以复制它的路径'**
   String get viewTipCopyPath;
 
-  /// No description provided for @viewTipCompanion.
-  ///
-  /// In zh, this message translates to:
-  /// **'「伙伴小屋」藏在切换主机的面板里'**
-  String get viewTipCompanion;
-
   /// No description provided for @viewTipAnswerInline.
   ///
   /// In zh, this message translates to:
@@ -34216,246 +33166,6 @@ abstract class L10n {
   /// **'已重置检查计时，下次启动会重新检查'**
   String get updateAutoCheckReset;
 
-  /// No description provided for @voiceSettingsTitle.
-  ///
-  /// In zh, this message translates to:
-  /// **'语音'**
-  String get voiceSettingsTitle;
-
-  /// No description provided for @voiceModeAuto.
-  ///
-  /// In zh, this message translates to:
-  /// **'自动'**
-  String get voiceModeAuto;
-
-  /// No description provided for @voiceModeSystem.
-  ///
-  /// In zh, this message translates to:
-  /// **'系统'**
-  String get voiceModeSystem;
-
-  /// No description provided for @voiceModeAutoHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'系统识别，或下面选的云端转写接口'**
-  String get voiceModeAutoHint;
-
-  /// No description provided for @voiceModeSystemHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'使用手机设置中的识别服务'**
-  String get voiceModeSystemHint;
-
-  /// No description provided for @voiceFallbackStarted.
-  ///
-  /// In zh, this message translates to:
-  /// **'已改用连接主机的识别，请再说一次'**
-  String get voiceFallbackStarted;
-
-  /// No description provided for @voiceChooseSystem.
-  ///
-  /// In zh, this message translates to:
-  /// **'请在系统设置中选择语音识别服务'**
-  String get voiceChooseSystem;
-
-  /// No description provided for @voiceConfigureEngine.
-  ///
-  /// In zh, this message translates to:
-  /// **'请先在设置 › 语音里选择识别方式'**
-  String get voiceConfigureEngine;
-
-  /// No description provided for @voiceConfigureEither.
-  ///
-  /// In zh, this message translates to:
-  /// **'系统识别用不了，可以在设置 › 语音里选云端转写（填服务地址和 Key）'**
-  String get voiceConfigureEither;
-
-  /// No description provided for @voiceErrorNetworkTimeout.
-  ///
-  /// In zh, this message translates to:
-  /// **'语音识别连接超时，请检查网络'**
-  String get voiceErrorNetworkTimeout;
-
-  /// No description provided for @voiceErrorNetwork.
-  ///
-  /// In zh, this message translates to:
-  /// **'语音识别网络连接失败'**
-  String get voiceErrorNetwork;
-
-  /// No description provided for @voiceErrorAudio.
-  ///
-  /// In zh, this message translates to:
-  /// **'语音录音失败，请检查麦克风'**
-  String get voiceErrorAudio;
-
-  /// No description provided for @voiceErrorServer.
-  ///
-  /// In zh, this message translates to:
-  /// **'系统识别服务出错，请稍后再试'**
-  String get voiceErrorServer;
-
-  /// No description provided for @voiceErrorClient.
-  ///
-  /// In zh, this message translates to:
-  /// **'无法启动系统识别，请检查语音服务'**
-  String get voiceErrorClient;
-
-  /// No description provided for @voiceErrorSpeechTimeout.
-  ///
-  /// In zh, this message translates to:
-  /// **'没有听到声音，请再说一次'**
-  String get voiceErrorSpeechTimeout;
-
-  /// No description provided for @voiceErrorNoMatch.
-  ///
-  /// In zh, this message translates to:
-  /// **'没有听清，再说一次'**
-  String get voiceErrorNoMatch;
-
-  /// No description provided for @voiceErrorBusy.
-  ///
-  /// In zh, this message translates to:
-  /// **'系统识别正忙，请稍后再试'**
-  String get voiceErrorBusy;
-
-  /// No description provided for @voiceErrorPermission.
-  ///
-  /// In zh, this message translates to:
-  /// **'需要麦克风权限才能语音输入'**
-  String get voiceErrorPermission;
-
-  /// No description provided for @voiceErrorTooManyRequests.
-  ///
-  /// In zh, this message translates to:
-  /// **'语音识别请求太频繁，请稍后再试'**
-  String get voiceErrorTooManyRequests;
-
-  /// No description provided for @voiceErrorDisconnected.
-  ///
-  /// In zh, this message translates to:
-  /// **'系统识别服务已断开'**
-  String get voiceErrorDisconnected;
-
-  /// No description provided for @voiceErrorLanguageUnsupported.
-  ///
-  /// In zh, this message translates to:
-  /// **'系统识别不支持这种语言'**
-  String get voiceErrorLanguageUnsupported;
-
-  /// No description provided for @voiceErrorLanguageUnavailable.
-  ///
-  /// In zh, this message translates to:
-  /// **'请先在语音服务中下载这种语言'**
-  String get voiceErrorLanguageUnavailable;
-
-  /// No description provided for @voiceErrorSupportCheck.
-  ///
-  /// In zh, this message translates to:
-  /// **'语音服务不支持检查识别能力'**
-  String get voiceErrorSupportCheck;
-
-  /// No description provided for @voiceErrorDownloadEvents.
-  ///
-  /// In zh, this message translates to:
-  /// **'语音服务不支持查询模型下载进度'**
-  String get voiceErrorDownloadEvents;
-
-  /// No description provided for @voiceErrorUnknown.
-  ///
-  /// In zh, this message translates to:
-  /// **'语音服务返回错误 {code}，请更换识别服务'**
-  String voiceErrorUnknown(int code);
-
-  /// No description provided for @voiceSettingsFailed.
-  ///
-  /// In zh, this message translates to:
-  /// **'没能读取语音设置，请重试'**
-  String get voiceSettingsFailed;
-
-  /// No description provided for @voiceModeSection.
-  ///
-  /// In zh, this message translates to:
-  /// **'识别方式'**
-  String get voiceModeSection;
-
-  /// No description provided for @voiceModelAbsent.
-  ///
-  /// In zh, this message translates to:
-  /// **'未下载'**
-  String get voiceModelAbsent;
-
-  /// No description provided for @voiceModelPreparing.
-  ///
-  /// In zh, this message translates to:
-  /// **'正在校验和加载'**
-  String get voiceModelPreparing;
-
-  /// No description provided for @voiceModelReady.
-  ///
-  /// In zh, this message translates to:
-  /// **'已就绪'**
-  String get voiceModelReady;
-
-  /// No description provided for @voiceModelFailed.
-  ///
-  /// In zh, this message translates to:
-  /// **'下载失败'**
-  String get voiceModelFailed;
-
-  /// No description provided for @voiceModelBytes.
-  ///
-  /// In zh, this message translates to:
-  /// **'{done} / {total}'**
-  String voiceModelBytes(String done, String total);
-
-  /// No description provided for @voiceModelDownload.
-  ///
-  /// In zh, this message translates to:
-  /// **'下载'**
-  String get voiceModelDownload;
-
-  /// No description provided for @voiceModelResume.
-  ///
-  /// In zh, this message translates to:
-  /// **'继续下载'**
-  String get voiceModelResume;
-
-  /// No description provided for @voiceModeCloud.
-  ///
-  /// In zh, this message translates to:
-  /// **'其他云端服务'**
-  String get voiceModeCloud;
-
-  /// No description provided for @voiceModeCloudHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'OpenAI 兼容的语音转写接口，例如 Whisper、硅基流动'**
-  String get voiceModeCloudHint;
-
-  /// No description provided for @voiceCloudSection.
-  ///
-  /// In zh, this message translates to:
-  /// **'云端识别服务'**
-  String get voiceCloudSection;
-
-  /// No description provided for @voiceCloudFooter.
-  ///
-  /// In zh, this message translates to:
-  /// **'录音会发给这个服务识别。Key 只存在这台手机上。'**
-  String get voiceCloudFooter;
-
-  /// No description provided for @voiceCloudBaseHelper.
-  ///
-  /// In zh, this message translates to:
-  /// **'填到 /v1 为止，App 会请求 …/audio/transcriptions'**
-  String get voiceCloudBaseHelper;
-
-  /// No description provided for @voiceCloudModelHelper.
-  ///
-  /// In zh, this message translates to:
-  /// **'例如 whisper-1、FunAudioLLM/SenseVoiceSmall'**
-  String get voiceCloudModelHelper;
-
   /// No description provided for @voiceScribeReadFailed.
   ///
   /// In zh, this message translates to:
@@ -35092,12 +33802,6 @@ abstract class L10n {
   /// **'像素宠物'**
   String get workshopKindPet;
 
-  /// No description provided for @workshopKindCompanion.
-  ///
-  /// In zh, this message translates to:
-  /// **'伙伴'**
-  String get workshopKindCompanion;
-
   /// No description provided for @workshopSearchHint.
   ///
   /// In zh, this message translates to:
@@ -35278,12 +33982,6 @@ abstract class L10n {
   /// **'装好了，到宠物页就能换上它。'**
   String get workshopInstallDonePet;
 
-  /// No description provided for @workshopInstallDoneCompanion.
-  ///
-  /// In zh, this message translates to:
-  /// **'装好了，到伙伴小屋就能见到她。'**
-  String get workshopInstallDoneCompanion;
-
   /// No description provided for @workshopInstallDoneRefreshIssue.
   ///
   /// In zh, this message translates to:
@@ -35386,12 +34084,6 @@ abstract class L10n {
   /// **'这个版本的 App 还不认识这类作品。'**
   String get workshopErrorUnsupported;
 
-  /// No description provided for @workshopErrorCompanionOff.
-  ///
-  /// In zh, this message translates to:
-  /// **'伙伴类作品暂时关闭了。'**
-  String get workshopErrorCompanionOff;
-
   /// No description provided for @workshopErrorUploadOff.
   ///
   /// In zh, this message translates to:
@@ -35421,18 +34113,6 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'本机装的版本更新，不会换成旧的。'**
   String get workshopErrorDowngrade;
-
-  /// No description provided for @workshopErrorRuntimeMissing.
-  ///
-  /// In zh, this message translates to:
-  /// **'要先在伙伴小屋里请过一位角色，才能装别的伙伴。'**
-  String get workshopErrorRuntimeMissing;
-
-  /// No description provided for @workshopErrorReadersBusy.
-  ///
-  /// In zh, this message translates to:
-  /// **'她正在用着，先离开伙伴小屋或关掉悬浮窗再试。'**
-  String get workshopErrorReadersBusy;
 
   /// No description provided for @workshopErrorInstallRecord.
   ///
@@ -35733,12 +34413,6 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'工坊里现在找不到它'**
   String get workshopInstalledStatusNotListed;
-
-  /// No description provided for @workshopInstalledStatusCompanionOff.
-  ///
-  /// In zh, this message translates to:
-  /// **'伙伴类作品暂时关闭'**
-  String get workshopInstalledStatusCompanionOff;
 
   /// No description provided for @workshopInstalledStatusRewritten.
   ///
@@ -36358,12 +35032,6 @@ abstract class L10n {
   /// **'选一个要投稿的'**
   String get workshopPublishChooseTitle;
 
-  /// No description provided for @workshopPublishCompanionCurrent.
-  ///
-  /// In zh, this message translates to:
-  /// **'现在的伙伴'**
-  String get workshopPublishCompanionCurrent;
-
   /// No description provided for @workshopPublishSourcesEmptyTitle.
   ///
   /// In zh, this message translates to:
@@ -36417,18 +35085,6 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'没能读出本机的像素宠物。'**
   String get workshopPublishPetsIssue;
-
-  /// No description provided for @workshopPublishCompanionIssue.
-  ///
-  /// In zh, this message translates to:
-  /// **'没能读出本机的伙伴。'**
-  String get workshopPublishCompanionIssue;
-
-  /// No description provided for @workshopPublishNoCompanion.
-  ///
-  /// In zh, this message translates to:
-  /// **'本机还没有伙伴，先到伙伴小屋请一位。'**
-  String get workshopPublishNoCompanion;
 
   /// No description provided for @workshopPublishSectionSource.
   ///
@@ -36832,42 +35488,6 @@ abstract class L10n {
   /// **'用待机动画的第一帧'**
   String get workshopPublishPreviewIdle;
 
-  /// No description provided for @workshopPublishSectionCover.
-  ///
-  /// In zh, this message translates to:
-  /// **'封面（选填）'**
-  String get workshopPublishSectionCover;
-
-  /// No description provided for @workshopPublishCoverPick.
-  ///
-  /// In zh, this message translates to:
-  /// **'选一张封面'**
-  String get workshopPublishCoverPick;
-
-  /// No description provided for @workshopPublishCoverHelper.
-  ///
-  /// In zh, this message translates to:
-  /// **'PNG，每边不超过 512 像素，不超过 2 MB。不选就显示名字的第一个字。'**
-  String get workshopPublishCoverHelper;
-
-  /// No description provided for @workshopPublishCoverChosen.
-  ///
-  /// In zh, this message translates to:
-  /// **'自选封面'**
-  String get workshopPublishCoverChosen;
-
-  /// No description provided for @workshopPublishCoverReplace.
-  ///
-  /// In zh, this message translates to:
-  /// **'换一张'**
-  String get workshopPublishCoverReplace;
-
-  /// No description provided for @workshopPublishCoverRemove.
-  ///
-  /// In zh, this message translates to:
-  /// **'移除'**
-  String get workshopPublishCoverRemove;
-
   /// No description provided for @workshopPublishCoverBadSize.
   ///
   /// In zh, this message translates to:
@@ -36879,18 +35499,6 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'这不是一张完整的 PNG 图片，换一张试试。'**
   String get workshopPublishCoverBadPng;
-
-  /// No description provided for @workshopPublishCoverBadDimensions.
-  ///
-  /// In zh, this message translates to:
-  /// **'这张图太大了，每边最多 512 像素。缩小后再选。'**
-  String get workshopPublishCoverBadDimensions;
-
-  /// No description provided for @workshopPublishCoverUnreadable.
-  ///
-  /// In zh, this message translates to:
-  /// **'没能读出这张图，换一张试试。'**
-  String get workshopPublishCoverUnreadable;
 
   /// No description provided for @workshopPublishReviewPreviewIdle.
   ///

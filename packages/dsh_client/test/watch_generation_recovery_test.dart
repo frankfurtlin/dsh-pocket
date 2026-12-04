@@ -37,6 +37,9 @@ class _Carrier extends DshCarrier {
 }
 
 class _Link implements DshMuxLink {
+  @override
+  void setPingInterval(Duration interval) {}
+
   _Link(this.carrier);
   final _Carrier carrier;
   late DshMuxFrameHandler frame;

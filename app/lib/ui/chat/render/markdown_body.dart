@@ -107,8 +107,12 @@ class MarkdownBody extends StatefulWidget {
   /// many characters, one GptMarkdown each behind its own repaint boundary
   /// ([MarkdownBlockSplit]): new text re-renders and repaints only the last
   /// block, however long the reply. A shorter static text is one GptMarkdown.
+  ///
+  /// 2000 → 1200（2026-12-04）：流式时只有最后一块会重解析，块越小每次窗口
+  /// 里重排的文本越少，代价是长回答多一两个块（各自带一个 RepaintBoundary，
+  /// 实测可忽略）。
   @visibleForTesting
-  static int blockLength = 2000;
+  static int blockLength = 1200;
 
   static final _themes = <String, Expando<GptMarkdownThemeData>>{};
   static final _secondaryThemes = <String, Expando<GptMarkdownThemeData>>{};

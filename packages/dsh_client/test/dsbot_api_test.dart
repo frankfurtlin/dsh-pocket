@@ -664,6 +664,9 @@ class _RelayCarrier extends DshCarrier {
 }
 
 class _RelayLink implements DshMuxLink {
+  @override
+  void setPingInterval(Duration interval) {}
+
   _RelayLink(this.carrier);
 
   final _RelayCarrier carrier;

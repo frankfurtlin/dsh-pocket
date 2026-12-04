@@ -788,6 +788,10 @@ class _TunnelLink implements DshMuxLink {
 
   RemoteRpcClient get _rpc => _session.rpc;
 
+  /// 这条链路自己没有心跳（Relay 的控制帧负责保活），不接客户端心跳调节。
+  @override
+  void setPingInterval(Duration interval) {}
+
   @override
   void start({required DshMuxFrameHandler onFrame, required DshMuxLossHandler onLost}) {
     _onFrame = onFrame;

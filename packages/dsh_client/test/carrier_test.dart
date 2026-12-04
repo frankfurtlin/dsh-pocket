@@ -49,6 +49,9 @@ class _MemoryCarrier extends DshCarrier {
 }
 
 class _MemoryLink implements DshMuxLink {
+  @override
+  void setPingInterval(Duration interval) {}
+
   _MemoryLink(this.carrier);
 
   final _MemoryCarrier carrier;

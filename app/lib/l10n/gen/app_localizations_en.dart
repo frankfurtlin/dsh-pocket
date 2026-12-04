@@ -3147,56 +3147,6 @@ class L10nEn extends L10n {
   String get botsPetAlways => 'Always';
 
   @override
-  String get botsPetOverlayShows => 'Show in the floating window';
-
-  @override
-  String get botsPetOverlayPixel => 'Pixel pet';
-
-  @override
-  String get botsPetOverlayCompanion => 'Room companion';
-
-  @override
-  String botsPetOverlayCompanionNamed(String name) {
-    return '$name from the Room';
-  }
-
-  @override
-  String get botsPetOverlayNoPack =>
-      'Invite a character in the Companion Room first';
-
-  @override
-  String get botsPetOverlayPackBroken =>
-      'The character pack is incomplete. Import it again in the Companion Room';
-
-  @override
-  String get botsPetOverlayUnavailable =>
-      'This phone can\'t show your companion right now';
-
-  @override
-  String get botsPetOverlayCompanionHint =>
-      'Tap to play with her, tap twice to open the chat. Uses more battery than the pixel pet. It stops when the screen is off or the window is hidden';
-
-  @override
-  String get botsPetOverlayLoading => 'Bringing your companion out…';
-
-  @override
-  String get botsPetOverlayFallback =>
-      'Your companion couldn\'t come out. The pixel pet is filling in';
-
-  @override
-  String get botsPetOverlayFraming => 'Framing';
-
-  @override
-  String get botsPetOverlayFramingFull => 'Full body';
-
-  @override
-  String get botsPetOverlayFramingHalf => 'Half body';
-
-  @override
-  String get botsPetOverlayFramingHint =>
-      'Changing the framing reloads the character';
-
-  @override
   String get botsPetSwitchDisabled => 'Switch disabled';
 
   @override
@@ -4295,12 +4245,6 @@ class L10nEn extends L10n {
   String get chatGoToSettings => 'Open settings';
 
   @override
-  String get chatListeningEllipsis => 'Listening…';
-
-  @override
-  String get chatTranscribingEllipsis => 'Transcribing…';
-
-  @override
   String get chatConnectToSend => 'Connect to the engine to send';
 
   @override
@@ -4311,12 +4255,6 @@ class L10nEn extends L10n {
 
   @override
   String get chatStopGenerating => 'Stop generating';
-
-  @override
-  String get chatVoiceInput => 'Voice input';
-
-  @override
-  String get chatStopVoiceInput => 'Stop voice input';
 
   @override
   String get chatGoal => 'Goal';
@@ -4567,31 +4505,6 @@ class L10nEn extends L10n {
 
   @override
   String get chatChartClosed => 'Chart closed';
-
-  @override
-  String get chatVoiceMicrophoneFailed => 'Couldn’t open microphone';
-
-  @override
-  String get chatVoicePermissionOff => 'Microphone access is off';
-
-  @override
-  String get chatVoicePermissionNeeded => 'Voice input needs microphone access';
-
-  @override
-  String get chatVoiceNotHeard => 'Didn’t catch that. Try again.';
-
-  @override
-  String get chatVoiceTranscriptionFailed =>
-      'Couldn’t transcribe this recording';
-
-  @override
-  String get chatListening => 'Listening';
-
-  @override
-  String get chatTranscribing => 'Transcribing';
-
-  @override
-  String get chatCancelVoiceInput => 'Cancel voice input';
 
   @override
   String get chatViewTurnTrace => 'View turn trajectory';
@@ -8556,37 +8469,14 @@ class L10nEn extends L10n {
       'Saved only on this phone, encrypted by the system keystore. Supports Ed25519, RSA and ECDSA.';
 
   @override
-  String get harmonyVoiceSystemHint => 'Uses the system\'s speech recognition';
-
-  @override
-  String get harmonyVoiceSystemHintChinese =>
-      'Uses the system\'s speech recognition, Chinese only';
-
-  @override
-  String get harmonyVoiceAutoHint =>
-      'Uses the phone’s own speech recognition, or the cloud recognizer chosen below';
-
-  @override
-  String get harmonyVoiceSystemUnavailable =>
-      'The system\'s speech recognition isn\'t available';
-
-  @override
   String get harmonyNetworkRelayOnly =>
       'This version goes through the relay, end-to-end encrypted the whole way.';
-
-  @override
-  String get harmonyNetworkFallbackRelayOnly =>
-      'This version only uses the relay';
 
   @override
   String get harmonyKwAccent => 'color,colour,accent,palette';
 
   @override
   String get harmonyKwPets => 'pet,pets,companion,whale';
-
-  @override
-  String get harmonyKwVoice =>
-      'speech recognition,dictation,microphone,mic,voice';
 
   @override
   String get harmonySaveToFile => 'Save to file';
@@ -9173,12 +9063,6 @@ class L10nEn extends L10n {
       'Couldn’t open system settings. Turn on notifications in Settings → DSH Pocket → Notifications.';
 
   @override
-  String get iosVoiceSystemHint => 'Use the system’s speech recognition';
-
-  @override
-  String get iosVoiceAllowSystem => 'Allow speech recognition in Settings';
-
-  @override
   String get iosPluginsPermissionLocalThirdParty =>
       'Plugins run with DSH’s permissions: they can read and write files, run commands, and read API keys. They aren’t restricted by the workspace sandbox. Provided by a third party and not reviewed by DSH.';
 
@@ -9353,10 +9237,6 @@ class L10nEn extends L10n {
   @override
   String get iosPhoneLinkErrorTunnel =>
       'Can\'t reach this phone\'s services. First check that LocalDevVPN is connected and Developer Mode is on, then check the connection again.';
-
-  @override
-  String get iosSpeechCallEndNoRecognizer =>
-      'Voice calls need a recognizer that takes recordings: the DeepSeek API key in Settings, or cloud transcription set up in Settings › Voice. The system service on iOS can\'t transcribe a whole recording.';
 
   @override
   String get iosPhoneLinkErrorPairingRejected =>
@@ -10443,24 +10323,6 @@ class L10nEn extends L10n {
   }
 
   @override
-  String get modeSheetTitle => 'Mode';
-
-  @override
-  String get modeKeyTooltip => 'Switch mode';
-
-  @override
-  String get modeWork => 'Work';
-
-  @override
-  String get modeWorkSubtitle => 'Get things done with DSH';
-
-  @override
-  String get modeCompanionShort => 'Companion';
-
-  @override
-  String get modeStartup => 'Open on launch';
-
-  @override
   String get nearbyThisChat => 'This chat';
 
   @override
@@ -10481,9 +10343,6 @@ class L10nEn extends L10n {
   String nearbyPermissionPill(String name) {
     return 'Permissions for this chat: $name';
   }
-
-  @override
-  String get nearbyChange => 'Change';
 
   @override
   String get perfCopy => 'Copy the timings';
@@ -10594,18 +10453,6 @@ class L10nEn extends L10n {
   @override
   String get petActionVoiceMissing =>
       'The pet\'s microphone went with the on-device engine; recordings never go to the cloud on their own';
-
-  @override
-  String get petActionVoiceTitle => 'Voice for Quick ask';
-
-  @override
-  String get petActionVoiceReturn => 'Back to pet';
-
-  @override
-  String get petActionVoiceStop => 'Finish recording';
-
-  @override
-  String get petActionVoiceStart => 'Record';
 
   @override
   String get phoneDiagnosticsCollecting => 'Collecting…';
@@ -11738,13 +11585,6 @@ class L10nEn extends L10n {
   String get phoneSelfCheckTechnicalDetails => 'Technical details';
 
   @override
-  String get phoneLocalOcrSummary =>
-      'On-device recognition; results may go to your model. The SDK collects usage statistics.';
-
-  @override
-  String get phoneLocalOcrPrivacyDetails => 'Privacy details';
-
-  @override
   String get phoneSelfCheckPartial =>
       'Partial check — only observed items have results';
 
@@ -11952,21 +11792,6 @@ class L10nEn extends L10n {
   @override
   String get phoneInterruptionActionFailed =>
       'Task records are not confirmed yet. Please retry.';
-
-  @override
-  String get phoneLocalOcrTitle => 'Text recognition';
-
-  @override
-  String get phoneLocalOcrUnknown =>
-      'This setting could not be read. Refresh and try again.';
-
-  @override
-  String get phoneLocalOcrDisclosure =>
-      'Recognition runs on this device. Screenshots and text are not sent to Google; Google’s SDK collects usage statistics such as device model, app version and processing time.';
-
-  @override
-  String get phoneLocalOcrDetails =>
-      'Enabled by default. While off, text recognition requests do not trigger SDK loading or initialization. Remote pairing initializes the shared SDK separately when its scanner opens; it does not enable text recognition. Screenshots and recognized text may be sent to your configured model. Turning this off prevents new local recognition; work already started may still finish. It does not uninstall the SDK or promise to clear or stop sending previously accumulated SDK statistics.';
 
   @override
   String get phoneBackgroundParallelTitle => 'Background task limit';
@@ -14998,12 +14823,6 @@ class L10nEn extends L10n {
   }
 
   @override
-  String get remotePathDirect => 'Direct';
-
-  @override
-  String get remotePathTurn => 'TURN';
-
-  @override
   String get remotePathRelay => 'Relay';
 
   @override
@@ -15479,26 +15298,13 @@ class L10nEn extends L10n {
   }
 
   @override
-  String get remotePathLan => 'LAN';
-
-  @override
-  String get remotePathP2p => 'P2P';
-
-  @override
   String get remoteNetworkDetails => 'Network details';
-
-  @override
-  String get remoteNetworkAutomatic =>
-      'Automatically tries LAN → P2P → TURN → Relay, with end-to-end encryption throughout.';
 
   @override
   String get remoteNetworkCurrentPath => 'Current path';
 
   @override
   String get remoteNetworkConnectDuration => 'Connection time';
-
-  @override
-  String get remoteNetworkRoundTripTime => 'Round-trip time (RTT)';
 
   @override
   String get remoteNetworkUnmeasured => 'Not measured';
@@ -15510,62 +15316,6 @@ class L10nEn extends L10n {
   String remoteNetworkMilliseconds(int value) {
     return '$value ms';
   }
-
-  @override
-  String get remoteNetworkMeasure => 'Refresh network / measure latency';
-
-  @override
-  String get remoteNetworkMeasuring => 'Measuring…';
-
-  @override
-  String get remoteNetworkMeasureFailed =>
-      'Couldn’t measure latency. Try again later.';
-
-  @override
-  String get remoteNetworkDisconnected =>
-      'Disconnected. Reconnect to measure latency.';
-
-  @override
-  String get remoteNetworkFallback => 'Fallback reason';
-
-  @override
-  String get remoteNetworkFallbackUnknown =>
-      'A direct connection wasn’t available; an available route was selected automatically.';
-
-  @override
-  String get remoteNetworkFallbackWebrtcUnavailable =>
-      'WebRTC is unavailable on this device; using Relay.';
-
-  @override
-  String get remoteNetworkFallbackDirectFailed =>
-      'LAN / P2P couldn’t connect; tried the next available route.';
-
-  @override
-  String get remoteNetworkFallbackDirectTimeout =>
-      'LAN / P2P timed out; tried the next available route.';
-
-  @override
-  String get remoteNetworkFallbackDirectRecentlyFailed =>
-      'A recent direct attempt failed; using an available relay for this connection.';
-
-  @override
-  String get remoteNetworkFallbackTurnUnavailable =>
-      'TURN is unavailable; using Relay.';
-
-  @override
-  String get remoteNetworkFallbackTurnFailed =>
-      'TURN couldn’t connect; using Relay.';
-
-  @override
-  String get remoteNetworkFallbackTurnTimeout => 'TURN timed out; using Relay.';
-
-  @override
-  String get remoteNetworkFallbackPathUnverified =>
-      'The WebRTC route type hasn’t been confirmed.';
-
-  @override
-  String get remoteNetworkSnapshotHint =>
-      'Shows the last confirmed route and latency. Refresh to check again.';
 
   @override
   String get remoteNetworkObservedAt => 'Last checked';
@@ -15597,15 +15347,6 @@ class L10nEn extends L10n {
   @override
   String get remoteHostedStopFailed =>
       'Couldn’t stop sharing. The link is still active. Please retry.';
-
-  @override
-  String get remoteNetworkLocalIpVersion => 'Phone ICE IP version';
-
-  @override
-  String get remoteNetworkRemoteIpVersion => 'Host ICE IP version';
-
-  @override
-  String get remoteNetworkIceProtocol => 'ICE protocol';
 
   @override
   String get remoteTransferSettings => 'Remote transfer';
@@ -15894,10 +15635,6 @@ class L10nEn extends L10n {
   String get searchKwPerformance => 'battery,smooth,lag,lite,full,speed';
 
   @override
-  String get searchKwVoice =>
-      'speech recognition,dictation,microphone,mic,voice,read aloud,voice call,call,TTS,speech';
-
-  @override
   String get searchKwNotifications => 'alerts,push,banner,sound';
 
   @override
@@ -16037,13 +15774,6 @@ class L10nEn extends L10n {
 
   @override
   String get searchKwPetDisplayWhen => 'pet display,when to show';
-
-  @override
-  String get searchKwPetOverlayShows =>
-      'floating companion,room companion,pixel pet,live2d';
-
-  @override
-  String get searchKwPetOverlayFraming => 'framing,full body,half body';
 
   @override
   String get searchKwWorkshop =>
@@ -17444,336 +17174,14 @@ class L10nEn extends L10n {
   String get speechReadAloudStop => 'Stop reading';
 
   @override
-  String get speechVoiceDeepseek => 'DeepSeek';
-
-  @override
-  String get speechVoiceDeepseekHint =>
-      'Paid by your signed-in DeepSeek account; the API key in Settings when signed out or when the account can\'t pay for speech. Nothing to set up';
-
-  @override
-  String get speechVoiceDeepseekFooter =>
-      'Billed by the number of characters read; see the DeepSeek platform for prices. Code blocks, tables and link addresses are left out.';
-
-  @override
-  String get speechVoiceStella => 'Stella (female)';
-
-  @override
-  String get speechVoiceTide => 'Tide (male)';
-
-  @override
-  String get speechVoiceFollow => 'Same as read aloud';
-
-  @override
-  String get speechVoiceFollowHint => 'The reading voice in Settings › Voice';
-
-  @override
   String get speechNotSetUp =>
       'The reading voice isn\'t set up yet. See Settings › Voice';
-
-  @override
-  String get speechNoCredential => 'Add a DeepSeek API key in Settings first';
-
-  @override
-  String get speechAccountUnusable =>
-      'Your signed-in account can\'t pay for DeepSeek speech here: the DSH you\'re connected to is older (updating fixes it), or you\'re going through DSH Remote. Add a DeepSeek API key in Settings to use it';
-
-  @override
-  String get speechSignIn =>
-      'Your DeepSeek account can\'t pay for speech (sign-in expired, or speech takes only an API key). Sign in again, or add an API key in Settings';
-
-  @override
-  String get speechUnauthorized =>
-      'The DeepSeek API key was refused. Check it in Settings';
-
-  @override
-  String get speechBalance => 'Not enough DeepSeek balance';
-
-  @override
-  String get speechRateLimited => 'Too many requests. Try again shortly';
 
   @override
   String get speechNothingToRead => 'This reply has no text to read';
 
   @override
-  String get speechNotHeard => 'Didn\'t catch that. Say it again';
-
-  @override
-  String get speechTooLong => 'That recording is too long. Try shorter parts';
-
-  @override
-  String get speechBusy => 'The speech service is busy. Try again shortly';
-
-  @override
-  String get speechNetwork =>
-      'Can\'t reach the speech service. Check the network';
-
-  @override
   String get speechReadFailed => 'Couldn\'t read it aloud';
-
-  @override
-  String get speechListenFailed => 'Couldn\'t recognize it';
-
-  @override
-  String get speechCloudNotice =>
-      'Your voice is sent to DeepSeek (paid by your API key). To recognize on the phone, choose the system service in Settings › Voice.';
-
-  @override
-  String get speechCloudNotSetUp => 'No cloud recognition service is set up';
-
-  @override
-  String get speechCallTile => 'Voice call';
-
-  @override
-  String get speechCallSection => 'Voice calls';
-
-  @override
-  String get speechCallFooter =>
-      'In a call, pause after you speak and it is sent; the answer is read while it is written.';
-
-  @override
-  String get speechCallBargeIn => 'Interrupt by speaking';
-
-  @override
-  String get speechCallBargeInHint =>
-      'When you speak over the AI it goes quiet; a “yeah” lets it go on, anything else stops it';
-
-  @override
-  String get speechCallSpoken => 'Spoken answers';
-
-  @override
-  String get speechCallSpokenHint =>
-      'The call\'s first message asks for short, conversational answers';
-
-  @override
-  String get speechCallSpeaker => 'Speakerphone by default';
-
-  @override
-  String get speechCallSpeakerHint => 'Headphones always win when connected';
-
-  @override
-  String get speechCallHint =>
-      '(This is a voice call; what I say comes through speech recognition. Please answer briefly and conversationally, without Markdown, lists, tables or code blocks.)';
-
-  @override
-  String speechCallCutNote(String heard) {
-    return '(I cut you off at “$heard”; I didn\'t hear the rest.)';
-  }
-
-  @override
-  String get speechCallCutEarly =>
-      '(I cut you off before you said anything; I didn\'t hear that answer.)';
-
-  @override
-  String get speechCallCue => 'Thinking sound';
-
-  @override
-  String get speechCallCueHint =>
-      'A soft chime when an answer is slow to start';
-
-  @override
-  String get speechLiveSection => 'Live captions';
-
-  @override
-  String get speechLiveName => 'Streaming recognizer';
-
-  @override
-  String get speechLiveSystemName => 'System recognizer (Mandarin)';
-
-  @override
-  String get speechLiveSystemReadyNote =>
-      'Provided by HarmonyOS, no model to download; calls use it automatically';
-
-  @override
-  String get speechLiveSystemBusy => 'In use';
-
-  @override
-  String get speechLiveSystemBusyNote =>
-      'Voice input or another recognition is using it; tap Retry when it is done';
-
-  @override
-  String speechLiveSystemFailedNote(String reason) {
-    return 'System recognition isn\'t available on this phone now: $reason';
-  }
-
-  @override
-  String get speechLiveSystemFooter =>
-      'Captions and barge-in detection run on the phone through the HarmonyOS recognizer; the text sent to the AI still comes from the recognition chosen above, and a cloud choice uploads the recording.';
-
-  @override
-  String speechLiveAbsentNote(String mb) {
-    return 'Download it and calls show your words as you speak, and stop sooner when you cut in. About $mb; it runs on the phone';
-  }
-
-  @override
-  String speechLiveReadyNote(String mb) {
-    return 'Using $mb. Calls use it automatically';
-  }
-
-  @override
-  String get speechLiveBlocked => 'Off';
-
-  @override
-  String get speechLiveBlockedNote =>
-      'It crashed on this phone, so live captions are off; calls work as before. Delete it and download again to try once more.';
-
-  @override
-  String get speechLiveFooter =>
-      'Captions and cut-ins run on the phone; the text sent to the AI still comes from the recognition chosen above, and cloud recognition uploads the recording.';
-
-  @override
-  String get speechLiveDeleteTitle => 'Delete the streaming recognizer?';
-
-  @override
-  String get speechLiveDeleteBody =>
-      'Calls will stop showing live captions. You can download it again any time.';
-
-  @override
-  String get speechCallStarting => 'Connecting';
-
-  @override
-  String get speechCallListening => 'Listening';
-
-  @override
-  String get speechCallHearing => 'You\'re speaking';
-
-  @override
-  String get speechCallThinking => 'Thinking';
-
-  @override
-  String get speechCallSpeaking => 'Speaking. Tap the light to skip';
-
-  @override
-  String get speechCallMuted => 'Muted';
-
-  @override
-  String get speechCallEnded => 'Call ended';
-
-  @override
-  String get speechCallEndPermission => 'No microphone permission';
-
-  @override
-  String get speechCallEndMicrophone =>
-      'The microphone is busy or can\'t be opened';
-
-  @override
-  String get speechCallEndNoRecognizer =>
-      'A call needs a recognizer that takes recordings: the DeepSeek API key in Settings, or cloud transcription set up in Settings › Voice';
-
-  @override
-  String get speechCallEndBackground =>
-      'Calls end when the app goes to the background';
-
-  @override
-  String get speechCallEndFailed => 'Recording failed; the call has ended';
-
-  @override
-  String get speechCallSendFailed => 'That didn\'t go through. Say it again';
-
-  @override
-  String get speechCallSkipHint => 'Skip this answer';
-
-  @override
-  String get speechCallTranscript => 'Captions';
-
-  @override
-  String get speechCallTranscriptHint => 'Everything said on this call';
-
-  @override
-  String get speechCallTranscriptEmpty =>
-      'Nothing said yet. What you both say is written down here, line by line.';
-
-  @override
-  String get speechCallTranscriptCut => 'You cut in here';
-
-  @override
-  String get speechCallMute => 'Mute';
-
-  @override
-  String get speechCallUnmute => 'Unmute';
-
-  @override
-  String get speechCallHangUp => 'Hang up';
-
-  @override
-  String get speechCallSpeakerOn => 'Speaker';
-
-  @override
-  String get speechCallEarpiece => 'Earpiece';
-
-  @override
-  String get speechBackdropTitle => 'Call background';
-
-  @override
-  String get speechCallSettings => 'Call settings';
-
-  @override
-  String get speechCallPause => 'Pause before she answers';
-
-  @override
-  String get speechCallPauseQuick => 'Short';
-
-  @override
-  String get speechCallPauseNormal => 'Medium';
-
-  @override
-  String get speechCallPausePatient => 'Long';
-
-  @override
-  String get speechCallPauseHint =>
-      'Pick Long if she cuts in while you pause; Short if she feels slow to answer.';
-
-  @override
-  String get speechCallSpeechSection => 'Voice and recognition';
-
-  @override
-  String get speechCallSpeechHint => 'Changes apply from the next sentence.';
-
-  @override
-  String get speechBackdropSea => 'Deep sea';
-
-  @override
-  String get speechBackdropImage => 'My picture';
-
-  @override
-  String get speechBackdropImagePick => 'Pick a picture';
-
-  @override
-  String get speechBackdropCompanion => 'Companion';
-
-  @override
-  String get speechBackdropHint =>
-      'Pictures are softened and darkened so captions stay readable. With your companion, she speaks along with the voice.';
-
-  @override
-  String get speechBackdropHintChange =>
-      'Tap My picture again to change it. With your companion, she speaks along with the voice.';
-
-  @override
-  String get speechBackdropNoCompanion =>
-      'Set her up in the companion room first to bring her into calls.';
-
-  @override
-  String get speechBackdropReplace => 'Change picture';
-
-  @override
-  String get speechBackdropPickFailed =>
-      'That picture can\'t be used. Try another';
-
-  @override
-  String get speechCallVisual => 'Light';
-
-  @override
-  String get speechCallVisualRing => 'Ring';
-
-  @override
-  String get speechCallVisualMono => 'Line';
-
-  @override
-  String get speechCallVisualGlass => 'Orb';
-
-  @override
-  String get speechInsecure =>
-      'That service\'s address isn\'t https; the key can\'t be sent that way';
 
   @override
   String starPromptTitle(int hours) {
@@ -20380,10 +19788,6 @@ class L10nEn extends L10n {
       'Long-press a file in a changes card to copy its path';
 
   @override
-  String get viewTipCompanion =>
-      'The Companion Room lives in the Switch Host sheet';
-
-  @override
   String get viewTipAnswerInline =>
       'When the AI asks you something, just type the answer in the composer';
 
@@ -21289,151 +20693,6 @@ class L10nEn extends L10n {
       'Check clock reset — the next launch checks again';
 
   @override
-  String get voiceSettingsTitle => 'Voice';
-
-  @override
-  String get voiceModeAuto => 'Automatic';
-
-  @override
-  String get voiceModeSystem => 'System';
-
-  @override
-  String get voiceModeAutoHint =>
-      'Uses the phone’s own speech recognition, or the cloud recognizer chosen below';
-
-  @override
-  String get voiceModeSystemHint =>
-      'Use the recognition service selected on this phone';
-
-  @override
-  String get voiceFallbackStarted =>
-      'Switched to the connected host\'s recognition. Please speak again.';
-
-  @override
-  String get voiceChooseSystem =>
-      'Select a speech recognition service in system settings';
-
-  @override
-  String get voiceConfigureEngine =>
-      'Choose a recognition mode in Settings › Voice first';
-
-  @override
-  String get voiceConfigureEither =>
-      'The phone\'s service isn\'t available. Choose cloud transcription in Settings › Voice (service address and key).';
-
-  @override
-  String get voiceErrorNetworkTimeout =>
-      'Speech recognition timed out. Check your connection.';
-
-  @override
-  String get voiceErrorNetwork =>
-      'Speech recognition could not connect to the network';
-
-  @override
-  String get voiceErrorAudio => 'Audio recording failed. Check the microphone.';
-
-  @override
-  String get voiceErrorServer =>
-      'The system speech service failed. Try again later.';
-
-  @override
-  String get voiceErrorClient =>
-      'Could not start system recognition. Check the speech service.';
-
-  @override
-  String get voiceErrorSpeechTimeout =>
-      'No speech was detected. Please speak again.';
-
-  @override
-  String get voiceErrorNoMatch => 'Didn’t catch that. Try again.';
-
-  @override
-  String get voiceErrorBusy =>
-      'The system speech service is busy. Try again later.';
-
-  @override
-  String get voiceErrorPermission => 'Voice input needs microphone access';
-
-  @override
-  String get voiceErrorTooManyRequests =>
-      'Too many speech requests. Try again later.';
-
-  @override
-  String get voiceErrorDisconnected => 'The system speech service disconnected';
-
-  @override
-  String get voiceErrorLanguageUnsupported =>
-      'System recognition does not support this language';
-
-  @override
-  String get voiceErrorLanguageUnavailable =>
-      'Download this language in the speech service first';
-
-  @override
-  String get voiceErrorSupportCheck =>
-      'The speech service cannot check recognition support';
-
-  @override
-  String get voiceErrorDownloadEvents =>
-      'The speech service cannot report model download progress';
-
-  @override
-  String voiceErrorUnknown(int code) {
-    return 'Speech service error $code. Try another recognition service.';
-  }
-
-  @override
-  String get voiceSettingsFailed => 'Couldn’t read speech settings. Try again.';
-
-  @override
-  String get voiceModeSection => 'Recognition';
-
-  @override
-  String get voiceModelAbsent => 'Not downloaded';
-
-  @override
-  String get voiceModelPreparing => 'Checking and loading';
-
-  @override
-  String get voiceModelReady => 'Ready';
-
-  @override
-  String get voiceModelFailed => 'Download failed';
-
-  @override
-  String voiceModelBytes(String done, String total) {
-    return '$done of $total';
-  }
-
-  @override
-  String get voiceModelDownload => 'Download';
-
-  @override
-  String get voiceModelResume => 'Resume';
-
-  @override
-  String get voiceModeCloud => 'Another cloud service';
-
-  @override
-  String get voiceModeCloudHint =>
-      'An OpenAI-compatible transcription API, such as Whisper or SiliconFlow';
-
-  @override
-  String get voiceCloudSection => 'Cloud recognition service';
-
-  @override
-  String get voiceCloudFooter =>
-      'Recordings are sent to this service. The key stays on this phone.';
-
-  @override
-  String get voiceCloudBaseHelper =>
-      'Up to /v1; the app calls …/audio/transcriptions';
-
-  @override
-  String get voiceCloudModelHelper =>
-      'For example whisper-1 or FunAudioLLM/SenseVoiceSmall';
-
-  @override
   String get voiceScribeReadFailed => 'Could not read voice settings. Retry.';
 
   @override
@@ -21786,9 +21045,6 @@ class L10nEn extends L10n {
   String get workshopKindPet => 'Pixel pets';
 
   @override
-  String get workshopKindCompanion => 'Companions';
-
-  @override
   String get workshopSearchHint => 'Search by name or author';
 
   @override
@@ -21896,10 +21152,6 @@ class L10nEn extends L10n {
   String get workshopInstallDonePet => 'Installed. Pick it on the Pets page.';
 
   @override
-  String get workshopInstallDoneCompanion =>
-      'Installed. She\'s in the Companion room.';
-
-  @override
   String get workshopInstallDoneRefreshIssue =>
       'Installed, but the list couldn\'t refresh. Open this page again to see it.';
 
@@ -21964,10 +21216,6 @@ class L10nEn extends L10n {
       'This version of the app doesn\'t know this kind of item.';
 
   @override
-  String get workshopErrorCompanionOff =>
-      'Companion items are turned off for now.';
-
-  @override
   String get workshopErrorUploadOff =>
       'The Workshop isn\'t taking uploads right now.';
 
@@ -21986,14 +21234,6 @@ class L10nEn extends L10n {
   @override
   String get workshopErrorDowngrade =>
       'The version on this phone is newer and won\'t be replaced with an older one.';
-
-  @override
-  String get workshopErrorRuntimeMissing =>
-      'Invite a character in the Companion room first. Then other companions can be installed.';
-
-  @override
-  String get workshopErrorReadersBusy =>
-      'She\'s in use. Leave the Companion room or close the floating window, then try again.';
 
   @override
   String get workshopErrorInstallRecord =>
@@ -22179,10 +21419,6 @@ class L10nEn extends L10n {
   @override
   String get workshopInstalledStatusNotListed =>
       'Not in the Workshop right now';
-
-  @override
-  String get workshopInstalledStatusCompanionOff =>
-      'Companion items are off for now';
 
   @override
   String get workshopInstalledStatusRewritten =>
@@ -22551,9 +21787,6 @@ class L10nEn extends L10n {
   String get workshopPublishChooseTitle => 'Choose what to submit';
 
   @override
-  String get workshopPublishCompanionCurrent => 'Your current companion';
-
-  @override
   String get workshopPublishSourcesEmptyTitle => 'Nothing to submit yet';
 
   @override
@@ -22586,14 +21819,6 @@ class L10nEn extends L10n {
   @override
   String get workshopPublishPetsIssue =>
       'Couldn\'t read the pixel pets on this phone.';
-
-  @override
-  String get workshopPublishCompanionIssue =>
-      'Couldn\'t read the companion on this phone.';
-
-  @override
-  String get workshopPublishNoCompanion =>
-      'There\'s no companion on this phone yet. Invite one in the Companion room first.';
 
   @override
   String get workshopPublishSectionSource => 'What to submit';
@@ -22825,39 +22050,12 @@ class L10nEn extends L10n {
       'The first frame of the idle animation';
 
   @override
-  String get workshopPublishSectionCover => 'Cover (optional)';
-
-  @override
-  String get workshopPublishCoverPick => 'Choose a cover';
-
-  @override
-  String get workshopPublishCoverHelper =>
-      'PNG, up to 512 px a side and 2 MB. Without one, the first letter of the name is shown.';
-
-  @override
-  String get workshopPublishCoverChosen => 'Your cover';
-
-  @override
-  String get workshopPublishCoverReplace => 'Replace';
-
-  @override
-  String get workshopPublishCoverRemove => 'Remove';
-
-  @override
   String get workshopPublishCoverBadSize =>
       'This image is empty or larger than 2 MB. Try another.';
 
   @override
   String get workshopPublishCoverBadPng =>
       'This isn\'t an intact PNG image. Try another.';
-
-  @override
-  String get workshopPublishCoverBadDimensions =>
-      'This image is too large: 512 px a side at most. Shrink it and choose again.';
-
-  @override
-  String get workshopPublishCoverUnreadable =>
-      'Couldn\'t read this image. Try another.';
 
   @override
   String get workshopPublishReviewPreviewIdle => 'First idle frame';

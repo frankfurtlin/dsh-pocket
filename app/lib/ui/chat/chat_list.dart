@@ -13,6 +13,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:super_sliver_list/super_sliver_list.dart';
 
 import '../../diagnostics/perf_trace.dart';
 import '../../l10n/l10n.dart';
@@ -1024,7 +1025,10 @@ class _ChatListState extends ConsumerState<ChatList> with SingleTickerProviderSt
                             hasMore: s.hasMoreHistory,
                           ),
                         ),
-                        SliverList(
+                        // SuperSliverList: 变高度的条目在快速长距离滑动时
+                        // 比 SliverList 稳定（Flutter 的 SliverList 在大量不等高
+                        // 条目上会随滑动距离退化，见 super_sliver_list）。
+                        SuperSliverList(
                           key: _beforeKey,
                           delegate: SliverChildBuilderDelegate(
                             (context, i) => _buildRow(split - 1 - i),
@@ -1039,7 +1043,7 @@ class _ChatListState extends ConsumerState<ChatList> with SingleTickerProviderSt
                             },
                           ),
                         ),
-                        SliverList(
+                        SuperSliverList(
                           key: _centerKey,
                           delegate: SliverChildBuilderDelegate(
                             (context, i) => _buildRow(split + i),

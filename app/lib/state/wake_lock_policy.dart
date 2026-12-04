@@ -21,6 +21,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'connection_state.dart' show activeConnectionProvider;
 import 'notify_state.dart' show appForegroundProvider;
 
 /// 记录「哪些会话在跑」，把前台状态与它合起来决定持不持锁。
@@ -34,6 +35,9 @@ class WakeLockPolicy {
 
   final _running = <Object>{};
   bool? _held;
+
+  /// 在跑状态变了时通知外面（心跳间隔跟着前台/在跑状态走）。
+  void Function()? onChanged;
 
   /// 当前是否应该持锁。
   bool get shouldHold => !_readForeground() && _running.isNotEmpty;
@@ -65,7 +69,14 @@ class WakeLockPolicy {
   }
 }
 
-/// 生产实例：App 在后台且有人跑着才按住 CPU。
+/// 前台（或有活在跑）时的心跳间隔：死链能在一分钟内发现。
+const foregroundPing = Duration(seconds: 15);
+
+/// 后台空闲时的心跳间隔：主机每 2 s 也会 ping，客户端这发只是自己发现死链
+/// 的快慢；待机时把它放大到一分钟，射频唤醒从每小时 240 次降到 60 次。
+const idlePing = Duration(minutes: 1);
+
+/// 生产实例：App 在后台且有人跑着才按住 CPU；心跳间隔跟着同一状态走。
 final wakeLockPolicyProvider = Provider<WakeLockPolicy>((ref) {
   final channel = const MethodChannel('dsh/runtime');
   final policy = WakeLockPolicy(
@@ -75,8 +86,19 @@ final wakeLockPolicyProvider = Provider<WakeLockPolicy>((ref) {
       await channel.invokeMethod<void>('setWakeLock', {'hold': hold});
     },
   );
-  // 切到后台/回到前台都要重算一次。
-  ref.listen(appForegroundProvider, (_, _) => policy.sync());
+
+  void applyPing() {
+    final busy = policy.anyRunning || ref.read(appForegroundProvider);
+    ref.read(activeConnectionProvider).value?.client.mux.setPingInterval(busy ? foregroundPing : idlePing);
+  }
+
+  policy.onChanged = applyPing;
+  // 切到后台/回到前台都要重算一次；换主机/重连后新链路也要套上。
+  ref.listen(appForegroundProvider, (_, _) {
+    policy.sync();
+    applyPing();
+  });
+  ref.listen(activeConnectionProvider, (_, _) => applyPing());
   ref.onDispose(() {
     policy.setRunning(const _Owner(), false);
   });

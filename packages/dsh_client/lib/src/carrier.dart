@@ -107,6 +107,16 @@ abstract class DshMuxLink {
   /// Closes the link. Codes follow WebSocket conventions (1000 normal,
   /// 4000+ client-defined) and are informational for non-WebSocket links.
   Future<void> close(int code, String reason);
+
+  /// Called when the app's need for a prompt dead-link detection changes
+  /// (foreground with work running vs. idle in the background). Links that
+  /// have no heartbeat of their own ignore it.
+  ///
+  /// Why it matters: a 15 s ping wakes the radio 240 times an hour even when
+  /// nothing is happening. The Host already pings every 2 s, so the client's
+  /// own ping only shortens dead-link detection; while the app idles in the
+  /// background that is a trade we do not need to make.
+  void setPingInterval(Duration interval) {}
 }
 
 /// The default carrier: unary `POST /api/<endpoint>` and the
@@ -200,6 +210,9 @@ class _WebSocketMuxLink implements DshMuxLink {
   _WebSocketMuxLink(this._socket, this._tracer, Duration pingInterval) {
     _socket.pingInterval = pingInterval;
   }
+
+  @override
+  void setPingInterval(Duration interval) => _socket.pingInterval = interval;
 
   final WebSocket _socket;
   final DshTracer? _tracer;

@@ -332,8 +332,6 @@
   "phoneCleanupRetryFailed": "The previous background screen is still unconfirmed. Its screen access remains reserved.",
   "phoneSelfCheckTitle": "Check phone control",
   "phoneSelfCheckTechnicalDetails": "Technical details",
-  "phoneLocalOcrSummary": "On-device recognition; results may go to your model. The SDK collects usage statistics.",
-  "phoneLocalOcrPrivacyDetails": "Privacy details",
   "phoneSelfCheckPartial": "Partial check — only observed items have results",
   "phoneSelfCheckScope": "Uses the selected connected channel and a temporary presentation display. App launch, text input, screenshots, OCR and MAIN disturbance are not tested. Cleanup alone does not prove a display was created.",
   "phoneSelfCheckStart": "Start check",
@@ -449,10 +447,6 @@
       }
     }
   },
-  "phoneLocalOcrTitle": "Text recognition",
-  "phoneLocalOcrUnknown": "This setting could not be read. Refresh and try again.",
-  "phoneLocalOcrDisclosure": "Recognition runs on this device. Screenshots and text are not sent to Google; Google’s SDK collects usage statistics such as device model, app version and processing time.",
-  "phoneLocalOcrDetails": "Enabled by default. While off, text recognition requests do not trigger SDK loading or initialization. Remote pairing initializes the shared SDK separately when its scanner opens; it does not enable text recognition. Screenshots and recognized text may be sent to your configured model. Turning this off prevents new local recognition; work already started may still finish. It does not uninstall the SDK or promise to clear or stop sending previously accumulated SDK statistics.",
   "phoneBackgroundParallelTitle": "Background task limit",
   "phoneBackgroundParallelStatus": "Configured: {configured} · Available limit: {effective} · Occupied: {held}",
   "phoneBackgroundParallelDescription": "A lower limit keeps existing tasks. New tasks still wait for apps and the main screen to become available.",

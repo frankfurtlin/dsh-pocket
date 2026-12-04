@@ -25,6 +25,9 @@ class _Carrier extends DshCarrier {
 }
 
 class _Link implements DshMuxLink {
+  @override
+  void setPingInterval(Duration interval) {}
+
   late DshMuxFrameHandler frame;
   String? eventsId;
   final eventsOpened = Completer<void>();

@@ -291,8 +291,6 @@
       }
     }
   },
-  "remotePathDirect": "直连",
-  "remotePathTurn": "TURN",
   "remotePathRelay": "Relay 中继",
   "remoteConnectedSsh": "已连接 · SSH {address}",
   "@remoteConnectedSsh": {
@@ -581,30 +579,12 @@
       }
     }
   },
-  "remotePathLan": "LAN 局域网",
-  "remotePathP2p": "P2P 点对点",
   "remoteNetworkDetails": "网络详情",
-  "remoteNetworkAutomatic": "自动依次尝试 LAN → P2P → TURN → Relay，连接全程端到端加密。",
   "remoteNetworkCurrentPath": "当前路径",
   "remoteNetworkConnectDuration": "连接耗时",
-  "remoteNetworkRoundTripTime": "往返延迟（RTT）",
   "remoteNetworkUnmeasured": "未测量",
   "remoteNetworkUnknownPath": "尚未确认",
   "remoteNetworkMilliseconds": "{value} 毫秒",
-  "remoteNetworkMeasure": "刷新网络信息 / 测量延迟",
-  "remoteNetworkMeasuring": "正在测量…",
-  "remoteNetworkMeasureFailed": "暂时无法测量，可以稍后重试",
-  "remoteNetworkDisconnected": "连接已断开，重新连接后可测量",
-  "remoteNetworkFallback": "回落原因",
-  "remoteNetworkFallbackUnknown": "直连未能建立，已自动使用可用路径",
-  "remoteNetworkFallbackWebrtcUnavailable": "设备暂不支持 WebRTC，已使用 Relay 中继",
-  "remoteNetworkFallbackDirectFailed": "LAN / P2P 直连未成功，已自动尝试后续路径",
-  "remoteNetworkFallbackDirectTimeout": "LAN / P2P 直连超时，已自动尝试后续路径",
-  "remoteNetworkFallbackDirectRecentlyFailed": "近期直连未成功，本次先使用可用中继",
-  "remoteNetworkFallbackTurnUnavailable": "TURN 服务暂不可用，已使用 Relay 中继",
-  "remoteNetworkFallbackTurnFailed": "TURN 未能连接，已使用 Relay 中继",
-  "remoteNetworkFallbackTurnTimeout": "TURN 连接超时，已使用 Relay 中继",
-  "remoteNetworkFallbackPathUnverified": "尚未确认 WebRTC 路径类型",
   "@remoteNetworkMilliseconds": {
     "placeholders": {
       "value": {
@@ -612,7 +592,6 @@
       }
     }
   },
-  "remoteNetworkSnapshotHint": "显示最近一次确认的路径与延迟，刷新可重新检测。",
   "remoteNetworkObservedAt": "最近观测",
   "remoteHostedLoadFailed": "无法读取已保存的分享链接，请重试。",
   "remoteHostedSaveFailed": "分享链接的更改尚未保存，请重试。",
@@ -621,9 +600,6 @@
   "remoteHostedUndoFailed": "无法恢复分享，删除可能已开始。请检查“我的分享链接”。",
   "remoteHostedCreatedUnsaved": "链接已创建，可以复制使用，但尚未保存到本机。请保留链接，并到“我的分享链接”重试保存。",
   "remoteHostedStopFailed": "未能停止分享，链接仍然有效。请重试。",
-  "remoteNetworkLocalIpVersion": "手机 ICE IP 版本",
-  "remoteNetworkRemoteIpVersion": "主机 ICE IP 版本",
-  "remoteNetworkIceProtocol": "ICE 协议",
   "remoteTransferSettings": "远程传输",
   "remoteCompactHistory": "精简历史",
   "remoteErrHistoryModeChanged": "主机已不支持精简历史，请切换到其他主机后再连回来，或重启 App，重新加载历史",

@@ -2836,51 +2836,6 @@ class L10nZh extends L10n {
   String get botsPetAlways => '一直显示';
 
   @override
-  String get botsPetOverlayShows => '悬浮窗里显示';
-
-  @override
-  String get botsPetOverlayPixel => '像素宠物';
-
-  @override
-  String get botsPetOverlayCompanion => '小屋里的她';
-
-  @override
-  String botsPetOverlayCompanionNamed(String name) {
-    return '小屋里的$name';
-  }
-
-  @override
-  String get botsPetOverlayNoPack => '先去伙伴小屋里请一位角色';
-
-  @override
-  String get botsPetOverlayPackBroken => '角色包不完整，去伙伴小屋里重新导入';
-
-  @override
-  String get botsPetOverlayUnavailable => '这台手机暂时请不出她';
-
-  @override
-  String get botsPetOverlayCompanionHint =>
-      '点一下和她互动，连点两下打开对话。比像素宠物更耗电，熄屏和隐藏时会停下来';
-
-  @override
-  String get botsPetOverlayLoading => '正在请她出来…';
-
-  @override
-  String get botsPetOverlayFallback => '她没能出来，先由像素宠物顶班';
-
-  @override
-  String get botsPetOverlayFraming => '取景';
-
-  @override
-  String get botsPetOverlayFramingFull => '全身';
-
-  @override
-  String get botsPetOverlayFramingHalf => '半身';
-
-  @override
-  String get botsPetOverlayFramingHint => '换取景会重新加载她';
-
-  @override
   String get botsPetSwitchDisabled => '开关点不动';
 
   @override
@@ -3918,12 +3873,6 @@ class L10nZh extends L10n {
   String get chatGoToSettings => '去设置';
 
   @override
-  String get chatListeningEllipsis => '正在聆听…';
-
-  @override
-  String get chatTranscribingEllipsis => '正在转写…';
-
-  @override
   String get chatConnectToSend => '连接引擎后即可发送';
 
   @override
@@ -3934,12 +3883,6 @@ class L10nZh extends L10n {
 
   @override
   String get chatStopGenerating => '停止生成';
-
-  @override
-  String get chatVoiceInput => '语音输入';
-
-  @override
-  String get chatStopVoiceInput => '停止语音输入';
 
   @override
   String get chatGoal => '目标';
@@ -4154,30 +4097,6 @@ class L10nZh extends L10n {
 
   @override
   String get chatChartClosed => '图表已关闭';
-
-  @override
-  String get chatVoiceMicrophoneFailed => '没能打开麦克风';
-
-  @override
-  String get chatVoicePermissionOff => '麦克风权限已关闭';
-
-  @override
-  String get chatVoicePermissionNeeded => '需要麦克风权限才能语音输入';
-
-  @override
-  String get chatVoiceNotHeard => '没有听清，再说一次';
-
-  @override
-  String get chatVoiceTranscriptionFailed => '没能转写这段语音';
-
-  @override
-  String get chatListening => '正在聆听';
-
-  @override
-  String get chatTranscribing => '正在转写';
-
-  @override
-  String get chatCancelVoiceInput => '取消语音输入';
 
   @override
   String get chatViewTurnTrace => '查看本轮轨迹';
@@ -7698,31 +7617,13 @@ class L10nZh extends L10n {
   String get harmonyKeyStorageHelp => '只保存在这台手机上，由系统密钥库加密。支持 Ed25519、RSA、ECDSA';
 
   @override
-  String get harmonyVoiceSystemHint => '使用系统的语音识别';
-
-  @override
-  String get harmonyVoiceSystemHintChinese => '使用系统的语音识别，只认中文';
-
-  @override
-  String get harmonyVoiceAutoHint => '系统识别，或下面选的云端转写接口';
-
-  @override
-  String get harmonyVoiceSystemUnavailable => '系统语音识别不可用';
-
-  @override
   String get harmonyNetworkRelayOnly => '当前版本走 Relay 中继，全程端到端加密。';
-
-  @override
-  String get harmonyNetworkFallbackRelayOnly => '当前版本只走 Relay 中继';
 
   @override
   String get harmonyKwAccent => '颜色,主题色,强调色';
 
   @override
   String get harmonyKwPets => '宠物,小鲸,桌宠,鲸鱼';
-
-  @override
-  String get harmonyKwVoice => '语音识别,麦克风,听写,说话,语音';
 
   @override
   String get harmonySaveToFile => '保存到文件';
@@ -8228,12 +8129,6 @@ class L10nZh extends L10n {
       '没能打开系统设置。到「设置 → DSH Pocket → 通知」里开启';
 
   @override
-  String get iosVoiceSystemHint => '使用系统的语音识别';
-
-  @override
-  String get iosVoiceAllowSystem => '请在系统设置里允许语音识别';
-
-  @override
   String get iosPluginsPermissionLocalThirdParty =>
       '插件以 DSH 的权限运行：能读写文件、执行命令、读取 API Key，不受工作区沙箱限制。由第三方提供，DSH 官方未审核。';
 
@@ -8393,10 +8288,6 @@ class L10nZh extends L10n {
   @override
   String get iosPhoneLinkErrorTunnel =>
       '连不上本机服务。先确认用于本机连接的 LocalDevVPN 已接通、开发者模式已打开，再检查连接。';
-
-  @override
-  String get iosSpeechCallEndNoRecognizer =>
-      '语音通话需要能识别整段录音的方式：设置里的 DeepSeek API Key，或设置 › 语音里的云端转写。iOS 上的系统识别不能整段转写。';
 
   @override
   String get iosPhoneLinkErrorPairingRejected => '手机不认这份配对凭据。重新生成一份再导入。';
@@ -9403,24 +9294,6 @@ class L10nZh extends L10n {
   }
 
   @override
-  String get modeSheetTitle => '模式';
-
-  @override
-  String get modeKeyTooltip => '切换模式';
-
-  @override
-  String get modeWork => '工作';
-
-  @override
-  String get modeWorkSubtitle => '和 DSH 一起干活';
-
-  @override
-  String get modeCompanionShort => '伙伴';
-
-  @override
-  String get modeStartup => '启动时进入';
-
-  @override
   String get nearbyThisChat => '本对话';
 
   @override
@@ -9441,9 +9314,6 @@ class L10nZh extends L10n {
   String nearbyPermissionPill(String name) {
     return '本对话的权限：$name';
   }
-
-  @override
-  String get nearbyChange => '更换';
 
   @override
   String get perfCopy => '复制性能数据';
@@ -9544,18 +9414,6 @@ class L10nZh extends L10n {
 
   @override
   String get petActionVoiceMissing => '桌宠麦克风随手机本地引擎一起删除了；录音也不会自己送到云端';
-
-  @override
-  String get petActionVoiceTitle => '语音问一句';
-
-  @override
-  String get petActionVoiceReturn => '返回桌宠';
-
-  @override
-  String get petActionVoiceStop => '结束录音';
-
-  @override
-  String get petActionVoiceStart => '开始录音';
 
   @override
   String get phoneDiagnosticsCollecting => '正在收集…';
@@ -10588,12 +10446,6 @@ class L10nZh extends L10n {
   String get phoneSelfCheckTechnicalDetails => '技术详情';
 
   @override
-  String get phoneLocalOcrSummary => '本机识别；结果可发给模型，SDK 会收集使用统计。';
-
-  @override
-  String get phoneLocalOcrPrivacyDetails => '隐私详情';
-
-  @override
   String get phoneSelfCheckPartial => '部分自检：仅已观察的项目有结果';
 
   @override
@@ -10793,20 +10645,6 @@ class L10nZh extends L10n {
 
   @override
   String get phoneInterruptionActionFailed => '任务记录尚未确认，请重试';
-
-  @override
-  String get phoneLocalOcrTitle => '文字识别';
-
-  @override
-  String get phoneLocalOcrUnknown => '暂时无法读取本机文字识别设置，请刷新后再试。';
-
-  @override
-  String get phoneLocalOcrDisclosure =>
-      '识别在本机进行，截图和文字不会发给 Google；Google 的 SDK 会收集机型、应用版本、耗时等使用统计。';
-
-  @override
-  String get phoneLocalOcrDetails =>
-      '默认开启。关闭时，文字识别请求不会触发 SDK 加载或初始化；Remote 扫码配对会独立按需初始化共用的 SDK，不会开启文字识别。截图和识别文字可能发送给你配置的模型。关闭后不再开始新的本机文字识别；已经开始的识别可能仍在收尾。关闭不会卸载 SDK，也不承诺清除或停止发送此前积累的 SDK 统计。';
 
   @override
   String get phoneBackgroundParallelTitle => '后台任务上限';
@@ -13540,12 +13378,6 @@ class L10nZh extends L10n {
   }
 
   @override
-  String get remotePathDirect => '直连';
-
-  @override
-  String get remotePathTurn => 'TURN';
-
-  @override
   String get remotePathRelay => 'Relay 中继';
 
   @override
@@ -13956,26 +13788,13 @@ class L10nZh extends L10n {
   }
 
   @override
-  String get remotePathLan => 'LAN 局域网';
-
-  @override
-  String get remotePathP2p => 'P2P 点对点';
-
-  @override
   String get remoteNetworkDetails => '网络详情';
-
-  @override
-  String get remoteNetworkAutomatic =>
-      '自动依次尝试 LAN → P2P → TURN → Relay，连接全程端到端加密。';
 
   @override
   String get remoteNetworkCurrentPath => '当前路径';
 
   @override
   String get remoteNetworkConnectDuration => '连接耗时';
-
-  @override
-  String get remoteNetworkRoundTripTime => '往返延迟（RTT）';
 
   @override
   String get remoteNetworkUnmeasured => '未测量';
@@ -13987,52 +13806,6 @@ class L10nZh extends L10n {
   String remoteNetworkMilliseconds(int value) {
     return '$value 毫秒';
   }
-
-  @override
-  String get remoteNetworkMeasure => '刷新网络信息 / 测量延迟';
-
-  @override
-  String get remoteNetworkMeasuring => '正在测量…';
-
-  @override
-  String get remoteNetworkMeasureFailed => '暂时无法测量，可以稍后重试';
-
-  @override
-  String get remoteNetworkDisconnected => '连接已断开，重新连接后可测量';
-
-  @override
-  String get remoteNetworkFallback => '回落原因';
-
-  @override
-  String get remoteNetworkFallbackUnknown => '直连未能建立，已自动使用可用路径';
-
-  @override
-  String get remoteNetworkFallbackWebrtcUnavailable =>
-      '设备暂不支持 WebRTC，已使用 Relay 中继';
-
-  @override
-  String get remoteNetworkFallbackDirectFailed => 'LAN / P2P 直连未成功，已自动尝试后续路径';
-
-  @override
-  String get remoteNetworkFallbackDirectTimeout => 'LAN / P2P 直连超时，已自动尝试后续路径';
-
-  @override
-  String get remoteNetworkFallbackDirectRecentlyFailed => '近期直连未成功，本次先使用可用中继';
-
-  @override
-  String get remoteNetworkFallbackTurnUnavailable => 'TURN 服务暂不可用，已使用 Relay 中继';
-
-  @override
-  String get remoteNetworkFallbackTurnFailed => 'TURN 未能连接，已使用 Relay 中继';
-
-  @override
-  String get remoteNetworkFallbackTurnTimeout => 'TURN 连接超时，已使用 Relay 中继';
-
-  @override
-  String get remoteNetworkFallbackPathUnverified => '尚未确认 WebRTC 路径类型';
-
-  @override
-  String get remoteNetworkSnapshotHint => '显示最近一次确认的路径与延迟，刷新可重新检测。';
 
   @override
   String get remoteNetworkObservedAt => '最近观测';
@@ -14059,15 +13832,6 @@ class L10nZh extends L10n {
 
   @override
   String get remoteHostedStopFailed => '未能停止分享，链接仍然有效。请重试。';
-
-  @override
-  String get remoteNetworkLocalIpVersion => '手机 ICE IP 版本';
-
-  @override
-  String get remoteNetworkRemoteIpVersion => '主机 ICE IP 版本';
-
-  @override
-  String get remoteNetworkIceProtocol => 'ICE 协议';
 
   @override
   String get remoteTransferSettings => '远程传输';
@@ -14321,9 +14085,6 @@ class L10nZh extends L10n {
   String get searchKwPerformance => '省电,流畅,卡顿,发热,轻量,完整';
 
   @override
-  String get searchKwVoice => '语音识别,麦克风,听写,说话,语音,朗读,语音通话,打电话,TTS,声音';
-
-  @override
   String get searchKwNotifications => '提醒,推送,横幅,消息,铃声';
 
   @override
@@ -14458,12 +14219,6 @@ class L10nZh extends L10n {
 
   @override
   String get searchKwPetDisplayWhen => '宠物显示,显示时机';
-
-  @override
-  String get searchKwPetOverlayShows => '悬浮伙伴,小屋里的她,像素宠物,Live2D';
-
-  @override
-  String get searchKwPetOverlayFraming => '取景,全身,半身';
 
   @override
   String get searchKwWorkshop => '工坊,下载宠物,下载伙伴,分享宠物,投稿';
@@ -15685,315 +15440,13 @@ class L10nZh extends L10n {
   String get speechReadAloudStop => '停止朗读';
 
   @override
-  String get speechVoiceDeepseek => 'DeepSeek';
-
-  @override
-  String get speechVoiceDeepseekHint =>
-      '登录的 DeepSeek 账号付费；没登录，或账号不能用于语音时，用设置里的 API Key。不用另外配置';
-
-  @override
-  String get speechVoiceDeepseekFooter =>
-      '按朗读的字数计费，价格见 DeepSeek 开放平台。读出前会去掉代码块、表格和链接地址。';
-
-  @override
-  String get speechVoiceStella => '海星（女声）';
-
-  @override
-  String get speechVoiceTide => '暗潮（男声）';
-
-  @override
-  String get speechVoiceFollow => '跟朗读一样';
-
-  @override
-  String get speechVoiceFollowHint => '用设置 › 语音里朗读的声音';
-
-  @override
   String get speechNotSetUp => '朗读的声音还没设置好，去设置 › 语音看看';
-
-  @override
-  String get speechNoCredential => '先在设置里填 DeepSeek API Key';
-
-  @override
-  String get speechAccountUnusable =>
-      '已登录的账号在这里付不了 DeepSeek 语音：当前连接的 DSH 版本较旧（更新后就行），或正经 DSH Remote 中继连接。在设置里填 DeepSeek API Key 就能用';
-
-  @override
-  String get speechSignIn =>
-      'DeepSeek 账号用不了语音（可能登录过期，或语音只认 API Key）。重新登录，或在设置里填上 API Key';
-
-  @override
-  String get speechUnauthorized => 'DeepSeek API Key 无效，请在设置里检查';
-
-  @override
-  String get speechBalance => 'DeepSeek 余额不足';
-
-  @override
-  String get speechRateLimited => '请求太频繁，稍后再试';
 
   @override
   String get speechNothingToRead => '这条回复没有可以朗读的文字';
 
   @override
-  String get speechNotHeard => '没听清，再说一次';
-
-  @override
-  String get speechTooLong => '录音太长了，分几段说吧';
-
-  @override
-  String get speechBusy => '语音服务正忙，稍后再试';
-
-  @override
-  String get speechNetwork => '连不上语音服务，请检查网络';
-
-  @override
   String get speechReadFailed => '朗读失败';
-
-  @override
-  String get speechListenFailed => '识别失败';
-
-  @override
-  String get speechCloudNotice =>
-      '语音会发给 DeepSeek 识别（用你的 API Key）。想在本机识别，可以在设置 › 语音里换成「系统」。';
-
-  @override
-  String get speechCloudNotSetUp => '还没设置云端识别服务';
-
-  @override
-  String get speechCallTile => '语音通话';
-
-  @override
-  String get speechCallSection => '语音通话';
-
-  @override
-  String get speechCallFooter => '通话时说完一句停一下，就会发出去；回答边写边读。';
-
-  @override
-  String get speechCallBargeIn => '插话打断';
-
-  @override
-  String get speechCallBargeInHint => 'AI 说话时你一开口，它先轻下来；「嗯」「对」它接着说，说别的它就停下听你';
-
-  @override
-  String get speechCallSpoken => '口语回答';
-
-  @override
-  String get speechCallSpokenHint => '通话的第一条消息会请 AI 简短、口语化地回答';
-
-  @override
-  String get speechCallSpeaker => '默认免提';
-
-  @override
-  String get speechCallSpeakerHint => '接上耳机时总用耳机';
-
-  @override
-  String get speechCallHint =>
-      '（这是语音通话，我说的话由语音识别转成文字。请用简短、口语化的中文回答，不要用 Markdown、列表、表格和代码块。）';
-
-  @override
-  String speechCallCutNote(String heard) {
-    return '（你说到「$heard」时我打断了你，后面的我没听到。）';
-  }
-
-  @override
-  String get speechCallCutEarly => '（你刚开口我就打断了你，这条回答我没听到。）';
-
-  @override
-  String get speechCallCue => '思考提示音';
-
-  @override
-  String get speechCallCueHint => '回答一时没出声时，轻响一声表示还在想';
-
-  @override
-  String get speechLiveSection => '实时字幕';
-
-  @override
-  String get speechLiveName => '流式识别模型';
-
-  @override
-  String get speechLiveSystemName => '系统识别（普通话）';
-
-  @override
-  String get speechLiveSystemReadyNote => '由鸿蒙系统提供，不用下载模型，通话时自动使用';
-
-  @override
-  String get speechLiveSystemBusy => '使用中';
-
-  @override
-  String get speechLiveSystemBusyNote => '语音输入或另一项识别正在用它，用完后点重试';
-
-  @override
-  String speechLiveSystemFailedNote(String reason) {
-    return '这台手机现在用不了系统识别：$reason';
-  }
-
-  @override
-  String get speechLiveSystemFooter =>
-      '字幕和插话判断由鸿蒙系统识别在手机上完成；发给 AI 的文字仍由上面选的识别方式给出，选了云端识别录音就会上传。';
-
-  @override
-  String speechLiveAbsentNote(String mb) {
-    return '下载后，通话时一边说一边出字，插话也停得更快。约 $mb，在手机上运行';
-  }
-
-  @override
-  String speechLiveReadyNote(String mb) {
-    return '已占用 $mb，通话时自动使用';
-  }
-
-  @override
-  String get speechLiveBlocked => '已停用';
-
-  @override
-  String get speechLiveBlockedNote => '在这台手机上运行时出过问题，实时字幕已停用，通话照常。删除后重新下载可以再试。';
-
-  @override
-  String get speechLiveFooter =>
-      '字幕和插话判断在手机上完成；发给 AI 的文字仍由上面选的识别方式给出，选了云端识别录音就会上传。';
-
-  @override
-  String get speechLiveDeleteTitle => '删除流式识别模型？';
-
-  @override
-  String get speechLiveDeleteBody => '删除后通话不再显示实时字幕，随时可以重新下载。';
-
-  @override
-  String get speechCallStarting => '正在接通';
-
-  @override
-  String get speechCallListening => '在听';
-
-  @override
-  String get speechCallHearing => '你在说';
-
-  @override
-  String get speechCallThinking => '想一想';
-
-  @override
-  String get speechCallSpeaking => '正在说，轻点光球可以跳过';
-
-  @override
-  String get speechCallMuted => '已静音';
-
-  @override
-  String get speechCallEnded => '通话已结束';
-
-  @override
-  String get speechCallEndPermission => '没有麦克风权限';
-
-  @override
-  String get speechCallEndMicrophone => '麦克风被占用或打不开';
-
-  @override
-  String get speechCallEndNoRecognizer =>
-      '通话需要能识别整段录音的方式：设置里的 DeepSeek API Key，或设置 › 语音里的云端转写';
-
-  @override
-  String get speechCallEndBackground => '切到后台时通话会结束';
-
-  @override
-  String get speechCallEndFailed => '录音出错，通话已结束';
-
-  @override
-  String get speechCallSendFailed => '没发出去，再说一次';
-
-  @override
-  String get speechCallSkipHint => '跳过这段回答';
-
-  @override
-  String get speechCallTranscript => '字幕';
-
-  @override
-  String get speechCallTranscriptHint => '这次通话的全部字幕';
-
-  @override
-  String get speechCallTranscriptEmpty => '还没开口。你们说的话会一句句记在这里。';
-
-  @override
-  String get speechCallTranscriptCut => '你在这里插话';
-
-  @override
-  String get speechCallMute => '静音';
-
-  @override
-  String get speechCallUnmute => '取消静音';
-
-  @override
-  String get speechCallHangUp => '挂断';
-
-  @override
-  String get speechCallSpeakerOn => '免提';
-
-  @override
-  String get speechCallEarpiece => '听筒';
-
-  @override
-  String get speechBackdropTitle => '通话背景';
-
-  @override
-  String get speechCallSettings => '通话设置';
-
-  @override
-  String get speechCallPause => '停顿多久算说完';
-
-  @override
-  String get speechCallPauseQuick => '快';
-
-  @override
-  String get speechCallPauseNormal => '适中';
-
-  @override
-  String get speechCallPausePatient => '耐心';
-
-  @override
-  String get speechCallPauseHint => '说话爱停顿、常被她抢话，就选「耐心」；嫌她接得慢，选「快」。';
-
-  @override
-  String get speechCallSpeechSection => '声音和识别';
-
-  @override
-  String get speechCallSpeechHint => '改了从下一句开始生效。';
-
-  @override
-  String get speechBackdropSea => '深海';
-
-  @override
-  String get speechBackdropImage => '我的图片';
-
-  @override
-  String get speechBackdropImagePick => '选一张图';
-
-  @override
-  String get speechBackdropCompanion => '伙伴';
-
-  @override
-  String get speechBackdropHint => '图片会虚化、压暗，字幕看得清。选伙伴时，她会跟着声音说话。';
-
-  @override
-  String get speechBackdropHintChange => '再点一次「我的图片」可以换一张。选伙伴时，她会跟着声音说话。';
-
-  @override
-  String get speechBackdropNoCompanion => '先在伙伴小屋里请她住进来，才能把她放进通话里。';
-
-  @override
-  String get speechBackdropReplace => '换一张图';
-
-  @override
-  String get speechBackdropPickFailed => '这张图用不了，换一张试试';
-
-  @override
-  String get speechCallVisual => '光效';
-
-  @override
-  String get speechCallVisualRing => '光环';
-
-  @override
-  String get speechCallVisualMono => '细线';
-
-  @override
-  String get speechCallVisualGlass => '光球';
-
-  @override
-  String get speechInsecure => '这个云端服务的地址不是 https，Key 不能这样发出去';
 
   @override
   String starPromptTitle(int hours) {
@@ -18246,9 +17699,6 @@ class L10nZh extends L10n {
   String get viewTipCopyPath => '改动卡里长按某个文件，可以复制它的路径';
 
   @override
-  String get viewTipCompanion => '「伙伴小屋」藏在切换主机的面板里';
-
-  @override
   String get viewTipAnswerInline => 'AI 向你提问时，直接在输入框里打字就是回答';
 
   @override
@@ -19005,131 +18455,6 @@ class L10nZh extends L10n {
   String get updateAutoCheckReset => '已重置检查计时，下次启动会重新检查';
 
   @override
-  String get voiceSettingsTitle => '语音';
-
-  @override
-  String get voiceModeAuto => '自动';
-
-  @override
-  String get voiceModeSystem => '系统';
-
-  @override
-  String get voiceModeAutoHint => '系统识别，或下面选的云端转写接口';
-
-  @override
-  String get voiceModeSystemHint => '使用手机设置中的识别服务';
-
-  @override
-  String get voiceFallbackStarted => '已改用连接主机的识别，请再说一次';
-
-  @override
-  String get voiceChooseSystem => '请在系统设置中选择语音识别服务';
-
-  @override
-  String get voiceConfigureEngine => '请先在设置 › 语音里选择识别方式';
-
-  @override
-  String get voiceConfigureEither => '系统识别用不了，可以在设置 › 语音里选云端转写（填服务地址和 Key）';
-
-  @override
-  String get voiceErrorNetworkTimeout => '语音识别连接超时，请检查网络';
-
-  @override
-  String get voiceErrorNetwork => '语音识别网络连接失败';
-
-  @override
-  String get voiceErrorAudio => '语音录音失败，请检查麦克风';
-
-  @override
-  String get voiceErrorServer => '系统识别服务出错，请稍后再试';
-
-  @override
-  String get voiceErrorClient => '无法启动系统识别，请检查语音服务';
-
-  @override
-  String get voiceErrorSpeechTimeout => '没有听到声音，请再说一次';
-
-  @override
-  String get voiceErrorNoMatch => '没有听清，再说一次';
-
-  @override
-  String get voiceErrorBusy => '系统识别正忙，请稍后再试';
-
-  @override
-  String get voiceErrorPermission => '需要麦克风权限才能语音输入';
-
-  @override
-  String get voiceErrorTooManyRequests => '语音识别请求太频繁，请稍后再试';
-
-  @override
-  String get voiceErrorDisconnected => '系统识别服务已断开';
-
-  @override
-  String get voiceErrorLanguageUnsupported => '系统识别不支持这种语言';
-
-  @override
-  String get voiceErrorLanguageUnavailable => '请先在语音服务中下载这种语言';
-
-  @override
-  String get voiceErrorSupportCheck => '语音服务不支持检查识别能力';
-
-  @override
-  String get voiceErrorDownloadEvents => '语音服务不支持查询模型下载进度';
-
-  @override
-  String voiceErrorUnknown(int code) {
-    return '语音服务返回错误 $code，请更换识别服务';
-  }
-
-  @override
-  String get voiceSettingsFailed => '没能读取语音设置，请重试';
-
-  @override
-  String get voiceModeSection => '识别方式';
-
-  @override
-  String get voiceModelAbsent => '未下载';
-
-  @override
-  String get voiceModelPreparing => '正在校验和加载';
-
-  @override
-  String get voiceModelReady => '已就绪';
-
-  @override
-  String get voiceModelFailed => '下载失败';
-
-  @override
-  String voiceModelBytes(String done, String total) {
-    return '$done / $total';
-  }
-
-  @override
-  String get voiceModelDownload => '下载';
-
-  @override
-  String get voiceModelResume => '继续下载';
-
-  @override
-  String get voiceModeCloud => '其他云端服务';
-
-  @override
-  String get voiceModeCloudHint => 'OpenAI 兼容的语音转写接口，例如 Whisper、硅基流动';
-
-  @override
-  String get voiceCloudSection => '云端识别服务';
-
-  @override
-  String get voiceCloudFooter => '录音会发给这个服务识别。Key 只存在这台手机上。';
-
-  @override
-  String get voiceCloudBaseHelper => '填到 /v1 为止，App 会请求 …/audio/transcriptions';
-
-  @override
-  String get voiceCloudModelHelper =>
-      '例如 whisper-1、FunAudioLLM/SenseVoiceSmall';
-
-  @override
   String get voiceScribeReadFailed => '没能读取语音设置，请重试。';
 
   @override
@@ -19453,9 +18778,6 @@ class L10nZh extends L10n {
   String get workshopKindPet => '像素宠物';
 
   @override
-  String get workshopKindCompanion => '伙伴';
-
-  @override
   String get workshopSearchHint => '搜索名称或作者';
 
   @override
@@ -19559,9 +18881,6 @@ class L10nZh extends L10n {
   String get workshopInstallDonePet => '装好了，到宠物页就能换上它。';
 
   @override
-  String get workshopInstallDoneCompanion => '装好了，到伙伴小屋就能见到她。';
-
-  @override
   String get workshopInstallDoneRefreshIssue => '装好了，但列表没能刷新，重新进来就能看到。';
 
   @override
@@ -19615,9 +18934,6 @@ class L10nZh extends L10n {
   String get workshopErrorUnsupported => '这个版本的 App 还不认识这类作品。';
 
   @override
-  String get workshopErrorCompanionOff => '伙伴类作品暂时关闭了。';
-
-  @override
   String get workshopErrorUploadOff => '工坊暂时不接收投稿。';
 
   @override
@@ -19631,12 +18947,6 @@ class L10nZh extends L10n {
 
   @override
   String get workshopErrorDowngrade => '本机装的版本更新，不会换成旧的。';
-
-  @override
-  String get workshopErrorRuntimeMissing => '要先在伙伴小屋里请过一位角色，才能装别的伙伴。';
-
-  @override
-  String get workshopErrorReadersBusy => '她正在用着，先离开伙伴小屋或关掉悬浮窗再试。';
 
   @override
   String get workshopErrorInstallRecord => '本机的安装记录对不上，没有动它。';
@@ -19797,9 +19107,6 @@ class L10nZh extends L10n {
 
   @override
   String get workshopInstalledStatusNotListed => '工坊里现在找不到它';
-
-  @override
-  String get workshopInstalledStatusCompanionOff => '伙伴类作品暂时关闭';
 
   @override
   String get workshopInstalledStatusRewritten => '和工坊里的同一版本不一致';
@@ -20126,9 +19433,6 @@ class L10nZh extends L10n {
   String get workshopPublishChooseTitle => '选一个要投稿的';
 
   @override
-  String get workshopPublishCompanionCurrent => '现在的伙伴';
-
-  @override
   String get workshopPublishSourcesEmptyTitle => '还没有可以投稿的';
 
   @override
@@ -20155,12 +19459,6 @@ class L10nZh extends L10n {
 
   @override
   String get workshopPublishPetsIssue => '没能读出本机的像素宠物。';
-
-  @override
-  String get workshopPublishCompanionIssue => '没能读出本机的伙伴。';
-
-  @override
-  String get workshopPublishNoCompanion => '本机还没有伙伴，先到伙伴小屋请一位。';
 
   @override
   String get workshopPublishSectionSource => '投稿内容';
@@ -20369,35 +19667,10 @@ class L10nZh extends L10n {
   String get workshopPublishPreviewIdle => '用待机动画的第一帧';
 
   @override
-  String get workshopPublishSectionCover => '封面（选填）';
-
-  @override
-  String get workshopPublishCoverPick => '选一张封面';
-
-  @override
-  String get workshopPublishCoverHelper =>
-      'PNG，每边不超过 512 像素，不超过 2 MB。不选就显示名字的第一个字。';
-
-  @override
-  String get workshopPublishCoverChosen => '自选封面';
-
-  @override
-  String get workshopPublishCoverReplace => '换一张';
-
-  @override
-  String get workshopPublishCoverRemove => '移除';
-
-  @override
   String get workshopPublishCoverBadSize => '这张图是空的或超过 2 MB，换一张试试。';
 
   @override
   String get workshopPublishCoverBadPng => '这不是一张完整的 PNG 图片，换一张试试。';
-
-  @override
-  String get workshopPublishCoverBadDimensions => '这张图太大了，每边最多 512 像素。缩小后再选。';
-
-  @override
-  String get workshopPublishCoverUnreadable => '没能读出这张图，换一张试试。';
 
   @override
   String get workshopPublishReviewPreviewIdle => '待机动画第一帧';

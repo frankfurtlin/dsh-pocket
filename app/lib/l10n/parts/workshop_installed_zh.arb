@@ -10,7 +10,6 @@
   "workshopInstalledStatusWithdrawn": "这个版本已被撤回",
   "workshopInstalledStatusOtherOrigin": "来自别的工坊",
   "workshopInstalledStatusNotListed": "工坊里现在找不到它",
-  "workshopInstalledStatusCompanionOff": "伙伴类作品暂时关闭",
   "workshopInstalledStatusRewritten": "和工坊里的同一版本不一致",
   "workshopInstalledStatusRemoving": "正在卸载…",
   "workshopInstalledStatusRemoveFailed": "没能卸载",
