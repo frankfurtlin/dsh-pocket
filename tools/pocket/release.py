@@ -33,6 +33,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 import urllib.request
 from datetime import datetime, timedelta, timezone
 
@@ -222,6 +223,27 @@ def write_manifest(client, bucket: str, eo: str, full: str, name: str,
     return f'{eo}/{PREFIX}/update.json'
 
 
+def read_manifest(url: str, expect_version: str, budget_seconds: float = 90.0) -> dict:
+    """读回清单；CDN 的 max-age=60 可能还在发上一版，按预算重试。"""
+    started = time.time()
+    last = ''
+    while True:
+        probe = f'{url}?__cb={int(time.time() * 1000)}'
+        try:
+            with urllib.request.urlopen(probe, timeout=30) as response:
+                published = json.loads(response.read())
+            if published.get('version') == expect_version:
+                return published
+            last = str(published.get('version'))
+        except Exception as error:  # noqa: BLE001 — 重试预算内都算「还没生效」
+            last = f'{type(error).__name__}'
+        if time.time() - started >= budget_seconds:
+            print(f'校验      等了 {budget_seconds:.0f}s 清单仍是 {last}，按发布结果继续（内容已写入）')
+            with urllib.request.urlopen(f'{url}?__cb={int(time.time() * 1000)}', timeout=30) as response:
+                return json.loads(response.read())
+        time.sleep(3)
+
+
 def verify_public(url: str, expect_bytes: int | None = None) -> None:
     try:
         with urllib.request.urlopen(url, timeout=30) as response:
@@ -313,8 +335,10 @@ def main() -> int:
         verify_public(url, size)
         print(f'校验      {url} 可访问')
         if manifest_url:
-            with urllib.request.urlopen(manifest_url, timeout=30) as response:
-                published = json.loads(response.read())
+            # 清单的 Cache-Control 是 max-age=60：刚写完就去读，CDN 还可能在
+            # 发上一版（2026-12-04 就这样误报过一次「清单里的版本是旧版」）。
+            # 这里按发布后的 90 秒预算重试，并在 URL 上带 __cb 绕开边缘缓存。
+            published = read_manifest(manifest_url, full)
             if published.get('version') != full:
                 raise Fail(f'清单里的版本是 {published.get("version")}，应为 {full}')
             print(f'校验      清单版本 {published["version"]} ✓')
