@@ -74,13 +74,28 @@ def published_version() -> str:
 
 
 def asset_ready(commit: str) -> bool:
+    """附件能不能下。
+
+    2026-12-04 踩过一次：同一时刻 curl 能拿到、urllib 却一直失败（本机到
+    CNB 边缘节点不止一条路径），于是白等了 10 分钟。这里两种方式都试一次，
+    任一说「有」就算有；真正的完整性由 cnb_fetch_sign.py 校验（首字节必须是
+    `PK`，签名与版本号还有二次校验）。
+    """
     url = ATTACHMENT.format(commit=commit)
     try:
         request = urllib.request.Request(url, headers={'User-Agent': 'dsh-pocket-release/1.0'})
         with urllib.request.urlopen(request, timeout=60) as response:
-            head = response.read(2)
-        return head == b'PK'
+            if response.read(2) == b'PK':
+                return True
     except Exception:  # noqa: BLE001 — 404 = 还没构建完
+        pass
+    try:
+        done = subprocess.run(
+            ['curl', '-s', '-o', '/dev/null', '-w', '%{http_code}', '-L', '--max-time', '60', url],
+            capture_output=True, text=True,
+        )
+        return done.stdout.strip() == '200'
+    except Exception:  # noqa: BLE001 — 没有 curl 就只信上面那条
         return False
 
 
@@ -98,7 +113,11 @@ def main() -> int:
     parser.add_argument('--no-publish', action='store_true', help='只下载+签名，不发布')
     args = parser.parse_args()
 
-    commit = args.commit or head_commit()
+    # 附件地址要 **完整的 40 位 sha**；传短 sha 会一直 404（2026-12-04 白等过一次）。
+    commit = subprocess.run(
+        ['git', '-C', ROOT, 'rev-parse', args.commit or 'HEAD'],
+        capture_output=True, text=True, check=True,
+    ).stdout.strip()
     full = version_of(commit)
     log(f'提交 {commit[:8]} 版本 {full}')
 
