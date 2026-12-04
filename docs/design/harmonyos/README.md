@@ -8,12 +8,9 @@
 | 功能 | 通道 / 组件 | 专题 |
 |---|---|---|
 | 朗读（系统 TTS 与 DeepSeek） | `dsh/speech`（`SpeechPlugin.ets`） | [speech-channel](speech-channel.md)、[speech-pcm](speech-pcm.md) |
-| 语音通话：采集、能量判停、播放与输出路由、静音 | `OhosSpeechCall.ets`、`OhosCallCapture.ets`、`OhosCallRoute.ets` | [speech-call-capture](speech-call-capture.md)、[speech-call-playback](speech-call-playback.md) |
-| 实时字幕（系统流式识别） | `StreamingAsrPlugin.ets`、Dart `voice/live_words_model.dart` | [system-captions](system-captions.md) |
 | 伙伴的声音 | `CompanionVoicePlugin.ets` | [speech-channel](speech-channel.md) |
 | 聊天视频 | `MediaVideoPlugin.ets` | [media-video](media-video.md) |
 | 图片桌面快捷方式 | `PictureShortcutPlugin.ets`（AppGallery Kit） | [picture-shortcut](picture-shortcut.md) |
-| 伙伴桌面卡片 | `CompanionFormAbility`、`widget/pages/CompanionCard.ets` | [companion-widget](companion-widget.md) |
 | 本应用键盘几何诊断、自动故障分析 | `OhosKeyboardLog.ets`、`OhosFaultEvents.ets` | [keyboard-geometry](keyboard-geometry.md)、[diagnostics-channel](diagnostics-channel.md) |
 | Linux 环境（TinyEMU 客体，关闭后需重开 App） | `LinuxControl.ets`、`runtime/ohos/linux/` | [app-linux-control-930](app-linux-control-930.md) |
 
@@ -150,7 +147,6 @@ flowchart TD
 | `dsh/app.scanQrCode` | 扫码配对电脑：Scan Kit 默认界面扫码（系统页面带相册入口），取消返回 null | **UNCOMPILED_HMS**；模块名依据华为文档离线镜像，真实扫码页、取消码与相册识码待设备 |
 | 输入法粘贴 | 39 修复 helper 拒绝/异常路径的 Promise 结算，空值不删除选区 | 主线必须实际采用 prepared HAR；ACL 待项目账号，未加 READ_PASTEBOARD，未接原生 PasteButton fallback |
 | `dsh/usage` | 当前不填造假 OH 事实 | **协议 BLOCKED**；v1 sdk 是 Android level、无 platform，需客户端/服务端共同版本化决定 |
-| `dsh/speech`、`dsh/voice.streamingPcm` | 11-02 时未实现；之后已接上朗读、语音通话和实时字幕，见文首「当前状态」 | 见 [speech-channel](speech-channel.md)、[system-captions](system-captions.md) |
 
 通道行为与状态来源分别见 E03、E06、E11–E21；专题入口见末节。三个公开原生主包的编译结论分别绑定各自最小 Entry；顺序增量合成的共享 Entry 只有源码应用证明，不能直接继承为新的完整组合编译结论。HMS 声明占位的严格 ArkTS 0 错误只检查调用方，不能改写上述四个 **UNCOMPILED_HMS**。[证据表](evidence-20261102.md)
 

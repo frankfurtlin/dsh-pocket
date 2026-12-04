@@ -2,7 +2,7 @@
 
 > 2026-11-08 起草，2026-11-09 扩成完整方案。owner 定的：正则和 HTML 要兼容；不审查，卡由用户自己提供；出于安全考虑的措施都做成默认关的开关；在兼容的基础上，用 agent 做一个更有趣、更好看、互动更丰富的酒馆。
 >
-> 这一份是总纲，细节分三册：[兼容](roleplay-compat.md)、[agent 玩法](roleplay-agent.md)、[界面](roleplay-ui.md)，另有一份[优化排期](roleplay-roadmap.md)。伙伴小屋见 [companion.md](companion.md) 和 [companion-daily.md](companion-daily.md)，管家见 [router.md](router.md)。
+> 这一份是总纲，细节分三册：[兼容](roleplay-compat.md)、[agent 玩法](roleplay-agent.md)、[界面](roleplay-ui.md)，另有一份[优化排期](roleplay-roadmap.md)。伙伴小屋已于 1.7.0 从 App 移除；管家见 [router.md](router.md)。
 
 ## 0. 结论
 
@@ -172,7 +172,7 @@ packages/dsh_tavern（纯 Dart，不依赖 Flutter，Pro）
 
 - 伙伴和酒馆共用 `dsh_tavern` 的卡、世界书、记忆书。伙伴 = 一个长期角色 + Live2D 小屋的外壳；任何卡都能请进小屋，伙伴也能导出成一张卡。
 - 伙伴的亲近度是状态系统的一个特例，规则写在伙伴卡的 `extensions.dshgo.bond` 里。
-- [companion-daily.md](companion-daily.md) 的定时通知，酒馆的异步剧情也用（agent §8）。
+- 定时通知通道（原伙伴小屋的每日推送）已随伙伴小屋在 1.7.0 移除，酒馆的异步剧情改用普通通知（agent §8）。
 - 管家不进酒馆：酒馆里的角色默认碰不到你的 IM 和设备。哪个角色想接管家、用主机的工具，由你在角色设置里打开（走完整模式）。
 
 ## 9. 阶段

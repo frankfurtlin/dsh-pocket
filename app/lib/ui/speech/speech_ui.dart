@@ -10,7 +10,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/l10n.dart';
-import '../../speech/deepseek_speech.dart';
 import '../../speech/read_aloud.dart';
 import '../chat/secret_mask.dart';
 import '../common/brief_notice.dart';
@@ -18,20 +17,7 @@ import '../common/brief_notice.dart';
 /// Why reading aloud failed, in a sentence.
 String speechErrorText(L10n l10n, Object error) => switch (error) {
   ReadAloudNotSetUp() => l10n.speechNotSetUp,
-  DeepSeekSpeechError(:final failure) => switch (failure) {
-    DeepSeekSpeechFailure.noCredential => l10n.speechNoCredential,
-    DeepSeekSpeechFailure.accountUnusable => l10n.speechAccountUnusable,
-    DeepSeekSpeechFailure.signIn => l10n.speechSignIn,
-    DeepSeekSpeechFailure.unauthorized => l10n.speechUnauthorized,
-    DeepSeekSpeechFailure.insufficientBalance => l10n.speechBalance,
-    DeepSeekSpeechFailure.rateLimited => l10n.speechRateLimited,
-    DeepSeekSpeechFailure.rejected => l10n.speechNothingToRead,
-    DeepSeekSpeechFailure.tooLarge => l10n.speechTooLong,
-    DeepSeekSpeechFailure.busy => l10n.speechBusy,
-    DeepSeekSpeechFailure.network => l10n.speechNetwork,
-    DeepSeekSpeechFailure.protocol => l10n.speechReadFailed,
-    DeepSeekSpeechFailure.insecure => l10n.speechInsecure,
-  },
+  ReadAloudNothingToRead() => l10n.speechNothingToRead,
   _ => l10n.speechReadFailed,
 };
 

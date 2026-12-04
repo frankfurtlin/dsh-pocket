@@ -1,4 +1,6 @@
 # HarmonyOS 通话采集、能量判停与 PCM 分流（1303）
+> **状态（2026-12-04，1.7.0）**：App 已移除本地语音输入、语音通话与实时字幕，Dart 侧不再有 `dsh/voice/events`、`voice/live_words_model.dart` 等消费者。本文保留作鸿蒙侧平台实现的历史记录，不代表当前 App 行为。
+
 
 ## 本件结论与证据边界
 

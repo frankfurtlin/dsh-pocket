@@ -124,11 +124,9 @@ class _WorkshopItemSheetState extends ConsumerState<WorkshopItemSheet> {
           context,
           now.refreshError != null
               ? l10n.workshopInstallDoneRefreshIssue
-              : switch (now.entry?.metadata.kind) {
-                  'pet' => l10n.workshopInstallDonePet,
-                  'companion' => l10n.workshopInstallDoneCompanion,
-                  _ => l10n.workshopInstallDone,
-                },
+              : now.entry?.metadata.kind == 'pet'
+              ? l10n.workshopInstallDonePet
+              : l10n.workshopInstallDone,
         );
       case WorkshopInstallPhase.cancelled:
         showBriefNotice(context, l10n.workshopInstallCancelled);

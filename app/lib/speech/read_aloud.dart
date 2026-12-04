@@ -1,17 +1,15 @@
 // 朗读: one reply read aloud at a time, from the button under it (主对话).
 // Tapping the one being read stops it; starting another,
 // sending a message, or leaving the conversation stops it too.
+//
+// The voice is always the phone's own (phone_voice.dart).
 
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../companion/companion_voice.dart';
-import '../companion/companion_voice_source.dart';
-import 'deepseek_speech.dart';
-import 'speech_audio.dart';
+import 'phone_voice.dart';
 import 'speech_out.dart';
-import 'speech_settings.dart';
 
 enum ReadAloudPhase { idle, loading, playing }
 
@@ -50,29 +48,20 @@ class ReadAloudController extends Notifier<ReadAloudState> {
     // Keys and tokens were masked by the caller (readAloudReply).
     final text = speakable(markdown);
     if (text.isEmpty) {
-      onError?.call(const DeepSeekSpeechError(DeepSeekSpeechFailure.rejected));
+      onError?.call(const ReadAloudNothingToRead());
       return;
     }
     state = ReadAloudState(id: messageId, phase: ReadAloudPhase.loading);
     final run = ++_run;
-    // The chosen voice, once the settings have been read (never a guess).
-    final settings = await ref.read(speechVoiceSettingsProvider.notifier).ready();
-    if (run != _run || !ref.mounted) return;
     final speaker = ref.read(speechSpeakerProvider);
-    if (settings.source != CompanionVoiceSource.deepseek && !await speaker.ready(settings)) {
+    if (!await speaker.ready()) {
       if (run != _run || !ref.mounted) return;
       state = const ReadAloudState();
       onError?.call(const ReadAloudNotSetUp());
       return;
     }
     if (run != _run || !ref.mounted) return;
-    final out = speechOutFor(
-      settings,
-      deepseek: ref.read(deepSeekSpeechProvider),
-      audio: ref.read(speechAudioProvider),
-      speaker: speaker,
-      gap: ref.read(deepSeekSpeechGapProvider),
-    );
+    final out = SpeakerOut(speaker);
     _out = out;
     _sub = out.events.listen((event) {
       if (!identical(_out, out)) return;
@@ -121,9 +110,14 @@ class ReadAloudController extends Notifier<ReadAloudState> {
   }
 }
 
-/// The chosen voice isn't filled in (a key, an address).
+/// The phone has no voice to read with (no text-to-speech engine).
 class ReadAloudNotSetUp implements Exception {
   const ReadAloudNotSetUp();
+}
+
+/// There is nothing in the reply to say (only code, links or symbols).
+class ReadAloudNothingToRead implements Exception {
+  const ReadAloudNothingToRead();
 }
 
 final readAloudProvider = NotifierProvider<ReadAloudController, ReadAloudState>(ReadAloudController.new);

@@ -158,7 +158,6 @@ DS Bot 的 NOTICE 原文附在文末。
 | `lib/src/util/bytes.dart` | `packages/protocol/src/wire-json.ts`（拒绝重复字段）、`packages/protocol/src/index.ts`（规范 Base64URL） |
 | `test/fixtures/noise-ik.json` | `fixtures/crypto/v1/noise-ik.json`（原样复制） |
 | `test/fixtures/protocol-v1/` | `fixtures/protocol/v1`（原样复制） |
-| `tool/e2e/patch-webrtc.mjs` | 不复制代码：在 E2E 时改写上游 `apps/server/src/gateway.ts`，按托管 Server 的行为打开 WebRTC 协商与 signaling 转发 |
 
 ### Libraries.dev（MIT）
 

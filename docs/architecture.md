@@ -160,7 +160,7 @@ HomeShell = [ChatScreen] + [SessionsDrawer 左] + [QuickPanel 右] + [SystemEntr
 | `phone/` | 手机操控 Dart 端（通道/审批/自检/技能录放） | `phone_channel.dart`、`phone_approval.dart` |
 | `diagnostics/` | 诊断快照/zip/脱敏/发布 | `diagnostics_bundle.dart`、`diagnostics_publish.dart` |
 | `share_code/` `share_hosted/` | 分享码/对话导出（打码）；加密托管链接 | `conversation_redact.dart`、`hosted_client.dart` |
-| `remote/` | 远程 UI 侧：链路状态、网络监测、WebRTC peer、SSH 转发 | `relay/webrtc_peer.dart`、`ssh/local_forward.dart` |
+| `remote/` | 远程 UI 侧：链路状态、网络监测、WebRTC peer、SSH 转发 | `relay/relay_backend.dart`、`ssh/local_forward.dart` |
 | `tavern/` `companion/` `pets/` | 酒馆逻辑、伙伴小屋、桌宠 overlay 桥 | 各自 `*_state.dart`/`*_bridge.dart` |
 | `links/` `launch/` `notify/` `voice/` `usage/` `performance/` `wallpaper/` `forum/` `workshop/` | 深链、开屏、通知、语音、用量、性能、壁纸、论坛、工坊 | 各自通道/服务 |
 | `dev/` | 开发探针入口（不进发行包） | `runtime_probe_main.dart` 等 |
@@ -211,7 +211,7 @@ Android/iOS 后台执行的机制、系统回收恢复和三方方案取舍见 [
 ### 3.3 手机操控（`.../phone/`）
 
 `McpServer`/`PhonePlugin`（`dsh/phone` 通道）→ `PhoneCore`/`PhoneTasks`（任务状态机）→
-`SafetyGate`（最终审批门）→ 执行器：`a11y/`（无障碍读屏与操作、OCR、浮层、受保护页面）、
+`SafetyGate`（最终审批门）→ 执行器：`a11y/`（无障碍读屏与操作（UI 树 + 截图；本地 OCR 已于 1.7.0 移除）、浮层、受保护页面）、
 `background/`（不打扰模式特权虚拟屏/Shizuku/ADB）、`shell/`（Android shell 会话）。
 技能录放在 `phone/skills/`；自检在 `phone/selfcheck/`。
 手机工具与提示词由 Kotlin 侧注入：`PhoneGuest.kt` 启动时往 rootfs 写 `/opt/dsh-app/phone/{relay.cjs,phone.patch.yml}`，用 `--patch` 挂上 `@deepseek-ai/dsh-mcp-client`（serverName=phone）；`PhoneToolCatalog.kt` 定义固定工具集；`GuestSetup.kt` 把 `PhoneGuest.AGENTS_SECTION` 写进 `$DSH_HOME/AGENTS.md`。`dsh-pocket-bridge/lib/native/` 只实现原生插件协议（contributions/views/stream/invoke），与手机工具无关。

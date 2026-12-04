@@ -23,7 +23,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../l10n/l10n.dart';
 import '../state/android_features.dart';
 import '../state/home_tab_state.dart';
-import '../ui/companion/companion_page.dart';
 import '../ui/features/feature_catalog.dart';
 import '../ui/settings/index/settings_pages.dart';
 import '../ui/shell/home_tab_nav.dart' show showHomeTab;
@@ -38,11 +37,8 @@ const pageLinkHost = 'open';
 /// ([SettingsIndex.linkIds]).
 const catalogPageLinks = <String>{'schedules', 'cordis', 'agent-team', 'community', 'ds-bot', 'workspaces'};
 
-/// 伙伴小屋: the home-screen widget opens it (android companion/CompanionWidget.kt).
-const companionPageLink = 'companion';
-
 /// Every page a link may name.
-Set<String> get pageLinkIds => {...SettingsIndex.linkIds, ...catalogPageLinks, companionPageLink};
+Set<String> get pageLinkIds => {...SettingsIndex.linkIds, ...catalogPageLinks};
 
 /// Links that name a home-shell tab instead of a page pushed over it: the tab
 /// switches. Only the messages tab so far — `dshgo://open/digest` is the click
@@ -72,7 +68,6 @@ String? pageLinkId(Uri uri) {
 Widget? pageForId(String id, String? sessionId) {
   if (homeTabForLink(id) != null) return null;
   if (settingsPageForLink(id, sessionId: sessionId) case final page?) return page;
-  if (id == companionPageLink) return const CompanionPage();
   if (!catalogPageLinks.contains(id)) return null;
   for (final section in featureSections) {
     for (final item in section.items) {

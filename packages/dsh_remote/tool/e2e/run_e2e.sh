@@ -18,10 +18,10 @@
 #                     unless both sides attached and frames crossed the node
 #        RELAY_CLIENT_HOST=10.0.2.2  advertise an emulator-reachable Relay node to clients
 #        WEBRTC=1     let the Server negotiate LAN / P2P / TURN and forward
-#                     WebRTC signaling like the hosted one (tool/e2e/patch-webrtc.mjs;
+#                     WebRTC signaling like the hosted one (removed with the app's
 #                     no STUN / TURN servers). The Dart test has no WebRTC stack
 #                     and stays on the Relay; pair it with SERVE=1 for a client
-#                     that has one (tool/e2e/p2p_emulator.sh)
+#                     that has one (also removed: no client stack since 1.7.0)
 #        SERVE=1      skip the Dart test: write SERVER_URL / ACCOUNT / PASSWORD to
 #                     $WORK/serve.env and keep the stack up until $WORK/stop exists
 #        PLUGIN_OPTIONAL=1  install the plugin's optional dependencies too
@@ -70,8 +70,9 @@ if [[ "$RELAY_ATTACH" == 1 ]]; then
   node "$PKG/tool/e2e/patch-relay-attach.mjs" "$WORK/server/src/server" "ws://127.0.0.1:$PORT/ws/v1/relay"
 fi
 if [[ "$WEBRTC" == 1 ]]; then
-  log "turning on WebRTC signaling (transport.lan/p2p/turn)"
-  node "$PKG/tool/e2e/patch-webrtc.mjs" "$WORK/server/src/server"
+  # 2026-12-04（App 1.7.0）：WebRTC 直连已从 App 移除，这条腿没有客户端可测。
+  echo "WEBRTC=1 is no longer supported: the app connects over the Relay only (1.7.0)" >&2
+  exit 1
 fi
 echo '{"name":"e2e-server","private":true,"type":"module"}' > "$WORK/server/package.json"
 (cd "$WORK/server" && npm_config_cache="$WORK/npm-cache" npm install --silent --no-audit --no-fund \

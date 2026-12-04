@@ -372,12 +372,6 @@ abstract final class AppIcons {
   static const tool = DshGlyphs.wrench;
   static const tip = DshGlyphs.lightbulb;
 
-  /// 伙伴小屋: she now and then asks you to rest with her (companion_page.dart).
-  static const companionInvite = DshGlyphs.chatTeardropText;
-
-  /// 伙伴小屋: her words read aloud (companion_voice.dart). Not the microphone: that is the person's voice.
-  static const companionVoice = DshGlyphs.musicNote;
-
   /// 朗读: a reply read aloud (speech/read_aloud.dart); also the loudspeaker during a call.
   static const readAloud = DshGlyphs.speakerHigh;
 

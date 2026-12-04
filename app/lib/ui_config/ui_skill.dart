@@ -31,9 +31,6 @@ const pluginSkillName = 'dsh-pocket-plugin';
 /// pastes in (手机本地引擎已删除：不再往 rootfs 写诊断快照).
 const supportSkillName = 'dsh-pocket-support';
 
-/// Uses the same report, prompt and checked adapter as companion light mode.
-const companionAdaptSkillName = 'companion-adapt';
-
 typedef UiSkillBundleLoader = Future<UiSkillBundle> Function();
 
 /// Reads the skill the app ships, for the remote 「安装技能」 card.

@@ -1498,7 +1498,6 @@ def main():
     g.run('hap-native-assets', lambda: g.py(tools + 'hap-native-assets.test.py'), env=lambda: {'OHOS_SDK': str(p('sdk'))}, needs=('tools',), tests=[tools + 'hap-native-assets.test.py'])
     g.run('fork-installed-resolution', lambda: g.py(tools + 'prepare-forks-installed.test.py'), needs=('tools',), tests=[tools + 'prepare-forks-installed.test.py'])
     g.run('archive-manifest', lambda: g.py(tools + 'runtime-archive-manifest-contract.py', '--node', node(), '--report', o / 'archive-manifest.json'), needs=('tools',))
-    g.node_tests('scan-channel', [tools + 'scan-channel.test.mjs'], needs=('tools',))
     g.run('hms-declarations', lambda: g.py(tools + 'prepare-hms-sdk.test.py', '--helper', s / 'tooling/ohos/hms-stubs/prepare-sdk.py', '--output', o / 'hms-declarations'), needs=('tools',), tests=[tools + 'prepare-hms-sdk.test.py'])
     g.run('embedding-member-identity', lambda: g.py(tools + 'prepare-pasteboard.test.py'), env=lambda: {'DSH_EMBEDDING_HAR': str(p('embedding_har'))}, needs=('tools',), tests=[tools + 'prepare-pasteboard.test.py'])
     g.run('clipboard-settlement', lambda: g.py(tools + 'clipboard-settlement.py', '--input-har', p('embedding_har'), '--node', node(), '--typescript-prefix', p('typescript_prefix'), '--output', o / 'clipboard-settlement'), needs=('tools',))

@@ -6,7 +6,7 @@ const workshopExpandedBytes = 256 * 1024 * 1024;
 const workshopPreviewSide = 512;
 const workshopPreviewPixels = 262144;
 const workshopPreviewBytes = 2 * 1024 * 1024;
-const workshopPreviewSources = {'pet': 'pet-idle', 'companion': 'companion-preview'};
+const workshopPreviewSources = {'pet': 'pet-idle'};
 const workshopLicenses = {
   'CC0-1.0',
   'CC-BY-4.0',
@@ -161,15 +161,14 @@ DateTime workshopTime(Object? value) {
 }
 
 class WorkshopFeatures {
-  const WorkshopFeatures({required this.uploads, required this.companion});
+  const WorkshopFeatures({required this.uploads});
   factory WorkshopFeatures.fromJson(Object? value) {
     final map = workshopMap(value);
-    if (map['uploads'] is! bool || map['companion'] is! bool) workshopInvalid();
-    return WorkshopFeatures(uploads: map['uploads'] as bool, companion: map['companion'] as bool);
+    if (map['uploads'] is! bool) workshopInvalid();
+    return WorkshopFeatures(uploads: map['uploads'] as bool);
   }
   final bool uploads;
-  final bool companion;
-  Map<String, Object?> toJson() => {'uploads': uploads, 'companion': companion};
+  Map<String, Object?> toJson() => {'uploads': uploads};
 }
 
 class WorkshopMetadata {
@@ -192,7 +191,7 @@ class WorkshopMetadata {
     final m = workshopMap(value), title = m['title'];
     final description = m.containsKey('description') ? m['description'] : '';
     final tags = m.containsKey('tags') ? m['tags'] : const <String>[];
-    final supported = const {'pet', 'companion'}.contains(m['kind']);
+    final supported = m['kind'] == 'pet';
     // Unknown public kinds retain their existing unsupported-kind projection;
     // this client does not interpret their future preview source modes.
     final previewSource = supported ? m['previewSource'] : null;
@@ -236,7 +235,7 @@ class WorkshopMetadata {
   final String? previewSource;
   String get identity => '$kind/$id';
   String get release => '$identity/$version';
-  bool get supported => kind == 'pet' || kind == 'companion';
+  bool get supported => kind == 'pet';
   String get archivePath => '/market/workshop/$release/$sha256.zip';
   Map<String, Object?> toJson({bool submission = true}) => {
     'kind': kind,
@@ -386,7 +385,6 @@ class WorkshopCatalog {
   String? unavailable(WorkshopEntry entry, String appVersion) {
     final m = entry.metadata;
     if (!m.supported) return 'workshop_unsupported_kind';
-    if (m.kind == 'companion' && !features.companion) return 'workshop_companion_disabled';
     if (blocked(m.kind, m.id, m.version)) return 'workshop_version_withdrawn';
     final installedApp = WorkshopVersion.tryParse(appVersion.split('+').first);
     if (installedApp == null) return 'workshop_app_version_unknown';

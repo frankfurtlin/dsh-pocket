@@ -1,8 +1,5 @@
-import 'dart:typed_data';
-
 import 'package:archive/archive.dart';
 
-import '../pets/pet_name_alias.dart';
 import '../pets/pet_pack.dart';
 import '../pets/pet_pack_validator.dart';
 import 'workshop_models.dart';
@@ -10,38 +7,9 @@ import 'workshop_models.dart';
 /// Explicit local input, with no path or credential in page state. The PNG
 /// snapshot is private; later changes to the caller's byte array cannot alter it.
 final class WorkshopPreviewInput {
-  const WorkshopPreviewInput.petIdle() : source = 'pet-idle', _png = null, width = null, height = null;
-
-  WorkshopPreviewInput._companion(this._png, this.width, this.height) : source = 'companion-preview';
-
-  factory WorkshopPreviewInput.companionPng(Uint8List bytes) {
-    if (bytes.isEmpty || bytes.length > workshopPreviewBytes) {
-      workshopInvalid('workshop_preview_size');
-    }
-    final snapshot = Uint8List.fromList(bytes);
-    final size = pngSize(snapshot);
-    if (size == null) {
-      workshopInvalid('workshop_preview_png');
-    }
-    final (width, height) = size;
-    if (width < 1 ||
-        height < 1 ||
-        width > workshopPreviewSide ||
-        height > workshopPreviewSide ||
-        width * height > workshopPreviewPixels) {
-      workshopInvalid('workshop_preview_dimensions');
-    }
-    // The smaller image bounds above precede IDAT/metadata inflation.
-    if (!pngIntact(snapshot)) {
-      workshopInvalid('workshop_preview_png');
-    }
-    return WorkshopPreviewInput._companion(snapshot, width, height);
-  }
+  const WorkshopPreviewInput.petIdle() : source = 'pet-idle';
 
   final String source;
-  final int? width, height;
-  final Uint8List? _png;
-  int? get size => _png?.length;
 }
 
 /// The export already passed its full pet gate. Here only the requested preview
@@ -64,34 +32,4 @@ void workshopCheckPetPreview(Archive archive) {
       idle.frameWidth * idle.frameHeight > workshopPreviewPixels) {
     workshopInvalid('workshop_preview_dimensions');
   }
-}
-
-/// Works only on the freshly exported model snapshot. It never reads a live
-/// character directory or overwrites a model texture at the reserved path.
-Uint8List workshopCompanionPreviewZip((Uint8List, WorkshopPreviewInput) input) {
-  final (bytes, preview) = input;
-  if (preview.source != 'companion-preview') {
-    workshopInvalid('workshop_bad_metadata');
-  }
-  final png = preview._png!;
-  final archive = ZipDecoder().decodeBytes(bytes);
-  const name = 'character/preview.png';
-  final alias = petNameAlias(name);
-  var expanded = png.length;
-  for (final member in archive.files) {
-    final existing = petNameAlias(member.name);
-    if (existing == alias || existing.startsWith('$alias/')) {
-      workshopInvalid('workshop_preview_conflict');
-    }
-    expanded += member.size;
-  }
-  if (archive.files.length >= 1000 || expanded > workshopExpandedBytes) {
-    workshopInvalid('workshop_body_too_large');
-  }
-  archive.add(ArchiveFile.bytes(name, png));
-  final encoded = ZipEncoder().encode(archive);
-  if (encoded.length > workshopArchiveBytes) {
-    workshopInvalid('workshop_body_too_large');
-  }
-  return Uint8List.fromList(encoded);
 }

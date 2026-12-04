@@ -1,4 +1,6 @@
 # 鸿蒙语音通道：实际调用契约与验证边界
+> **状态（2026-12-04，1.7.0）**：App 已移除本地语音输入、语音通话与实时字幕，Dart 侧不再有 `dsh/voice/events`、`voice/live_words_model.dart` 等消费者。本文保留作鸿蒙侧平台实现的历史记录，不代表当前 App 行为。
+
 
 当前候选以 `fd2890cf9ae5ee2bb4faead2fbbf3689a4a29b92` 为基底。HMS 识别部分状态为 **UNCOMPILED_HMS**；公开音频部分也尚未通过目标设备验证。Linux 执行的是产品 ETS 的实际方法体，平台音频、HMS、权限窗口和 Flutter 传输由显式夹具提供，不能据此声称手机麦克风或系统识别已工作。
 

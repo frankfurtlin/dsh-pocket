@@ -14,7 +14,7 @@ class WorkshopReceipt {
     required this.sha256,
     required Uri origin,
   }) : origin = workshopOrigin(origin) {
-    if (!const {'pet', 'companion'}.contains(kind) ||
+    if (kind != 'pet' ||
         !workshopId(id) ||
         WorkshopVersion.tryParse(version) == null ||
         !workshopHash(sha256)) {

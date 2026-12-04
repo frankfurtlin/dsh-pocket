@@ -1,5 +1,5 @@
-// 投稿: send one of your own pixel pets, or the companion you have now, to
-// the workshop for review (docs/design/workshop-app.md「投稿与凭据」).
+// 投稿: send one of your own pixel pets to the workshop for review
+// (docs/design/workshop-app.md「投稿与凭据」).
 //
 // A form page (docs/design/page-design.md §1 D) that is a different step
 // depending on what the state layer says, in this order:
@@ -10,8 +10,8 @@
 //   rights box → sending → the result
 //
 // Every step is drawn from workshopAccessProvider and workshopPublishProvider;
-// the page keeps only the unsent form text, the picked cover's bytes (for
-// its thumbnail) and which step the person chose to look at. An unfinished
+// the page keeps only the unsent form text and which step the person chose to
+// look at. An unfinished
 // submission is always shown before a new one can start, and when a result
 // is unknown the only thing offered is asking again about the same request:
 // nothing here can send a second one in its place. When the phone's record
@@ -95,10 +95,6 @@ class _WorkshopPublishPageState extends ConsumerState<WorkshopPublishPage> {
   /// How many times this visit asked again about an unknown result.
   int _rechecks = 0;
 
-  /// The companion cover the person picked, kept for its thumbnail. Only
-  /// drawn while its input is the one the state layer has ([_coverOf]).
-  WorkshopCover? _cover;
-
   /// The let-go offer whose dialog was already shown, so one offer asks once.
   WorkshopPendingAbandonOffer? _letGoAsked;
 
@@ -153,7 +149,6 @@ class _WorkshopPublishPageState extends ConsumerState<WorkshopPublishPage> {
         _seed = null;
         _carry = null;
         _rechecks = 0;
-        _cover = null;
         _formEpoch++;
       });
       _letGoAsked = null;
@@ -165,9 +160,6 @@ class _WorkshopPublishPageState extends ConsumerState<WorkshopPublishPage> {
     }
     _scheduleRestore();
   }
-
-  WorkshopCover? _coverOf(WorkshopPublishState publish) =>
-      _cover != null && identical(publish.source?.preview, _cover!.input) ? _cover : null;
 
   _Step _stepOf(WorkshopAccessState access, WorkshopPublishState publish) {
     if (access.accountRestoring || access.loading && access.capabilities == null) return _Step.loading;
@@ -214,9 +206,8 @@ class _WorkshopPublishPageState extends ConsumerState<WorkshopPublishPage> {
       showBriefNotice(context, refusal == null ? l10n.workshopErrorBusy : workshopPublishErrorText(l10n, refusal));
       return;
     }
-    // A pet goes with its preview unless the person turns it off. A
-    // companion starts without a cover, whatever the last one had.
-    if (source.kind == 'pet' && workshopTakesPreview(ref.read(workshopAccessProvider), source.kind)) {
+    // A pet goes with its preview unless the person turns it off.
+    if (workshopTakesPreview(ref.read(workshopAccessProvider), source.kind)) {
       workshopPublishSetPreview(context, ref, const WorkshopPreviewInput.petIdle());
     }
     setState(() {
@@ -224,7 +215,6 @@ class _WorkshopPublishPageState extends ConsumerState<WorkshopPublishPage> {
       _carry = null;
       _seenResult = null;
       _editing = false;
-      _cover = null;
       _formEpoch++;
     });
   }
@@ -449,8 +439,6 @@ class _WorkshopPublishPageState extends ConsumerState<WorkshopPublishPage> {
           key: ValueKey(_formEpoch),
           source: publish.source!,
           seed: _seed ?? publish.input,
-          cover: _coverOf(publish),
-          onCover: (cover) => setState(() => _cover = cover),
           notes: notes,
           onChangeSource: () => unawaited(_changeSource()),
           // From here the state layer has the details: a later look at the
@@ -462,7 +450,6 @@ class _WorkshopPublishPageState extends ConsumerState<WorkshopPublishPage> {
         );
       case _Step.review:
         return WorkshopPublishReview(
-          cover: _coverOf(publish),
           notes: notes,
           onEdit: () => setState(() => _editing = true),
           onSubmit: () => unawaited(_submit()),

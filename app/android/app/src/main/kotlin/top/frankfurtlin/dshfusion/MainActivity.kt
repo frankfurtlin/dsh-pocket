@@ -73,7 +73,6 @@ class MainActivity : FlutterActivity() {
             engine.plugins.add(top.frankfurtlin.dshfusion.usage.UsagePlugin())
             engine.plugins.add(top.frankfurtlin.dshfusion.companion.CompanionVoicePlugin())
             engine.plugins.add(top.frankfurtlin.dshfusion.speech.SpeechPlugin())
-            engine.plugins.add(top.frankfurtlin.dshfusion.companion.CompanionWidgetPlugin())
             engine.dartExecutor.executeDartEntrypoint(DartExecutor.DartEntrypoint.createDefault())
             cache.put(ENGINE_ID, engine)
         }

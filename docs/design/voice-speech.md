@@ -1,5 +1,7 @@
-# 朗读、语音输入与语音通话
+# 朗读（系统 TTS）
 
+
+> 2026-12-04（1.7.0）：App 侧已移除语音输入与语音通话（本地 ASR、通话页、设置里的「语音」入口），本文只剩朗读部分仍然成立。
 2026-11-13 DeepSeek 开放平台发布了语音接口（[语音合成](https://api-docs.deepseek.com/zh-cn/guides/tts)、[语音识别](https://api-docs.deepseek.com/zh-cn/guides/asr)，参考实现 [deepseek-ai/chat-demo](https://github.com/deepseek-ai/chat-demo) 的 `src/services/speech/`）。这份设计把它接进 dsh-go：默认用用户登录的 DeepSeek 账号付费，免配置；每个地方都能换成别的渠道。
 
 ## 1. DeepSeek 给了什么

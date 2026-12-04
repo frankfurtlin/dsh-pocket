@@ -59,9 +59,7 @@ String workshopPublishErrorText(L10n l10n, WorkshopException error) {
     'workshop_source_required' => l10n.workshopPublishErrorNotReady,
     'workshop_new_submission_unavailable' => l10n.workshopPublishErrorAgain,
     'workshop_draft_cleanup' => l10n.workshopPublishLeftovers,
-    'workshop_companion_unavailable' => l10n.workshopPublishNoCompanion,
-    // Found while packing, so only a pet's idle frame: a companion's cover
-    // is measured when it is picked ([workshopCoverProblemText]).
+    // Found while packing a pet's idle frame.
     'workshop_preview_dimensions' => l10n.workshopPublishErrorPreviewPet,
     'workshop_preview_conflict' => l10n.workshopPublishErrorPreviewConflict,
     'workshop_preview_missing' => l10n.workshopPublishErrorPreviewMissing,
@@ -71,15 +69,6 @@ String workshopPublishErrorText(L10n l10n, WorkshopException error) {
     final code => workshopErrorLine(l10n, code),
   };
 }
-
-/// Why a picked cover was not taken, short enough to sit under its row. Any
-/// code but the three the cover check gives means the file could not be read.
-String workshopCoverProblemText(L10n l10n, String code) => switch (code) {
-  'workshop_preview_size' => l10n.workshopPublishCoverBadSize,
-  'workshop_preview_png' => l10n.workshopPublishCoverBadPng,
-  'workshop_preview_dimensions' => l10n.workshopPublishCoverBadDimensions,
-  _ => l10n.workshopPublishCoverUnreadable,
-};
 
 /// Why the phone's record could not be let go ([WorkshopPublishState.recoveryError]).
 String workshopRecoveryErrorText(L10n l10n, WorkshopException error) => switch (error.code) {

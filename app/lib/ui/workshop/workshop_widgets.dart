@@ -40,9 +40,9 @@ Uri? workshopPreviewUri(WidgetRef ref, WorkshopEntry entry) {
   };
 }
 
-/// The picture itself. Pixel pets are drawn with hard edges; a companion's
-/// cover is smoothed. While it loads, and if it cannot be had, [fallback]
-/// stays: a missing picture says nothing about the package.
+/// The picture itself. A pixel pet is drawn with hard edges; while it loads,
+/// and if it cannot be had, [fallback] stays: a missing picture says nothing
+/// about the package.
 class WorkshopPreviewImage extends StatelessWidget {
   const WorkshopPreviewImage({
     super.key,
@@ -105,7 +105,7 @@ class WorkshopEntryAvatar extends ConsumerWidget {
             uri: uri,
             kind: entry.metadata.kind,
             fallback: letter,
-            fit: entry.metadata.kind == 'pet' ? BoxFit.contain : BoxFit.cover,
+            fit: BoxFit.contain,
             cacheExtent: (size * MediaQuery.devicePixelRatioOf(context)).ceil(),
           ),
         ),
