@@ -11,6 +11,7 @@ import '../companion/companion_state.dart';
 import '../diagnostics/perf_trace.dart';
 import 'session_row_snapshot.dart';
 import 'connection_state.dart';
+import 'notify_state.dart' show chatOnScreenProvider;
 import 'hosts_state.dart';
 import 'read_list_cache.dart';
 import 'read_list_identity.dart';
@@ -189,7 +190,11 @@ class SessionsController extends AsyncNotifier<List<SessionSummary>> {
   static const freshSnapshotWindow = Duration(minutes: 5);
 
   /// 跳过一次冷启动读之后，等界面稳定下来补的那次静默刷新。
-  static const idleRefreshDelay = Duration(seconds: 3);
+  ///
+  /// 8 秒：够第一屏铺完，也尽量避开用户点开会话的那一下 —— 列表读和
+  /// `session/follow` 走同一条链、同一条隧道，撞在一起两边都慢
+  /// （2026-12-04 实测：并发时 open 从 ~100 ms 掉到 700-1700 ms）。
+  static const idleRefreshDelay = Duration(seconds: 8);
 
   /// 冷启动是否跳过第一发 `session/list`：手里有行、且这份行够新。
   ///
@@ -323,6 +328,10 @@ class SessionsController extends AsyncNotifier<List<SessionSummary>> {
       });
       final idle = Timer(idleRefreshDelay, () {
         if (!r.mounted) return;
+        // 让路：有列表读在飞、或用户正在某个会话里，就等下一次机会
+        // （事件 edge、回到前台、下拉刷新都会再触发）。
+        if (_listsOut > 0) return;
+        if (r.read(chatOnScreenProvider)) return;
         unawaited(_refresh(afterBuild: false));
       });
       ref.onDispose(idle.cancel);
@@ -341,6 +350,10 @@ class SessionsController extends AsyncNotifier<List<SessionSummary>> {
     } finally {
       _listsOut--;
     }
+    // 任何一次全量读都算「刚和主机聊过」：build 那一发也走这里。否则冷启动
+    // 读完一秒后，事件/空闲刷新又会认为超时再读一次（实测 2.9 s → 4.9 s）。
+    _lastLoadedAt = DateTime.now();
+    _lastLoadedClient = client;
     final ms = watch.elapsedMilliseconds;
     if (!r.mounted) {
       PerfTrace.note('session_list', ms, {'rows': sessions.length});
@@ -732,8 +745,6 @@ class SessionsController extends AsyncNotifier<List<SessionSummary>> {
     try {
       final sessions = await _load(r, conn.client, seq, identity);
       if (r.mounted && seq == _loadSeq) {
-        _lastLoadedAt = DateTime.now();
-        _lastLoadedClient = conn.client;
         // 这一份和屏幕上的一样（`same` 全中）就不重发：抽屉不重建、滚动位置
         // 不动；有变的行才换新列表（行实例只有变的那些是新的）。
         if (_listingChanged || !state.hasValue) state = AsyncData(sessions);

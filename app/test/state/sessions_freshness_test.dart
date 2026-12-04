@@ -27,8 +27,9 @@ void main() {
       expect(SessionsController.skipColdRead(rows: 0, ageSeconds: 0), isFalse);
     });
 
-    test('the idle refresh lands soon after the first paint', () {
-      expect(SessionsController.idleRefreshDelay.inSeconds, inInclusiveRange(1, 10));
+    test('the idle refresh lands after the first paint, not during the first tap', () {
+      // 列表读与 session/follow 共用一条链路：太早会和用户点开会话撞车。
+      expect(SessionsController.idleRefreshDelay.inSeconds, inInclusiveRange(5, 15));
       expect(SessionsController.freshSnapshotWindow.inMinutes, greaterThanOrEqualTo(1));
     });
   });
