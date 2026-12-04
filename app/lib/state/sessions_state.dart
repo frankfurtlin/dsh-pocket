@@ -568,7 +568,10 @@ class SessionsController extends AsyncNotifier<List<SessionSummary>> {
       reads = _titleReads = _TitleReads(client, r, r.read(sessionTitleClockProvider));
     }
     final now = reads.now();
-    final queue = _all.where((s) => _needsTitle(s, now)).toList()..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+    // 子会话在抽屉里是隐藏的（只留给谱系用），给它们读标题纯属浪费：每次列表
+    // 最多 40 次 `session/projections`，实测 304 行里有 176 行是子会话。
+    final queue = _all.where((s) => !s.isSubagent && _needsTitle(s, now)).toList()
+      ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
     if (queue.length > titleReadsPerList) queue.length = titleReadsPerList;
     reads.queue
       ..clear()

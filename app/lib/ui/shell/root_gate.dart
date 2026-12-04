@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../diagnostics/perf_trace.dart';
+import '../../diagnostics/memory_pressure.dart';
 import '../../diagnostics/resource_probe.dart';
 import '../../launch/launch_state.dart';
 import '../../launch/startup_trace.dart';
@@ -40,6 +41,8 @@ class _RootGateState extends ConsumerState<RootGate> {
     final settings = ref.watch(settingsProvider);
     // 资源账本从这里开始跑（前台每分钟一次，转后台只取一次）。
     ref.watch(resourceProbeProvider);
+    // 系统内存压力监听（事件驱动，没有定时器）。
+    ref.watch(memoryPressureProvider);
     final host = ref.watch(activeHostProvider);
     final hostRestored = ref.watch(activeHostRestoredProvider);
 

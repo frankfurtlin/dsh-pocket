@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../diagnostics/app_error_log.dart';
 import '../diagnostics/perf_trace.dart';
+import '../diagnostics/memory_pressure.dart';
 import '../diagnostics/resource_probe.dart';
 import '../l10n/l10n.dart';
 import '../usage/usage_stats.dart';
@@ -642,6 +643,8 @@ class ChatController extends Notifier<ChatState> {
     _syncScope = Object();
     _resyncFuture = null;
     _resyncOwner = null;
+    // 系统内存吃紧：先把远处事件的负载放掉（图由 memory_pressure 那边清）。
+    ref.listen(memoryPressureProvider, (_, _) => _compactTranscript());
     // 一次只留一个会话在内存里（见 [_ChatKeepAlive]）：切走的那一份立刻释放，
     // 除非它还有活要干（回合在跑、有待确认的提示、自动批准）。
     //

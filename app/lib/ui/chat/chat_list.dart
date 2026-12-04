@@ -1029,6 +1029,10 @@ class _ChatListState extends ConsumerState<ChatList> with SingleTickerProviderSt
                           delegate: SliverChildBuilderDelegate(
                             (context, i) => _buildRow(split - 1 - i),
                             childCount: split,
+                            // 滚出屏幕的行不再保活：聊天行没有「滚回来要保留
+                            // 展开态」的强需求（图片走磁盘缓存，展开的是每行
+                            // 自己的 State），保活只会让几百行一起留在内存里。
+                            addAutomaticKeepAlives: false,
                             findChildIndexCallback: (key) {
                               final i = key is ValueKey<String> ? _index[key.value] : null;
                               return i == null || i >= split ? null : split - 1 - i;
@@ -1040,6 +1044,7 @@ class _ChatListState extends ConsumerState<ChatList> with SingleTickerProviderSt
                           delegate: SliverChildBuilderDelegate(
                             (context, i) => _buildRow(split + i),
                             childCount: rows.length - split,
+                            addAutomaticKeepAlives: false,
                             findChildIndexCallback: (key) {
                               final i = key is ValueKey<String> ? _index[key.value] : null;
                               return i == null || i < split ? null : i - split;
