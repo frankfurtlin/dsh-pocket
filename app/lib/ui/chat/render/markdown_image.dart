@@ -23,6 +23,7 @@ import '../../../media/gallery.dart' show imageProviderBytes;
 import '../../theme/app_icons.dart';
 import '../../theme/theme.dart';
 import '../artifact_preview.dart';
+import 'image_disk_cache.dart';
 import '../media/media_paths.dart';
 import '../widgets/image_actions.dart';
 import '../widgets/image_gallery.dart' show ViewerImage;
@@ -560,6 +561,9 @@ class _MarkdownImageState extends ConsumerState<MarkdownImage> {
         _load();
       } else if (source is WebImageSource) {
         PaintingBinding.instance.imageCache.evict(NetworkImage(source.url));
+        PaintingBinding.instance.imageCache.evict(
+          DiskCachedNetworkImage(source.url, cache: ref.read(imageDiskCacheProvider)),
+        );
         // The connection may have arrived since this image was first drawn.
         _resolve();
       }
@@ -696,7 +700,12 @@ class _MarkdownImageState extends ConsumerState<MarkdownImage> {
           onTap: null,
         );
       case WebImageSource(:final url):
-        child = _raster(NetworkImage(url), placeholder: placeholder, failed: failed);
+        // 外链图走「内存 + 磁盘」两级缓存：进程重启后仍然命中，不再重下。
+        child = _raster(
+          DiskCachedNetworkImage(url, cache: ref.read(imageDiskCacheProvider)),
+          placeholder: placeholder,
+          failed: failed,
+        );
       case DataImageSource(:final url):
         final bytes = _dataBytes(url);
         if (bytes == null) {

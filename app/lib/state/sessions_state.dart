@@ -181,6 +181,24 @@ class SessionsController extends AsyncNotifier<List<SessionSummary>> {
   static const titleRetryAfter = Duration(seconds: 15);
   static const titleRetryMax = Duration(minutes: 10);
 
+  /// 磁盘快照在这么新的时候，冷启动不再发第一发 `session/list`。
+  ///
+  /// 这一步在手机上是 1.2 s、0.3 MB（302 行）—— 真正会变的东西（新会话、
+  /// 状态、归档）都由 `$events` edge 立刻推过来，冷启动再全量读一遍通常只是
+  /// 把同一批行读第二次。超过这个窗口、或没有快照时才同步读。
+  static const freshSnapshotWindow = Duration(minutes: 5);
+
+  /// 跳过一次冷启动读之后，等界面稳定下来补的那次静默刷新。
+  static const idleRefreshDelay = Duration(seconds: 3);
+
+  /// 冷启动是否跳过第一发 `session/list`：手里有行、且这份行够新。
+  ///
+  /// 跳过不等于不刷新：[idleRefreshDelay] 之后仍会静默读一次，
+  /// 会话增删/状态变化也照旧由 `$events` edge 触发刷新。
+  @visibleForTesting
+  static bool skipColdRead({required int rows, required int? ageSeconds}) =>
+      rows > 0 && ageSeconds != null && ageSeconds < freshSnapshotWindow.inSeconds;
+
   @override
   Future<List<SessionSummary>> build() async {
     final r = ref;
@@ -208,6 +226,7 @@ class SessionsController extends AsyncNotifier<List<SessionSummary>> {
       _deleting.clear();
       _archived = const {};
       _origin = null;
+      _cachedAgeSeconds = null;
       _titles.clear();
       _titleFailures.clear();
       _titlesUnsupported = null;
@@ -289,11 +308,26 @@ class SessionsController extends AsyncNotifier<List<SessionSummary>> {
         final total = snapshot.totalFor(host);
         final ageSeconds = savedAt == null ? null : DateTime.now().difference(savedAt).inSeconds;
         PerfTrace.note('session_list_cached', 0, {'rows': cached.length, 'total': ?total, 'ageS': ?ageSeconds});
+        _cachedAgeSeconds = ageSeconds;
         // Paint once this build's initialization is over; the real list replaces it.
         Future.microtask(() {
           if (r.mounted && state.isLoading) state = AsyncData(_visible());
         });
       }
+    }
+    if (skipColdRead(rows: _all.length, ageSeconds: _cachedAgeSeconds)) {
+      PerfTrace.note('session_list_skipped', 0, {
+        'rows': _all.length,
+        'ageS': _cachedAgeSeconds,
+        'reason': 'fresh-snapshot',
+      });
+      final idle = Timer(idleRefreshDelay, () {
+        if (!r.mounted) return;
+        unawaited(_refresh(afterBuild: false));
+      });
+      ref.onDispose(idle.cancel);
+      _buildRead = null;
+      return _visible();
     }
     return _buildRead = _load(r, conn.client, seq, identity);
   }
@@ -334,6 +368,7 @@ class SessionsController extends AsyncNotifier<List<SessionSummary>> {
       'added': diff.added,
       'removed': diff.removed,
     });
+    _cachedAgeSeconds = 0;
     // 给下一次冷启动留一份（只存抽屉要显示的字段）。
     unawaited(r.read(sessionRowSnapshotProvider).save(_host ?? r.read(activeHostProvider), _all));
     final cache = r.read(readListCacheProvider);
@@ -392,6 +427,9 @@ class SessionsController extends AsyncNotifier<List<SessionSummary>> {
   /// 这一次列表和屏幕上那份是不是同一个内容（见 [_mergeListing]）：
   /// `false` 时刷新不重发列表，抽屉不重建、滚动位置不动。
   bool _listingChanged = true;
+
+  /// 这一 build 用到的磁盘快照有多旧（秒）；不是从快照来的就是 null。
+  int? _cachedAgeSeconds;
 
   /// Lists being read. An edge landing meanwhile reads the list once more
   /// instead of being applied in place: the read out may predate it.
