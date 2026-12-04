@@ -9,10 +9,8 @@ import 'package:url_launcher/url_launcher.dart';
 import '../l10n/l10n.dart';
 import '../remote/link_status.dart';
 import '../remote/relay/dsh_remote_backend.dart';
-import 'android_features.dart';
 import 'app_info.dart';
 import '../remote/relay/relay_backend.dart';
-import '../remote/relay/webrtc_peer.dart';
 import '../remote/secret_store.dart';
 import '../remote/ssh/ssh_host_config.dart';
 import '../remote/ssh/ssh_transport.dart';
@@ -595,9 +593,6 @@ final relayBackendProvider = Provider<RelayBackend>((ref) {
     secrets: ref.watch(secretStoreProvider),
     serverUrl: ref.watch(relayServerProvider),
     clientVersion: AppInfo.version.split('+').first,
-    // flutter_webrtc has no HarmonyOS implementation: straight to the relay,
-    // not two handshakes that fail on the way there.
-    peerConnector: ref.watch(webRtcAvailableProvider) ? flutterPeerConnector : null,
     loadCompactHistory: () async {
       await history.ready;
       return ref.read(remoteCompactHistoryProvider);
@@ -607,10 +602,6 @@ final relayBackendProvider = Provider<RelayBackend>((ref) {
     remoteCompactHistoryProvider,
     (_, enabled) => backend.compactHistory = enabled,
     fireImmediately: true,
-  );
-  // The old default-off preference no longer controls automatic transport selection.
-  unawaited(
-    SharedPreferences.getInstance().then((prefs) => prefs.remove('remote_direct_p2p')).catchError((_) => false),
   );
   ref.onDispose(() => unawaited(backend.close()));
   return backend;

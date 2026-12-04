@@ -12,7 +12,6 @@ import '../../l10n/l10n.dart';
 import '../../state/credential_recovery.dart';
 import '../../state/engine_settings_state.dart';
 import '../engine_settings/namespace_copy.dart';
-import '../phone/phone_control_screen.dart';
 import '../engine_settings/schema_form.dart';
 import '../share_code/profile_share_sheet.dart';
 import '../share_hosted/hosted_links_tile.dart';
@@ -51,18 +50,6 @@ class PrivacyPage extends ConsumerWidget {
               ),
             ],
           ),
-        SettingsSection(
-          title: l10n.phoneLocalOcrTitle,
-          footer: Text('${l10n.phoneLocalOcrDisclosure}\n\n${l10n.phoneLocalOcrDetails}'),
-          children: [
-            ListTile(
-              title: Text(l10n.phoneLocalOcrTitle),
-              onTap: () => unawaited(
-                Navigator.of(context).push<void>(MaterialPageRoute<void>(builder: (_) => const PhoneControlScreen())),
-              ),
-            ),
-          ],
-        ),
         if (engine != null && engine.served(logNamespace))
           ...schemaFormGroups([
             SchemaFormSection(

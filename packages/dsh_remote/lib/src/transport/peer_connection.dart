@@ -75,8 +75,9 @@ class RemotePeerHandlers {
 enum RemoteIceTransportPolicy { all, relay }
 
 /// One WebRTC peer connection with a single ordered DataChannel, as the
-/// offering side. The app implements it over flutter_webrtc; the package
-/// itself stays free of Flutter plugins.
+/// offering side. An embedding app implements it over its platform WebRTC
+/// stack; the package itself stays free of Flutter plugins, and a client
+/// configured without one uses the Relay only.
 abstract interface class RemotePeerConnection {
   /// Creates the ordered DataChannel [channelLabel] and an offer, sets the
   /// offer as the local description and returns its SDP. Local candidates

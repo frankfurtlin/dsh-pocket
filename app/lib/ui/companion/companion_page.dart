@@ -41,7 +41,6 @@ import '../../pets/pet_mood.dart' show PetEvent, PetEventKind;
 import '../../pets/pet_signals.dart' show petEventBusProvider;
 import '../../pets/pet_state.dart';
 import '../../speech/speech_settings.dart';
-import '../../speech/voice_cloud.dart';
 import '../../state/app_mode_state.dart';
 import '../../state/app_notes.dart';
 import '../../state/chat_state.dart';
@@ -49,10 +48,7 @@ import '../../state/connection_state.dart';
 import '../../state/hosts_state.dart';
 import '../../state/sessions_state.dart';
 import '../../state/settings_state.dart';
-import '../../state/voice_settings.dart';
-import '../../state/voice_state.dart';
 import '../../usage/usage_stats.dart';
-import '../chat/voice/voice_controller.dart';
 import '../common/app_dialog.dart';
 import '../common/app_sheet.dart';
 import '../common/sheet_title_bar.dart';
@@ -105,7 +101,6 @@ class _CompanionPageState extends ConsumerState<CompanionPage> implements Compan
   final _input = TextEditingController();
   final _focus = FocusNode();
   final _random = Random();
-  late final VoiceInputController _voice;
 
   CompanionPackStore? _store;
   CompanionCharacter _character = const CompanionCharacter();
@@ -323,25 +318,6 @@ class _CompanionPageState extends ConsumerState<CompanionPage> implements Compan
     _bindingHost = ref.read(activeHostProvider);
     _bindingClient = ref.read(activeConnectionProvider).value?.client;
     _boundLight = _light;
-    _voice = VoiceInputController(
-      input: _input,
-      bridge: ref.read(voiceBridgeProvider),
-      mode: () => ref.read(voiceSettingsProvider.notifier).ready(),
-      cloud: (mode) => ref.read(voiceCloudProvider)(mode),
-      cloudLikely: () => ref.read(voiceCloudLikelyProvider)(),
-      // 手机本地引擎已删除：本机语音模型不再是语音听写来源。
-      modelReady: () => false,
-      client: () => mounted ? ref.read(activeConnectionProvider).value?.client : null,
-      onRecognized: () {
-        final current = _currentRoom();
-        scheduleMicrotask(() {
-          if (current() && _input.text.trim().isNotEmpty) unawaited(_send());
-        });
-      },
-    );
-    // What dictation has to say (a notice, why it failed) comes in her bubble, not aloud.
-    _voice.onMessage = (message) => _say(message.text, aloud: false);
-    _voice.addListener(_voiceChanged);
     _agentEvents = ref.read(petEventBusProvider).events.listen(_onAgentEvent);
     _speaker = ref.read(companionSpeakerProvider);
     _ttsEvents = _speaker.events.listen(_onTts);
@@ -408,8 +384,6 @@ class _CompanionPageState extends ConsumerState<CompanionPage> implements Compan
     if (_ttsPending.isNotEmpty) _speaker.stop();
     _voiceNoticeTimer?.cancel();
     _agentPillTimer?.cancel();
-    _voice.removeListener(_voiceChanged);
-    _voice.dispose();
     _focus.dispose();
     _input.dispose();
     super.dispose();
@@ -1286,14 +1260,8 @@ class _CompanionPageState extends ConsumerState<CompanionPage> implements Compan
 
   void _refreshMood() {
     if (_running || _sending) return;
-    _stage.command('mood', {'mood': _focus.hasFocus || _voice.active ? 'listening' : 'idle'});
+    _stage.command('mood', {'mood': _focus.hasFocus ? 'listening' : 'idle'});
     if (mounted) setState(() {});
-  }
-
-  void _voiceChanged() {
-    if (!mounted) return;
-    setState(() {});
-    _refreshMood();
   }
 
   void _inputChanged() {
@@ -1304,7 +1272,7 @@ class _CompanionPageState extends ConsumerState<CompanionPage> implements Compan
     if (_asleep) return CompanionActivity.sleeping;
     if (_sending || (_running && _bubble == null)) return CompanionActivity.thinking;
     if (_running) return CompanionActivity.speaking;
-    if (_focus.hasFocus || _voice.active) return CompanionActivity.listening;
+    if (_focus.hasFocus) return CompanionActivity.listening;
     return switch (_home) {
       'snack' => CompanionActivity.snacking,
       'play' => CompanionActivity.playing,
@@ -1327,7 +1295,7 @@ class _CompanionPageState extends ConsumerState<CompanionPage> implements Compan
     inputBusy: _focus.hasFocus || _input.text.trim().isNotEmpty,
     generating: _sending || _running || _lightReply != null,
     // Her mouth still settling counts: the words may still be on their way out.
-    audioBusy: _voice.active || (_settleTimer?.isActive ?? false) || _ttsPending.isNotEmpty,
+    audioBusy: (_settleTimer?.isActive ?? false) || _ttsPending.isNotEmpty,
     activityBusy: _home != 'idle' || _asleep || (_objectTimer?.isActive ?? false),
     approvalPending: _needsAttention,
     // The "take a look" pill is not here: it comes with the very signal she may
@@ -1483,7 +1451,6 @@ class _CompanionPageState extends ConsumerState<CompanionPage> implements Compan
     _bindingEpoch++;
     _greetingPending = true;
     _hush();
-    if (_voice.active) unawaited(_voice.cancel());
     _bubbleTimer?.cancel();
     _settleTimer?.cancel();
     _objectTimer?.cancel();
@@ -1724,7 +1691,6 @@ class _CompanionPageState extends ConsumerState<CompanionPage> implements Compan
     _acted();
     _hush();
     _retireGreeting();
-    if (_voice.active) unawaited(_voice.cancel());
     final current = _currentRoom();
     _input.clear();
     _bubbleTimer?.cancel();
@@ -3222,17 +3188,8 @@ class _CompanionPageState extends ConsumerState<CompanionPage> implements Compan
                     hint: l10n.companionInputHint(name),
                     running: _running,
                     busy: _sending,
-                    listening: _voice.active,
-                    voiceAvailable: _voice.available,
                     onSend: _send,
                     onStop: _stop,
-                    onVoice: () {
-                      // Reaching for the microphone is already doing something.
-                      _acted();
-                      // Her voice off before the microphone opens.
-                      _hush();
-                      _voice.active ? _voice.stop() : _voice.start();
-                    },
                   ),
                 ],
               ),

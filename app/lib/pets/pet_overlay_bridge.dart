@@ -7,12 +7,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../companion/companion_float.dart';
 import '../state/live_activity_state.dart';
-import '../ui/common/app_dialog.dart';
 import 'overlay_channel.dart';
 import 'pet_overlay_actions.dart';
 import 'pet_signals.dart';
 import 'pet_state.dart';
-import 'pet_voice_dialog.dart';
 
 /// Where states go: the overlay's channel (`dsh/pet_overlay`).
 final petOverlayPushProvider = Provider<Future<void> Function(PetState state)>(
@@ -40,44 +38,13 @@ final petOverlayBridgeProvider = Provider<void>((ref) {
 
 /// Keeps [petOverlayBridgeProvider] alive where it is mounted (the home
 /// shell, so the overlay is fed in both 原生 and 网页 modes). Draws nothing.
-class PetOverlayBridge extends ConsumerStatefulWidget {
+// 语音输入在 1.2.2 删除：这里原本还挂前台兜底的听写对话框（PetVoiceDialog），
+// 现在只剩「把桌宠状态喂给悬浮窗」这一件事。
+class PetOverlayBridge extends ConsumerWidget {
   const PetOverlayBridge({super.key});
-  @override
-  ConsumerState<PetOverlayBridge> createState() => _PetOverlayBridgeState();
-}
-
-class _PetOverlayBridgeState extends ConsumerState<PetOverlayBridge> {
-  late final PetOverlayChannel _channel;
-  bool _voiceOpen = false;
 
   @override
-  void initState() {
-    super.initState();
-    _channel = ref.read(petOverlayChannelProvider);
-    _channel.voiceFallback = (text) async {
-      if (!mounted || _voiceOpen) return text;
-      _voiceOpen = true;
-      try {
-        return await showAppDialog<String>(
-              context: context,
-              barrierDismissible: false,
-              builder: (_) => PetVoiceDialog(text: text),
-            ) ??
-            text;
-      } finally {
-        _voiceOpen = false;
-      }
-    };
-  }
-
-  @override
-  void dispose() {
-    _channel.voiceFallback = null;
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     ref.listen<void>(petOverlayBridgeProvider, (_, _) {});
     return const SizedBox.shrink();
   }

@@ -19,16 +19,14 @@ import 'network_route.dart';
 /// after the person confirmed its fingerprint in the UI ([approveHost]); a
 /// changed key fails closed until [forgetHost].
 ///
-/// [direct] (直连优先) lets connections try LAN / P2P / TURN over
-/// [peerConnector] (flutter_webrtc) before the Server's relay.
+/// Every connection of this backend uses the Server's relay (端到端 Noise IK);
+/// there is no LAN / P2P / TURN path.
 class DshRemoteRelayBackend implements RelayBackend, RelayNetworkBackend, RelayPairingBackend {
   DshRemoteRelayBackend({
     required SecretStore secrets,
     Object? serverUrl,
     String clientVersion = '0.1.0',
     remote.RemoteAccount? account,
-    this.peerConnector,
-    bool direct = true,
     Future<RemoteNetworkRoute> Function()? resolveNetworkRoute,
     this._loadCompactHistory,
   }) : _resolveNetworkRoute = resolveNetworkRoute ?? resolveRemoteNetworkRoute,
@@ -44,31 +42,14 @@ class DshRemoteRelayBackend implements RelayBackend, RelayNetworkBackend, RelayP
              },
              platform: 'dsh-app-android',
              clientVersion: clientVersion,
-             onDirectFallback: (_) => debugPrint('[dsh-remote] automatic transport fallback'),
-           ) {
-    this.direct = direct;
-    if (account == null) {
-      this.account.preferredTransports = () async {
-        final route = await _resolveNetworkRoute();
-        _networkRoute = route;
-        return transportsForRemoteRoute(route);
-      };
-    }
-  }
+           );
 
   final remote.RemoteAccount account;
   final Future<bool> Function()? _loadCompactHistory;
   final Future<RemoteNetworkRoute> Function() _resolveNetworkRoute;
-  RemoteNetworkRoute _networkRoute = RemoteNetworkRoute.unknown;
   final _sessionRoutes = Expando<RemoteNetworkRoute>('remote route');
   final _networkProbes = Expando<Future<bool>>('remote network probe');
   final _loggedSessions = Expando<bool>('logged remote network');
-
-  /// The WebRTC stack [direct] connections use.
-  final remote.RemotePeerConnector? peerConnector;
-
-  /// Applies from the next (re)connect.
-  set direct(bool enabled) => account.peerConnector = enabled ? peerConnector : null;
 
   /// Applies to the next client, without disturbing live streams or its reconnects.
   set compactHistory(bool enabled) => account.compactHistory = enabled;
@@ -195,7 +176,7 @@ class DshRemoteRelayBackend implements RelayBackend, RelayNetworkBackend, RelayP
     final carrier = client.remoteCarrier;
     final session = carrier?.session;
     if (carrier == null || session == null || session.isClosed) return true;
-    final previous = _sessionRoutes[session] ?? _networkRoute;
+    final previous = _sessionRoutes[session] ?? RemoteNetworkRoute.unknown;
     final next = await _resolveNetworkRoute();
     if (carrier.session != session || session.isClosed) return true;
     if (next != RemoteNetworkRoute.unknown) _sessionRoutes[session] = next;
@@ -206,24 +187,17 @@ class DshRemoteRelayBackend implements RelayBackend, RelayNetworkBackend, RelayP
     return carrier.probe();
   }
 
+  /// The relay is the only data plane of this backend: a live client is
+  /// always on [RelayPath.relay].
   @override
   RelayPath? pathOf(DshClient client) {
     final session = client.remoteCarrier?.session;
-    if (session == null || session.isClosed) return null;
-    if (session.networkDiagnostics case final snapshot?) return _network(snapshot).path;
-    return switch (session.transport) {
-      'lan' => RelayPath.lan,
-      'p2p' => RelayPath.p2p,
-      'turn' => RelayPath.turn,
-      'relay' => RelayPath.relay,
-      _ => null,
-    };
+    return session == null || session.isClosed ? null : RelayPath.relay;
   }
 
   @override
   RemoteNetworkStatus? networkOf(DshClient client) {
     final session = client.remoteCarrier?.session;
-    if (session != null) _sessionRoutes[session] ??= _networkRoute;
     final snapshot = session?.networkDiagnostics;
     if (session == null || session.isClosed || snapshot == null) return null;
     final value = _network(snapshot);
@@ -250,39 +224,17 @@ class DshRemoteRelayBackend implements RelayBackend, RelayNetworkBackend, RelayP
   static void _logNetwork(RemoteNetworkStatus value) {
     debugPrint(
       '[dsh-remote] transport=${value.path?.name ?? 'unknown'} '
-      'setupMs=${value.connectDuration?.inMilliseconds ?? 'unknown'} '
-      'rttMs=${value.roundTripTime?.inMilliseconds ?? 'unmeasured'} '
-      'fallback=${value.safeFallbackReason ?? 'none'}',
+      'setupMs=${value.connectDuration?.inMilliseconds ?? 'unknown'}',
     );
   }
 
+  /// No WebRTC stack is configured, so the session's data plane is the relay
+  /// whenever it reports one; ICE pair facts (addresses, RTT, protocol) do
+  /// not exist for it.
   static RemoteNetworkStatus _network(remote.RemoteNetworkDiagnostics snapshot) => RemoteNetworkStatus(
-    path: switch (snapshot.transportMode) {
-      remote.RemoteTransportMode.lan => RelayPath.lan,
-      remote.RemoteTransportMode.p2p => RelayPath.p2p,
-      remote.RemoteTransportMode.turn => RelayPath.turn,
-      remote.RemoteTransportMode.relay => RelayPath.relay,
-      null => null,
-    },
+    path: snapshot.transportMode == null ? null : RelayPath.relay,
     connectDuration: snapshot.connectionDuration,
-    roundTripTime: snapshot.roundTripTime,
-    fallbackReason: snapshot.fallbackReason?.name,
     observedAt: snapshot.observedAt,
-    localIpVersion: switch (snapshot.peerNetwork?.localIpVersion) {
-      remote.RemoteIpVersion.ipv4 => NetworkIpVersion.ipv4,
-      remote.RemoteIpVersion.ipv6 => NetworkIpVersion.ipv6,
-      null => null,
-    },
-    remoteIpVersion: switch (snapshot.peerNetwork?.remoteIpVersion) {
-      remote.RemoteIpVersion.ipv4 => NetworkIpVersion.ipv4,
-      remote.RemoteIpVersion.ipv6 => NetworkIpVersion.ipv6,
-      null => null,
-    },
-    iceProtocol: switch (snapshot.peerNetwork?.protocol) {
-      remote.RemoteIceProtocol.udp => NetworkIceProtocol.udp,
-      remote.RemoteIceProtocol.tcp => NetworkIceProtocol.tcp,
-      null => null,
-    },
   );
 
   @override

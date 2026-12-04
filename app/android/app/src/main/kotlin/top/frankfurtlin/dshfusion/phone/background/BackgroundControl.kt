@@ -15,7 +15,6 @@ import android.net.NetworkRequest
 import android.provider.Settings
 import top.frankfurtlin.dshfusion.phone.PhoneControl
 import top.frankfurtlin.dshfusion.phone.PhoneAppIdentity
-import top.frankfurtlin.dshfusion.phone.a11y.MlKitLocalOcr
 import java.util.concurrent.Executors
 import java.util.concurrent.Future
 import java.util.concurrent.FutureTask
@@ -145,7 +144,6 @@ class BackgroundControl private constructor(context: Context) {
     private val previewGuard = Any()
     @Volatile private var previewTargets = emptyMap<Long, BackgroundPreviewTarget>()
     @Volatile var onPreviewChanged: () -> Unit = {}
-    @Volatile internal var localOcrAllowed: (PhoneAppIdentity) -> Boolean = { false }
 
     fun previewTarget(taskId: Long): BackgroundPreviewTarget? = previewTargets[taskId]
 
@@ -711,7 +709,6 @@ class BackgroundControl private constructor(context: Context) {
         // Bootstrap before the lease was only preparation. Capture this invocation's actual peer;
         // no controller monitor is held while checking or establishing the authorized channel.
         val peer = activeChannel(::allowed) ?: return null
-        val ocr = MlKitLocalOcr.get(app) // First preference read stays outside resource monitors.
         val acquired = synchronized(this) {
             synchronized(keepGuard) {
                 if (!allowed() || channel !== peer || selfCheckBorrow != null || interruptRequested ||
@@ -723,8 +720,6 @@ class BackgroundControl private constructor(context: Context) {
                         mayUse = { currentOwner() && !interruptRequested },
                         admitUse = { action -> admitOwner { check(!interruptRequested); action() } },
                         viewport = viewport,
-                        localOcr = ocr,
-                        localOcrAllowed = { target -> localOcrAllowed(target) },
                         onResourceReady = { publishPreviewTarget(record, it) },
                     )
                 } ?: return null

@@ -6,7 +6,6 @@
 
 import 'package:dsh_app/phone/phone_channel.dart';
 import 'package:dsh_app/state/access_state.dart';
-import 'package:dsh_app/state/voice_model_state.dart' show voiceModelWantedKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -153,8 +152,9 @@ void main() {
       // 1.2.0: 离线语音模型随本地引擎删除，首启不再写「想要语音模型」的键
       // （过去写 `onboarding_wants_voice`，没有任何代码读它）。
       final prefs = await SharedPreferences.getInstance();
+      // 1.2.2: 语音输入本身也删了，这一页还在（系统权限），但不再有语音模型的键。
       expect(prefs.containsKey(onboardingWantsVoiceKey), isFalse);
-      expect(prefs.containsKey(voiceModelWantedKey), isFalse);
+      expect(prefs.containsKey('voice_model_wanted'), isFalse);
 
       // A new launch finds the same walk.
       c = await container();

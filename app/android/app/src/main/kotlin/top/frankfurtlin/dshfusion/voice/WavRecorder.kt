@@ -13,8 +13,9 @@ import kotlin.math.max
 import kotlin.math.sqrt
 
 /**
- * Records the microphone as the engine's speech Remote wants it: one canonical 16 kHz mono PCM16 WAV
- * (`dsh-experimental-speech-to-text/wave`: 44-byte header, nothing else).
+ * Records the microphone as one canonical 16 kHz mono PCM16 WAV
+ * (`dsh-experimental-speech-to-text/wave`: 44-byte header, nothing else); the pet ask bar's
+ * hold-to-talk records through it.
  *
  * Captures at 16 kHz when the device offers it, otherwise at 48 / 44.1 kHz and resamples on [finish].
  * Reports the input level about every 60 ms and stops capturing by itself after [maxSeconds].
@@ -40,7 +41,7 @@ class WavRecorder(
     val sessionId: Int get() = record?.audioSessionId ?: 0
 
     /** Opens the microphone and starts capturing; false when it cannot be opened. */
-    @SuppressLint("MissingPermission") // VoicePlugin checks RECORD_AUDIO first.
+    @SuppressLint("MissingPermission") // PetOverlay checks RECORD_AUDIO before starting.
     fun start(): Boolean {
         // Some devices refuse the recognition source; the plain mic then.
         val sources = intArrayOf(MediaRecorder.AudioSource.VOICE_RECOGNITION, MediaRecorder.AudioSource.MIC)

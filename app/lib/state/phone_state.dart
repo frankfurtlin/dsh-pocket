@@ -149,13 +149,8 @@ class PhoneController extends Notifier<PhoneState> {
   Future<void> refreshPolicies() async {
     final policies = await _channel.getPolicies();
     if (!ref.mounted) return;
-    if (policies == null) {
-      final current = state.policies;
-      if (current != null) {
-        state = state.copyWith(policies: current.withLocalOcrEnabled(null));
-      }
-      return;
-    }
+    // No reply: keep the last known policies instead of inventing an empty set.
+    if (policies == null) return;
     state = state.copyWith(policies: policies);
     // A first-run choice the native side didn't take yet goes in now.
     if (await _pendingConfirmMode() != null && ref.mounted) {
@@ -330,8 +325,8 @@ class PhoneController extends Notifier<PhoneState> {
     return true;
   }
 
-  // The old setter writes these fields. Preserve newer read-only settings,
-  // unlocks and OCR state rather than restoring the pre-await object.
+  // The old setter writes these fields. Preserve newer read-only settings and
+  // unlocks rather than restoring the pre-await object.
   PhonePolicies? _acceptedPolicyWrite(PhonePolicies written) {
     final current = state.policies;
     if (current == null) return null;
@@ -345,21 +340,7 @@ class PhoneController extends Notifier<PhoneState> {
       defaultDeny: current.defaultDeny,
       defaultConfirm: current.defaultConfirm,
       unlocks: current.unlocks,
-      localOcrEnabled: current.localOcrEnabled,
     );
-  }
-
-  Future<bool> setLocalOcrEnabled(bool enabled) async {
-    if (state.policies?.localOcrEnabled == null) return false;
-    final ok = await _channel.setLocalOcrEnabled(enabled);
-    if (!ref.mounted) return ok;
-    final readback = await _channel.getPolicies();
-    if (!ref.mounted) return ok;
-    final current = state.policies;
-    if (current != null) {
-      state = state.copyWith(policies: current.withLocalOcrEnabled(readback?.localOcrEnabled));
-    }
-    return ok;
   }
 
   /// First run's 关键步骤先问我 / 全程自动, through the same `setPolicies` as

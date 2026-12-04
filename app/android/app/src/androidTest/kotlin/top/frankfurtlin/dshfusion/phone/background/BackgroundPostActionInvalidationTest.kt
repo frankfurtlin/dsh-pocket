@@ -4,16 +4,12 @@ import android.os.Bundle
 import android.test.AndroidTestCase
 import top.frankfurtlin.dshfusion.phone.PhoneAction
 import top.frankfurtlin.dshfusion.phone.PhoneAppIdentity
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.atomic.AtomicInteger
 
 /** Uses real Android Bundles, driver result processing and the original coordinate receipt state. */
 @Suppress("DEPRECATION")
 class BackgroundPostActionInvalidationTest : AndroidTestCase() {
     private class Fixture(
-        val localAllowed: () -> Boolean = { false },
         val withText: Boolean = false,
     ) {
         var beforeReply: () -> Unit = {}
@@ -58,8 +54,7 @@ class BackgroundPostActionInvalidationTest : AndroidTestCase() {
             }
         }
         val driver = BackgroundDisplay(channelProvider = { peer },
-            mayUse = { true }, admitUse = { action -> action(); true },
-            localOcrAllowed = { localAllowed() })
+            mayUse = { true }, admitUse = { action -> action(); true })
         fun field(name: String) = BackgroundDisplay::class.java.getDeclaredField(name).apply { isAccessible = true }
         @Suppress("UNCHECKED_CAST")
         val io = field("resourceIo").get(driver) as BackgroundDisplayIo<PrivilegedChannel>
@@ -87,51 +82,8 @@ class BackgroundPostActionInvalidationTest : AndroidTestCase() {
         } finally { f.finish() }
     }
 
-    fun testPostActionRetiresItsOcrTokenWithoutTouchingAnotherResource() {
-        val f = Fixture(); val other = Fixture()
-        try {
-            f.field("coordinateOcrEpoch").set(f.driver, 7L)
-            val result = f.driver.perform(PhoneAction.Key("b-old", PhoneAction.GlobalKey.BACK))
-            assertTrue(result.ok)
-            assertNull(result.screen)
-            assertNull(f.field("coordinateOcrEpoch").get(f.driver))
-            assertNull(f.coordinates.take("b-old"))
-            assertEquals(other.original, other.coordinates.take("b-old"))
-            assertEquals(0, other.sends.get())
-        } finally { f.finish(); other.finish() }
-    }
-
-    fun testObservationReleasedAfterIdentityCheckCannotReviveOldTextOrNullPackage() {
-        val entered = CountDownLatch(1); val answer = CountDownLatch(1)
-        val f = Fixture(localAllowed = {
-            entered.countDown()
-            check(answer.await(5, TimeUnit.SECONDS))
-            true
-        }, withText = true)
-        val result = AtomicReference<top.frankfurtlin.dshfusion.phone.ScreenSnapshot?>()
-        val failure = AtomicReference<Throwable?>()
-        val reader = Thread {
-            try { result.set(f.driver.observe(false, false)) }
-            catch (e: Throwable) { failure.set(e) }
-        }.apply { start() }
-        try {
-            assertTrue(entered.await(5, TimeUnit.SECONDS))
-            // localOcr is null: this existing policy callback is first reached after
-            // the reply has named the app read, not by request preparation. No SDK is substituted.
-            f.driver.seal()
-            assertTrue(f.driver.release())
-            assertNull(f.field("currentTarget").get(f.driver))
-            answer.countDown(); reader.join(5_000)
-            assertFalse(reader.isAlive)
-            assertNull(result.get())
-            assertTrue(failure.get() is IllegalStateException)
-            assertNull(f.field("lastScreenId").get(f.driver))
-            assertNull(f.coordinates.take("b-old"))
-        } finally { answer.countDown(); reader.join(5_000); f.finish() }
-    }
-
     fun testCurrentObservationStillPublishesItsOriginalTextAndPackage() {
-        val f = Fixture(localAllowed = { true }, withText = true)
+        val f = Fixture(withText = true)
         try {
             val result = f.driver.observe(false, false)
             assertTrue(result.text.contains("late-original-text"))

@@ -128,6 +128,20 @@ class TranscriptCache {
     return name.length <= 120 ? name : name.substring(name.length - 120);
   }
 
+  /// 一条事件落盘后大概多大（字节）：够用来做预算，不做逐条编码。
+  ///
+  /// 只数 `data` 的条目数与键名长度，对工具输出那种几百 KB 的值会低估，
+  /// 但预算本来就是「大致这么多」，写盘前还有一次 `maxEvents` 兜底。
+  static int _estimateBytes(SessionLogEvent event) {
+    var size = 48 + event.type.length;
+    for (final entry in event.data.entries) {
+      size += entry.key.length + 8;
+      final value = entry.value;
+      size += value is String ? value.length : 24;
+    }
+    return size;
+  }
+
   Future<CachedTranscript?> read(String sessionId) async {
     try {
       final file = _fileOf(await _dirOf(), sessionId);
@@ -154,11 +168,15 @@ class TranscriptCache {
       final list = events.where((event) => event.seq >= 0).toList(growable: false);
       if (list.isEmpty) return;
       // 从最新往前收，凑够 maxBytes / maxEvents 就停：留下的永远是最新一段。
+      //
+      // 先用「类型 + data 的键值条数」估个大小，只有真要留下的才编码一次 ——
+      // 这里是离开会话时的同步代码（切会话会触发），不能对 2000 条事件逐条
+      // `jsonEncode`。
       final kept = <SessionLogEvent>[];
       var bytes = 0;
       for (var index = list.length - 1; index >= 0; index--) {
         final event = list[index];
-        final size = jsonEncode({'seq': event.seq, 'type': event.type, 'data': event.data}).length;
+        final size = _estimateBytes(event);
         if (kept.isNotEmpty && (bytes + size > maxBytes || kept.length >= maxEvents)) break;
         kept.add(event);
         bytes += size;

@@ -11,7 +11,6 @@ import '../../state/phone_overlay_prefs.dart';
 import '../../state/phone_state.dart';
 import '../../state/phone_turn_end.dart';
 import '../common/app_sheet.dart';
-import '../common/app_dialog.dart';
 import '../common/ask_ai.dart';
 import '../common/brief_notice.dart';
 import '../common/risk_notice.dart';
@@ -87,7 +86,6 @@ class _PhoneControlScreenState extends ConsumerState<PhoneControlScreen> {
   /// Came back from there still off: point at the restricted-settings guide.
   bool _a11yAttemptFailed = false;
   bool _testing = false;
-  bool _ocrSaving = false;
   bool _interruptionBusy = false;
   bool _backgroundGuideShown = false;
   bool _skillPromptsReady = false;
@@ -135,15 +133,6 @@ class _PhoneControlScreenState extends ConsumerState<PhoneControlScreen> {
       _awaitingA11y = false;
       _a11yAttemptFailed = !on;
     });
-  }
-
-  Future<void> _setLocalOcr(bool enabled) async {
-    if (_ocrSaving) return;
-    setState(() => _ocrSaving = true);
-    final ok = await ref.read(phoneProvider.notifier).setLocalOcrEnabled(enabled);
-    if (!mounted) return;
-    setState(() => _ocrSaving = false);
-    _toast(ok ? context.l10n.commonSaved : context.l10n.phoneActionFailedLater);
   }
 
   void _toast(String text) {
@@ -551,7 +540,6 @@ class _PhoneControlScreenState extends ConsumerState<PhoneControlScreen> {
                   ],
                 ),
                 gap,
-                _localOcr(state),
                 if (status.skills.available) ...[gap, PhoneSkillSection(status: status.skills)],
                 gap,
                 ListPageCard(
@@ -789,51 +777,6 @@ class _PhoneControlScreenState extends ConsumerState<PhoneControlScreen> {
             subtitle: context.l10n.phoneReturnAfterDoneHint,
             onTap: () => unawaited(_setReturn(!returnAfterDone)),
             trailing: Switch.adaptive(value: returnAfterDone, onChanged: (v) => unawaited(_setReturn(v))),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _localOcr(PhoneState state) {
-    final enabled = state.policies?.localOcrEnabled;
-    final l10n = context.l10n;
-    return ListPageCard(
-      children: [
-        ListPageRow(
-          title: l10n.phoneLocalOcrTitle,
-          titleMaxLines: 2,
-          trailing: enabled == null
-              ? null
-              : Switch(
-                  key: const ValueKey('phone-local-ocr-switch'),
-                  value: enabled,
-                  onChanged: _ocrSaving ? null : (value) => unawaited(_setLocalOcr(value)),
-                ),
-          chevron: false,
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Text(
-            enabled == null ? l10n.phoneLocalOcrUnknown : l10n.phoneLocalOcrSummary,
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
-        ),
-        Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: TextButton(
-            key: const ValueKey('phone-local-ocr-privacy'),
-            onPressed: () => showAppDialog<void>(
-              context: context,
-              builder: (dialog) => AlertDialog(
-                title: Text(l10n.phoneLocalOcrPrivacyDetails),
-                content: SingleChildScrollView(
-                  child: Text('${l10n.phoneLocalOcrDisclosure}\n\n${l10n.phoneLocalOcrDetails}'),
-                ),
-                actions: [TextButton(onPressed: () => Navigator.pop(dialog), child: Text(l10n.commonClose))],
-              ),
-            ),
-            child: Text(l10n.phoneLocalOcrPrivacyDetails),
           ),
         ),
       ],

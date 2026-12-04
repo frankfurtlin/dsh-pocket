@@ -16,6 +16,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../performance/performance_state.dart';
@@ -43,6 +44,8 @@ class ResourceSample {
     this.dRxBytes,
     this.dTxBytes,
     this.foreground,
+    this.frames,
+    this.frameMs,
   });
 
   final DateTime at;
@@ -69,6 +72,10 @@ class ResourceSample {
   final int? dRxBytes;
   final int? dTxBytes;
   final bool? foreground;
+
+  /// 这段间隔里画了多少帧，以及平均每帧的 build+raster 毫秒。
+  final int? frames;
+  final double? frameMs;
 
   /// 这段时间里这��进程占了多少 CPU（0..1+，多核可超过 1）。
   double? get cpuShare => (dCpuMs == null || dWallMs == null || dWallMs! <= 0) ? null : dCpuMs! / dWallMs!;
@@ -113,6 +120,11 @@ class ResourceSample {
     if (dRxBytes != null || dTxBytes != null) {
       parts.add('net=${_mb(dRxBytes)}↓/${_mb(dTxBytes)}↑');
     }
+    if (frames != null) {
+      final seconds = dWallMs == null || dWallMs! <= 0 ? 60.0 : dWallMs! / 1000;
+      parts.add('fps=${(frames! / seconds).toStringAsFixed(0)}');
+    }
+    if (frameMs != null) parts.add('frame=${frameMs!.toStringAsFixed(1)}ms');
     if (foreground == false) parts.add('bg');
     return parts.join(' ');
   }
@@ -120,6 +132,32 @@ class ResourceSample {
   static String _signed(int value) => value > 0 ? '+$value' : '$value';
 
   static String _mb(int? bytes) => bytes == null ? '?' : '${(bytes / 1048576).toStringAsFixed(1)}MB';
+}
+
+/// 两次取样之间 App 画了多少帧、画得多重。
+///
+/// 为什么要有：CPU 40% 的这种数字光看总数没法归因 —— 是动画一直在跑（帧数
+/// 顶满 60），还是少数几帧特别重（build/raster 时间长），处理方式完全不同。
+/// 这里的计数来自引擎的 `FrameTiming`，本身几乎不花时间。
+class FrameStats {
+  int frames = 0;
+  double buildMs = 0;
+  double rasterMs = 0;
+
+  void add(int count, double build, double raster) {
+    frames += count;
+    buildMs += build;
+    rasterMs += raster;
+  }
+
+  /// 取走并清零。
+  ({int frames, double buildMs, double rasterMs}) take() {
+    final result = (frames: frames, buildMs: buildMs, rasterMs: rasterMs);
+    frames = 0;
+    buildMs = 0;
+    rasterMs = 0;
+    return result;
+  }
 }
 
 /// 取样器：只在关键节点取，前台时每分钟一次；后台不挂定时器。
@@ -137,6 +175,8 @@ class ResourceProbe {
   final int maxSamples;
 
   final _samples = <ResourceSample>[];
+  final _frames = FrameStats();
+  var _timings = false;
   Timer? _timer;
   ResourceSample? _last;
   bool _inFlight = false;
@@ -155,11 +195,36 @@ class ResourceProbe {
     _timer = Timer.periodic(tick, (_) => unawaited(sample('tick', foreground: true)));
   }
 
+  /// 打开引擎的帧回调（每帧一次，开销可忽略）；只在取样器活着时开。
+  void _ensureFrameTimings() {
+    if (_timings || kIsWeb) return;
+    // 没有 Flutter 绑定（纯 Dart 测试、后台 isolate）时没有帧回调可注册。
+    try {
+      SchedulerBinding.instance;
+    } on Object {
+      return;
+    }
+    _timings = true;
+    SchedulerBinding.instance.addTimingsCallback((timings) {
+      var count = 0;
+      var build = 0.0;
+      var raster = 0.0;
+      for (final timing in timings) {
+        count++;
+        build += timing.buildDuration.inMicroseconds / 1000;
+        raster += timing.rasterDuration.inMicroseconds / 1000;
+      }
+      _frames.add(count, build, raster);
+    });
+  }
+
   Future<void> sample(String label, {bool? foreground}) async {
     if (_inFlight) return;
     _inFlight = true;
     try {
+      _ensureFrameTimings();
       final raw = await _read();
+      final frameStats = _frames.take();
       final sample = ResourceSample(
         at: DateTime.now(),
         label: label,
@@ -173,6 +238,10 @@ class ResourceProbe {
         rxBytes: _int(raw?['rxBytes']),
         txBytes: _int(raw?['txBytes']),
         foreground: foreground,
+        frames: frameStats.frames,
+        frameMs: frameStats.frames == 0
+            ? null
+            : (frameStats.buildMs + frameStats.rasterMs) / frameStats.frames,
       );
       final last = _last;
       _last = sample;

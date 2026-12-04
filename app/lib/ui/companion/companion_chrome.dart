@@ -608,11 +608,8 @@ class CompanionComposer extends StatelessWidget {
     required this.hint,
     required this.running,
     required this.busy,
-    required this.listening,
-    required this.voiceAvailable,
     required this.onSend,
     required this.onStop,
-    required this.onVoice,
     this.onUserInput,
   });
 
@@ -624,11 +621,8 @@ class CompanionComposer extends StatelessWidget {
   final String hint;
   final bool running;
   final bool busy;
-  final bool listening;
-  final bool voiceAvailable;
   final VoidCallback onSend;
   final VoidCallback onStop;
-  final VoidCallback onVoice;
 
   /// Round keys sit concentric in the capsule (polish-guide.md §1).
   static const _keySize = 40.0;
@@ -658,15 +652,8 @@ class CompanionComposer extends StatelessWidget {
         filled: true,
         onTap: onStop,
       );
-    } else if (voiceAvailable) {
-      key = _ComposerKey(
-        key: ValueKey(listening ? 'listening' : 'voice'),
-        icon: listening ? AppIcons.stopGenerating : AppIcons.voice,
-        label: l10n.companionVoice,
-        filled: listening,
-        onTap: onVoice,
-      );
     } else {
+      // 语音输入在 1.2.2 删除：这里不再有麦克风键，空草稿只剩一颗淡底的发送键。
       key = _ComposerKey(key: const ValueKey('idle'), icon: AppIcons.send, label: l10n.companionSend, filled: false);
     }
 
@@ -700,7 +687,7 @@ class CompanionComposer extends StatelessWidget {
                       enabledBorder: InputBorder.none,
                       focusedBorder: InputBorder.none,
                       contentPadding: const EdgeInsets.symmetric(vertical: 8),
-                      hintText: listening ? l10n.companionListening : hint,
+                      hintText: hint,
                       hintStyle: theme.textTheme.bodyLarge?.copyWith(color: colors.textTertiary),
                     ),
                   ),

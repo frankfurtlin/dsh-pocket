@@ -2,6 +2,21 @@
 
 格式：`版本 · 日期`，只记用户能感知的变化。
 
+## 1.7.0 · 2026-12-04
+
+**安装包瘦身：移除三块不用的能力。** 68.4 MB → 预计 40 MB 左右。
+
+- 移除**本地语音输入与语音通话**：sherpa-onnx 运行时（`libonnxruntime.so` 21.7 MB、
+  `libsherpa-onnx-*.so` 4.9 MB）与 VAD / 判停模型（4.6 MB）不再随包；聊天输入框
+  的麦克风、语音通话页、设置里的「语音」入口、桌宠按住说话一并去掉。系统 TTS
+  朗读（伙伴小屋「她的声音」）保留
+- 移除 **WebRTC**（`libjingle_peerconnection_so.so` 12.3 MB）：远程主机连接一律走
+  Relay / SSH；网络详情页不再显示 P2P 改路信息
+- 移除 **MLKit**：屏幕本地 OCR（`libmlkit_google_ocr_pipeline.so` 11.1 MB）与
+  二维码扫码（`libbarhopper_v3.so` + 条码模型 5.3 MB）。无障碍读屏、截图、操作
+  全部照旧，只是「图片里的文字」不再识别；扫码配对改用手动填写
+- 顺带删掉为 ONNX 服务的 R8 keep 规则与 APK JNI 检查（`tooling/check_apk_jni.py`）
+
 ## 1.6.5 · 2026-12-04
 
 - 改进：聊天列表不再保活滚出屏幕的行（`addAutomaticKeepAlives: false`）——

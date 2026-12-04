@@ -21,7 +21,6 @@ import '../state/app_info.dart';
 import '../state/connection_state.dart';
 import '../state/settings_state.dart';
 import '../state/phone_state.dart' show phoneChannelProvider;
-import '../state/voice_settings.dart';
 import 'diagnostics_channel.dart';
 import 'app_error_log.dart';
 import 'redact.dart';
@@ -38,7 +37,6 @@ class DiagnosticsSnapshot {
     this.phone = const PhoneStatus.notReady(),
     this.connection = const {},
     this.performance = const {},
-    this.voiceMode = VoiceMode.auto,
     this.appErrors = const [],
     this.systemIme,
   });
@@ -54,7 +52,6 @@ class DiagnosticsSnapshot {
   /// `not_observed` means no active observation is currently retained.
   final Map<String, Object?> connection;
   final Map<String, Object?> performance;
-  final VoiceMode voiceMode;
   final List<AppErrorRecord> appErrors;
 
   /// Only a deliberate manual publication/export includes retained opt-in evidence.
@@ -89,7 +86,7 @@ abstract final class DiagnosticsBundle {
       },
       'connection': s.connection,
       'performance': s.performance,
-      'voice': {...voiceDiagnosticsFacts(s.native.voice), 'mode': s.voiceMode.name},
+      'voice': voiceDiagnosticsFacts(s.native.voice),
       'evidence': diagnosticEvidenceFacts(s.native.evidence),
     };
   }
@@ -148,7 +145,6 @@ Future<DiagnosticsSnapshot> collectDiagnostics(Ref ref, DateTime at, {bool inclu
     phone: phone,
     connection: ref.read(connectionDiagnosticsProvider).snapshot,
     performance: performanceDiagnostics(ref),
-    voiceMode: await attempt(() => ref.read(voiceSettingsProvider.notifier).ready(), VoiceMode.auto),
     appErrors: appErrorLog.snapshot(),
     systemIme: systemIme?.evidence,
   );

@@ -161,14 +161,6 @@ packages:
       url: "https://pub.flutter-io.cn"
     source: hosted
     version: "1.1.7"
-  dart_webrtc:
-    dependency: transitive
-    description:
-      name: dart_webrtc
-      sha256: "078e3c431500147e5cc52b3c6ea41ed538f30c7720cc2467d2186c9251e62716"
-      url: "https://pub.flutter-io.cn"
-    source: hosted
-    version: "1.8.2"
   dartssh2:
     dependency: "direct main"
     description:
@@ -418,14 +410,6 @@ packages:
     description: flutter
     source: sdk
     version: "0.0.0"
-  flutter_webrtc:
-    dependency: "direct main"
-    description:
-      name: flutter_webrtc
-      sha256: b98ef03376401e54ff87fc78907b38e562b15ca8424aba589c263eddc3c1ecf9
-      url: "https://pub.flutter-io.cn"
-    source: hosted
-    version: "1.6.3"
   gpt_markdown:
     dependency: "direct main"
     description:
@@ -610,14 +594,6 @@ packages:
       url: "https://pub.flutter-io.cn"
     source: hosted
     version: "1.0.1"
-  logger:
-    dependency: transitive
-    description:
-      name: logger
-      sha256: "2a0dc097e7b01d942475bdd552356db2d0f768b05540bd4b2b53f1840f2239a7"
-      url: "https://pub.flutter-io.cn"
-    source: hosted
-    version: "2.8.0"
   logging:
     dependency: transitive
     description:
@@ -666,14 +642,6 @@ packages:
       url: "https://pub.flutter-io.cn"
     source: hosted
     version: "2.1.0"
-  mobile_scanner:
-    dependency: "direct main"
-    description:
-      name: mobile_scanner
-      sha256: "175c62fc813c2bd762757359a2088f8cbdb72020cf85d4cd27fc4d3fe59be058"
-      url: "https://pub.flutter-io.cn"
-    source: hosted
-    version: "7.5.0"
   nm:
     dependency: transitive
     description:
@@ -930,78 +898,6 @@ packages:
       url: "https://pub.flutter-io.cn"
     source: hosted
     version: "2.4.1"
-  sherpa_onnx:
-    dependency: "direct main"
-    description:
-      name: sherpa_onnx
-      sha256: "889c03cf7a8788795e3a6d35bf9f20b66d1862ea7a73a1b6aaf6e450715c870a"
-      url: "https://pub.flutter-io.cn"
-    source: hosted
-    version: "1.13.4"
-  sherpa_onnx_android_arm64:
-    dependency: "direct main"
-    description:
-      name: sherpa_onnx_android_arm64
-      sha256: "0337650bc2357f39b751f1b9ced37770de3b60026effe66473b557346b4e3f97"
-      url: "https://pub.flutter-io.cn"
-    source: hosted
-    version: "1.13.4"
-  sherpa_onnx_android_armeabi:
-    dependency: "direct main"
-    description:
-      name: sherpa_onnx_android_armeabi
-      sha256: "9e96729d99567c3f64fc6f4c232ef04b57ae4ef3bf1b21364ee6e461103cb7cf"
-      url: "https://pub.flutter-io.cn"
-    source: hosted
-    version: "1.13.4"
-  sherpa_onnx_android_x86:
-    dependency: "direct main"
-    description:
-      name: sherpa_onnx_android_x86
-      sha256: "6eaa462a24bf881c8ee2b3ab5b9fad3d310b714fc9d3ac4b9f650d0a90c9d0ab"
-      url: "https://pub.flutter-io.cn"
-    source: hosted
-    version: "1.13.4"
-  sherpa_onnx_android_x86_64:
-    dependency: "direct main"
-    description:
-      name: sherpa_onnx_android_x86_64
-      sha256: "181aa0f0968adf2cf2dcb369c879ea372653864538b82772877e22748a80254f"
-      url: "https://pub.flutter-io.cn"
-    source: hosted
-    version: "1.13.4"
-  sherpa_onnx_ios:
-    dependency: transitive
-    description:
-      name: sherpa_onnx_ios
-      sha256: "044e3a614d1847c0ff9b6475201c6e5d023cd6ca6cd17f14c16332081c01e1d2"
-      url: "https://pub.flutter-io.cn"
-    source: hosted
-    version: "1.13.8"
-  sherpa_onnx_linux:
-    dependency: transitive
-    description:
-      name: sherpa_onnx_linux
-      sha256: "22fb91a1c50b7bc24d93d0b67c87cf2a3a38f7564d7f14343d704a1201848960"
-      url: "https://pub.flutter-io.cn"
-    source: hosted
-    version: "1.13.8"
-  sherpa_onnx_macos:
-    dependency: transitive
-    description:
-      name: sherpa_onnx_macos
-      sha256: bdedc34ac0acccee7ae73a5599f66e0081137c00467c565a92f72b67428837bb
-      url: "https://pub.flutter-io.cn"
-    source: hosted
-    version: "1.13.8"
-  sherpa_onnx_windows:
-    dependency: transitive
-    description:
-      name: sherpa_onnx_windows
-      sha256: d91fb9c4baac2594cf1ae6955f5e9f51113d354de8c75543ea8481d431040a71
-      url: "https://pub.flutter-io.cn"
-    source: hosted
-    version: "1.13.8"
   sky_engine:
     dependency: transitive
     description: flutter
@@ -1047,14 +943,6 @@ packages:
       url: "https://pub.flutter-io.cn"
     source: hosted
     version: "1.4.1"
-  synchronized:
-    dependency: transitive
-    description:
-      name: synchronized
-      sha256: a77637ebe1460f3b48cac89a790d2eb634f0a8593cab0d3f340c6db174ba9b94
-      url: "https://pub.flutter-io.cn"
-    source: hosted
-    version: "3.6.1+1"
   term_glyph:
     dependency: transitive
     description:
@@ -1239,14 +1127,6 @@ packages:
       url: "https://pub.flutter-io.cn"
     source: hosted
     version: "1.1.2"
-  webrtc_interface:
-    dependency: transitive
-    description:
-      name: webrtc_interface
-      sha256: c6f100eac5057d9a817a60473126f9828c796d42884d498af4f339c97b21014f
-      url: "https://pub.flutter-io.cn"
-    source: hosted
-    version: "1.5.1"
   webview_flutter:
     dependency: "direct main"
     description:

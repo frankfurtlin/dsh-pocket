@@ -31,7 +31,7 @@ class PhoneSelfCheckReportTest {
         report.acceptTargetTap("owner", "run", "tap", "owner", "run", nonce, 1,
             ok, error, attempted, matched, complete, counter, 30)
 
-    @Test fun newReportNeverInventsActivityTextOcrOrMainResults() {
+    @Test fun newReportNeverInventsActivityTextOrMainResults() {
         val report = PhoneSelfCheckReport()
         assertEquals(16, report.toMaps().size)
         for (step in report.toMaps()) {
@@ -49,7 +49,7 @@ class PhoneSelfCheckReportTest {
         assertEquals(true, row(report, Stage.INPUT_PROBE)["observed"])
         assertEquals("unknown", row(report, Stage.CLEANUP)["state"])
         for (stage in listOf(Stage.LAUNCH, Stage.TREE, Stage.TEXT_ASCII, Stage.TEXT_ZH,
-                Stage.CAPTURE, Stage.CONTINUITY, Stage.MAIN, Stage.OCR)) {
+                Stage.CAPTURE, Stage.CONTINUITY, Stage.MAIN)) {
             assertEquals("not_run", row(report, stage)["state"])
         }
     }
@@ -136,10 +136,10 @@ class PhoneSelfCheckReportTest {
         assertTrue(report.toMaps().all { "owner" !in it && "runHandle" !in it && "detail" !in it })
     }
 
-    @Test fun targetProfileNeverInventsProbeTextOcrOrMainSuccess() {
+    @Test fun targetProfileNeverInventsProbeTextOrMainSuccess() {
         val report = target()
         for (stage in listOf(Stage.INPUT_PROBE, Stage.TEXT_ASCII, Stage.TEXT_ZH,
-                Stage.CAPTURE, Stage.CONTINUITY, Stage.OCR, Stage.MAIN)) {
+                Stage.CAPTURE, Stage.CONTINUITY, Stage.MAIN)) {
             report.update(stage, State.PASS, true)
             assertEquals("not_run", row(report, stage)["state"])
         }

@@ -39,7 +39,6 @@ import '../personalization_page.dart';
 import '../privacy_page.dart';
 import '../settings_screen.dart';
 import '../system_access_page.dart';
-import '../voice_settings_page.dart';
 import 'spot_anchor.dart';
 import 'spots.dart';
 
@@ -53,7 +52,6 @@ Widget settingsPage(SettingsPageId id, {String? sessionId}) => switch (id) {
   SettingsPageId.appearance => const AppearancePage(),
   SettingsPageId.pets => const PetSettingsPage(),
   SettingsPageId.performance => const PerformancePage(),
-  SettingsPageId.voice => const VoiceSettingsPage(),
   SettingsPageId.notifications => const NotificationSettingsPage(),
   SettingsPageId.sharedLinks => const HostedLinksPage(),
   SettingsPageId.phone => const PhoneControlScreen(),

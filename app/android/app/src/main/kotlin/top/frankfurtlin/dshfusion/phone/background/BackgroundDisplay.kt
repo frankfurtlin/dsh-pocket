@@ -17,10 +17,11 @@ import top.frankfurtlin.dshfusion.phone.TargetInfo
 import top.frankfurtlin.dshfusion.phone.VisualScope
 import top.frankfurtlin.dshfusion.phone.VisualBounds
 import top.frankfurtlin.dshfusion.phone.a11y.ImageGeometry
+import top.frankfurtlin.dshfusion.phone.a11y.LocalOcr
 import top.frankfurtlin.dshfusion.phone.a11y.LocalOcrBoundary
 import top.frankfurtlin.dshfusion.phone.a11y.LocalOcrResult
 import top.frankfurtlin.dshfusion.phone.a11y.LocalOcrVisual
-import top.frankfurtlin.dshfusion.phone.a11y.MlKitLocalOcr
+import top.frankfurtlin.dshfusion.phone.a11y.NoLocalOcr
 import top.frankfurtlin.dshfusion.phone.VisualTarget
 
 /**
@@ -36,8 +37,8 @@ class BackgroundDisplay internal constructor(
     private val admitUse: ((() -> Unit) -> Boolean),
     private val viewport: BackgroundPolicy.Viewport = BackgroundPolicy.Viewport.PORTRAIT,
     private val onResourceReady: (PrivilegedChannel) -> Unit = {},
-    private val localOcr: MlKitLocalOcr? = null,
-    private val localOcrAllowed: (PhoneAppIdentity) -> Boolean = { false },
+    /** No on-device OCR backend ships: text inside a frame is never recognized. */
+    private val localOcr: LocalOcr = NoLocalOcr,
 ) : PhoneDriver {
 
     private val resourceIo = BackgroundDisplayIo<PrivilegedChannel>()
@@ -61,7 +62,6 @@ class BackgroundDisplay internal constructor(
     private var afterVisualSupported = false
     private var navigationSupported = false
     private val coordinateImage = BackgroundCoordinateImage()
-    private var coordinateOcrEpoch: Long? = null
     private var counter = 0
     private var lastScreenId: String? = null
     private var lastElements: List<Element> = emptyList()
@@ -145,9 +145,8 @@ class BackgroundDisplay internal constructor(
     private fun observeFrame(detail: Boolean, image: Boolean, requestLocalText: Boolean, automaticImage: Boolean = false): ScreenSnapshot {
         coordinateImage.clear()
         val started = SystemClock.uptimeMillis()
-        val ocrEpoch = if (requestLocalText) localOcr?.enabledEpoch() else null
         val target = currentTarget ?: return idleSnapshot()
-        val pixels = image || automaticImage || (ocrEpoch != null && coordinateSupported && localReadAllowed(target))
+        val pixels = image || automaticImage
         val request = Bundle().apply {
             putString(Proto.OP, Proto.OP_OBSERVE)
             putString(Proto.OWNER, ownerToken)
@@ -166,40 +165,32 @@ class BackgroundDisplay internal constructor(
         }
         requireObservation(response.getBoolean(Proto.OK), response.getString(Proto.ERROR), response.getString(Proto.ERROR_DETAIL))
         val shown = shownApp(response) ?: return emptySnapshot(response)
-        // Local OCR follows the app actually read, under that app's own permission.
-        val local = if (requestLocalText) readLocalText(response, shown, ocrEpoch, started) else null
-        return ocrSnapshot(response, shown, false, image || (automaticImage && response.get(Proto.POOR) == true), local, ocrEpoch)
+        // A poor tree still reports the absent local backend instead of staying silent.
+        val local = if (requestLocalText) readLocalText(response, shown, started) else null
+        return ocrSnapshot(response, shown, false, image || (automaticImage && response.get(Proto.POOR) == true), local)
     }
 
     private fun ocrSnapshot(response: Bundle, target: PhoneAppIdentity, markNew: Boolean, image: Boolean,
-                            result: LocalOcrVisual.Output?, ocrEpoch: Long?): ScreenSnapshot {
-        var local = result
-        val epochCurrent = ocrEpoch == null || localOcr?.enabledEpoch() == ocrEpoch
-        if (!epochCurrent && local != null) local = LocalOcrVisual.Output(
-            LocalOcrBoundary.message(LocalOcrResult.Unavailable(
-                if (localOcr?.enabled == false) LocalOcrResult.Reason.DISABLED else LocalOcrResult.Reason.CANCELLED)),
-            local.sensitiveText, false)
-        // Public images retain their original eligibility. The OCR-only token is committed
-        // together with its exact observation, never after the resource publication gate.
-        val onlyOcr = ocrEpoch.takeIf { !image && epochCurrent && local?.hasPoints == true && local?.sensitiveText != true }
+                            local: LocalOcrVisual.Output?): ScreenSnapshot {
+        // Public images retain their original eligibility; without an OCR backend no
+        // recognition-only coordinates exist, so only a published image grants points.
         return snapshot(response, target, markNew = markNew, publishImage = image && local?.sensitiveText != true,
-            localText = local, coordinatesAllowed = local?.sensitiveText != true && (image || (epochCurrent && local?.hasPoints == true)),
-            ocrOnlyEpoch = onlyOcr)
+            localText = local, coordinatesAllowed = local?.sensitiveText != true && image)
     }
 
-    private fun localReadAllowed(target: PhoneAppIdentity): Boolean = !Thread.currentThread().isInterrupted &&
-        mayUse() && !resourceIo.previewClosed() && localOcrAllowed(target)
+    private fun localReadAllowed(): Boolean = !Thread.currentThread().isInterrupted &&
+        mayUse() && !resourceIo.previewClosed()
 
     /** The receipt is input evidence, never a claim that every pixel has no sensitive content. */
-    private fun readLocalText(response: Bundle, target: PhoneAppIdentity, expectedEpoch: Long?,
+    private fun readLocalText(response: Bundle, target: PhoneAppIdentity,
                               started: Long): LocalOcrVisual.Output? {
         if (response.get(Proto.POOR) != true) return null
         fun diagnostic(reason: LocalOcrResult.Reason) = LocalOcrVisual.Output(
             LocalOcrBoundary.message(LocalOcrResult.Unavailable(reason)), false, false)
-        if (!localReadAllowed(target)) return diagnostic(LocalOcrResult.Reason.PRIVACY_UNVERIFIED)
-        val host = localOcr ?: return diagnostic(LocalOcrResult.Reason.NOT_INSTALLED)
-        if (expectedEpoch == null || host.enabledEpoch() != expectedEpoch)
-            return diagnostic(if (!host.enabled) LocalOcrResult.Reason.DISABLED else LocalOcrResult.Reason.CANCELLED)
+        // No backend ships: report that before any privacy gate answers on its behalf.
+        localOcr.unavailableReason?.let { return diagnostic(it) }
+        if (!localReadAllowed()) return diagnostic(LocalOcrResult.Reason.PRIVACY_UNVERIFIED)
+        val host = localOcr
         val receipt = if (coordinateSupported && response.get(Proto.OK) == true &&
             response.get(Proto.SECURE) == false && response.get(Proto.FRAME_NOT_READY) != true &&
             response.get(Proto.IMAGE_OMITTED) != true && response.get(Proto.COORDINATE_SCOPE_VERSION) is Int &&
@@ -213,7 +204,7 @@ class BackgroundDisplay internal constructor(
         if (receipt == null || jpeg == null || jpeg.isEmpty() || response.getString("imageMime") != "image/jpeg")
             return diagnostic(LocalOcrResult.Reason.PRIVACY_UNVERIFIED)
         val deadline = minOf(started + 4_800L, SystemClock.uptimeMillis() + 2_500L)
-        val cancelled = { !localReadAllowed(target) || host.enabledEpoch() != expectedEpoch }
+        val cancelled = { !localReadAllowed() }
         val result = try { BackgroundLocalOcr.read(jpeg, receipt, host, deadline, cancelled) }
         catch (_: InterruptedException) {
             Thread.currentThread().interrupt()
@@ -223,26 +214,19 @@ class BackgroundDisplay internal constructor(
         // fact even if OFF/deadline now suppresses its text and points; no further SDK work.
         val output = LocalOcrVisual.format(result, receipt.width, receipt.height,
             VisualBounds(0, 0, receipt.width, receipt.height), ImageGeometry(0, 0, 1f, 1f, receipt.width, receipt.height))
-        if (cancelled()) return diagnostic(if (!host.enabled) LocalOcrResult.Reason.DISABLED else LocalOcrResult.Reason.CANCELLED)
+        if (cancelled()) return diagnostic(LocalOcrResult.Reason.CANCELLED)
             .copy(sensitiveText = output.sensitiveText)
         if (SystemClock.uptimeMillis() >= deadline) return diagnostic(LocalOcrResult.Reason.DEADLINE)
             .copy(sensitiveText = output.sensitiveText)
         return output
     }
 
-    private fun coordinateEpochCurrent(): Boolean {
-        val token = coordinateOcrEpoch ?: return true
-        if (localOcr?.enabledEpoch() == token) return true
-        coordinateImage.clear()
-        return false
-    }
-
     override fun acceptVisualObservation(screenId: String) {
-        if (coordinateEpochCurrent()) coordinateImage.accept(screenId)
+        coordinateImage.accept(screenId)
     }
     override fun visualScope(screenId: String): VisualScope? = coordinateImage.scope(screenId)
     override fun coordinateTarget(action: PhoneAction.TapXY): VisualTarget? {
-        if (!coordinateEpochCurrent() || action.gesture != PhoneAction.CoordinateGesture.TAP) return null
+        if (action.gesture != PhoneAction.CoordinateGesture.TAP) return null
         val index = coordinateImage.targetAt(action.screenId, action.x, action.y) ?: return null
         val scope = coordinateImage.scope(action.screenId) ?: return null
         val target = target(action.screenId, index) ?: return null
@@ -447,7 +431,6 @@ class BackgroundDisplay internal constructor(
 
     override fun perform(action: PhoneAction, allowed: () -> Boolean): ActionResult {
         val started = if (afterVisualSupported) SystemClock.uptimeMillis() else 0L
-        val epoch = localOcr?.enabledEpoch()
         // l10n:keep agent screen protocol
         val target = currentTarget ?: return ActionResult(false, "后台屏还没有打开应用")
         if (action is PhoneAction.Key && action.key != PhoneAction.GlobalKey.BACK) {
@@ -458,7 +441,7 @@ class BackgroundDisplay internal constructor(
         if (action is PhoneAction.Scroll && action.elementId == null && action.screenId != lastScreenId) {
             return ActionResult(false, Reasons.of("staleSnapshot"), staleSnapshot = true)
         }
-        val after = AfterRead(started, epoch, target, afterVisualSupported && epoch != null && localReadAllowed(target))
+        val after = AfterRead(started, target, afterVisualSupported && localReadAllowed())
         val request = Bundle().apply {
             if (after.requested) putInt(Proto.AFTER_LOCAL_VISUAL, 1)
             putString(Proto.OWNER, ownerToken)
@@ -525,7 +508,6 @@ class BackgroundDisplay internal constructor(
         // l10n:keep agent coordinate protocol
         if (!coordinateSupported) return ActionResult(false, "当前后台通道不支持截图坐标，请更新并重新连接；未执行，也不会转到主屏。")
         if (!allowed()) return ActionResult(false, PhoneTasks.STOPPED_MESSAGE)
-        if (!coordinateEpochCurrent()) return ActionResult(false, Reasons.of("staleSnapshot"), staleSnapshot = true)
         val image = coordinateImage.take(action.screenId)
             // l10n:keep agent coordinate protocol
             ?: return ActionResult(false, "没有本任务最近一次已返回图片的后台坐标凭据。请显式 screen(image:true, background:true) 后核对；仍无凭据请用元素操作或交给用户，不要盲点。")
@@ -548,7 +530,7 @@ class BackgroundDisplay internal constructor(
             }
         }
         val response = try {
-            dispatch({ allowed() && coordinateEpochCurrent() }) { OwnerScopeProtocol.execute(channel(), ownerToken, request, it) }
+            dispatch({ allowed() }) { OwnerScopeProtocol.execute(channel(), ownerToken, request, it) }
         } catch (_: Exception) {
             clearSnapshot()
             // The original lane never replays a request after a missing/throwing reply.
@@ -608,7 +590,6 @@ class BackgroundDisplay internal constructor(
     }
 
     private fun clearSnapshot() {
-        coordinateOcrEpoch = null
         coordinateImage.invalidateScope()
         coordinateImage.clear()
         lastScreenId = null
@@ -616,24 +597,22 @@ class BackgroundDisplay internal constructor(
         previousLabels = emptySet()
     }
 
-    private data class AfterRead(val started: Long, val epoch: Long?, val target: PhoneAppIdentity, val requested: Boolean)
+    private data class AfterRead(val started: Long, val target: PhoneAppIdentity, val requested: Boolean)
 
     /** Never combine the old action receipt with a partial new observation. */
     private fun afterSnapshot(response: Bundle, read: AfterRead): ScreenSnapshot? {
         // A completed action consumes the old observation even when its postread is absent.
         coordinateImage.clear()
-        coordinateOcrEpoch = null
         val after = if (read.requested && BackgroundAfterVisual.supported(response.get(Proto.AFTER_LOCAL_VISUAL)))
             response.get(Proto.AFTER_VISUAL) as? Bundle else null
         val shown = if (after != null && after.get(Proto.OK) == true) shownApp(after) else null
         if (shown != null) {
             val observed = checkNotNull(after)
-            val local = readLocalText(observed, shown, read.epoch, read.started)
-            return ocrSnapshot(observed, shown, true, false, local, read.epoch)
+            val local = readLocalText(observed, shown, read.started)
+            return ocrSnapshot(observed, shown, true, false, local)
         }
         // Legacy text remains readable; missing/unknown attachment never grants new coordinates.
-        val reason = if (localOcr?.enabled == false) LocalOcrResult.Reason.DISABLED
-            else LocalOcrResult.Reason.PRIVACY_UNVERIFIED
+        val reason = localOcr.unavailableReason ?: LocalOcrResult.Reason.PRIVACY_UNVERIFIED
         val diagnostic = LocalOcrVisual.Output(LocalOcrBoundary.message(LocalOcrResult.Unavailable(reason)), false, false)
         val legacyShown = shownApp(response) ?: return null
         return if (response.containsKey(Proto.COUNT) || response.getBoolean(Proto.SECURE))
@@ -675,11 +654,9 @@ class BackgroundDisplay internal constructor(
     }
 
     private fun snapshot(response: Bundle, target: PhoneAppIdentity, markNew: Boolean, publishImage: Boolean = true,
-                         localText: LocalOcrVisual.Output? = null, coordinatesAllowed: Boolean = true,
-                         ocrOnlyEpoch: Long? = null): ScreenSnapshot = resourceIo.commitObservation {
+                         localText: LocalOcrVisual.Output? = null, coordinatesAllowed: Boolean = true): ScreenSnapshot = resourceIo.commitObservation {
         // The app read is now the one actions go to; the per-app rules then apply to it.
         currentTarget = target
-        coordinateOcrEpoch = null
         coordinateImage.clear()
         val id = "b${++counter}"
         val knownScope = response.get(Proto.COORDINATE_SCOPE_VERSION) == 1 &&
@@ -726,7 +703,6 @@ class BackgroundDisplay internal constructor(
             response.get(Proto.COORDINATE_TARGETS_VERSION), response.get(Proto.COORDINATE_TARGET_INDICES),
             response.get(Proto.COORDINATE_TARGET_BOUNDS), elements.size, coordinate.width, coordinate.height)
         coordinateImage.candidate(id, coordinate, eligible)
-        coordinateOcrEpoch = ocrOnlyEpoch
         if (coordinate != null) {
             // l10n:keep agent coordinate protocol
             text += "\n截图坐标范围：${coordinate.width}×${coordinate.height}像素；30秒内可单次使用；只有明确普通目标可使用独立的本任务视觉许可，未知目标及长按/滑动仍逐次确认。未证明画布没有敏感内容或目标像素未变。"
@@ -806,7 +782,6 @@ class BackgroundDisplay internal constructor(
     private fun emptySnapshot(response: Bundle): ScreenSnapshot = resourceIo.commitObservation {
         coordinateImage.invalidateScope()
         coordinateImage.clear()
-        coordinateOcrEpoch = null
         val id = "b${++counter}"
         lastScreenId = id; lastElements = emptyList(); previousLabels = emptySet()
         // l10n:keep agent target identity

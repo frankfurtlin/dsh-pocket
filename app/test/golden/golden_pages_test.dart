@@ -40,7 +40,6 @@ import 'package:dsh_app/ui/common/feature_tile.dart';
 import 'package:dsh_app/ui/features/all_features_page.dart';
 import 'package:dsh_app/ui/remote/remote_screen.dart';
 import 'package:dsh_app/ui/settings/settings_screen.dart';
-import 'package:dsh_app/ui/settings/voice_settings_page.dart';
 import 'package:dsh_app/ui/terminal/terminal_page.dart';
 import 'package:dsh_app/ui/terminal/terminal_screen.dart' show TerminalCardFrame;
 import 'package:dsh_app/ui/theme/theme.dart';
@@ -167,23 +166,8 @@ void main() {
     await expectLater(find.byType(RemoteScreen), matchesGoldenFile('golden/remote_hosts_zh.png'));
   });
 
-  testWidgets('voice settings: 自动 / 系统 / 自定义云端转写, no 语音模型 block', (tester) async {
-    await _pumpPage(
-      tester,
-      const VoiceSettingsPage(),
-      overrides: [operatingSystemProvider.overrideWithValue('android')],
-    );
-    for (final mode in ['auto', 'system', 'cloud']) {
-      expect(find.byKey(ValueKey('voice-mode-$mode')), findsOneWidget);
-    }
-    expect(find.text(_zh.voiceModeAuto), findsOneWidget);
-    expect(find.text(_zh.voiceModeSystem), findsOneWidget);
-    expect(find.text(_zh.voiceModeCloud), findsOneWidget);
-    // 语音模型（SenseVoice）卡随手机本地引擎在 1.2.0 删除。这一页还在的下载块
-    // 是「流式识别模型」（实时字幕用），不是被删的「语音模型」。
-    expect(find.text(_zh.speechLiveName), findsOneWidget);
-    await expectLater(find.byType(VoiceSettingsPage), matchesGoldenFile('golden/voice_settings_zh.png'));
-  });
+  // 语音页（识别方式 / 实时字幕 / 通话）在 1.2.2 随语音输入与语音通话删除，
+  // 它和 golden 基线 golden/voice_settings_zh.png 一起没了。
 
   testWidgets('interest feed: the item cards', (tester) async {
     await _pumpPage(tester, const DigestPage(), overrides: [operatingSystemProvider.overrideWithValue('android')]);

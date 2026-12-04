@@ -15,11 +15,10 @@ void main() {
       final l10n = lookupL10n(locale);
       String way(SettingsPageId id) => SettingsIndex.path(SettingsIndex.entry(id), l10n).join(' › ');
       final access = way(SettingsPageId.systemAccess);
-      final voice = way(SettingsPageId.voice);
       expect(access, locale == AppLocale.en ? 'Settings › General › System permissions' : '设置 › 通用 › 系统权限');
-      expect(voice, locale == AppLocale.en ? 'Settings › General › Voice' : '设置 › 通用 › 语音');
       expect(l10n.accessSummaryMessage, contains(access));
-      expect(l10n.accessVoiceDownload, contains(voice));
+      // 1.2.2: 设置 › 通用 › 语音 整页删除了，`accessVoiceDownload`（讲去哪儿下
+      // 语音模型）不再指向任何页面。
     });
   }
 }

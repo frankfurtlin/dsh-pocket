@@ -14,7 +14,8 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" tools:ignore="ProtectedPermissions" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
-    <!-- Composer voice input (voice/VoicePlugin.kt), asked for on the first tap of the mic. -->
+    <!-- The microphone grant: 设置 › 访问权限 reads and asks for it (voice/VoicePlugin.kt), and the
+         records that remain (the pet's ask bar, `dsh/speech` calls) check it themselves. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- Remote 扫码配对电脑 (ui/remote/pairing_page.dart, mobile_scanner), asked for when the
          scanner opens; the photo and paste paths work without it. Never required. -->
@@ -380,7 +381,9 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
-        <!-- Initialized on demand by Remote pairing or an admitted local OCR call, never at app startup. -->
+        <!-- Text recognition is gone and no feature initializes ML Kit on demand any more. While any
+             ML Kit artifact remains on the classpath (mobile_scanner still pulls barcode scanning),
+             keep its startup provider off: nothing should initialize the SDK at app startup. -->
         <provider
             android:name="com.google.mlkit.common.internal.MlKitInitProvider"
             android:authorities="${applicationId}.mlkitinitprovider"

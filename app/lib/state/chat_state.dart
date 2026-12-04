@@ -973,6 +973,9 @@ class ChatController extends Notifier<ChatState> {
     // Draw last visit's content while the Host prepares this one. A real
     // snapshot replaces it; anything that arrives first wins.
     unawaited(_restoreCached(client, listener));
+    // `session_open` 里到底多少是「发请求之前」、多少是「等主机回」：这条
+    // 记订阅请求发出去的时刻，两个数相减就分得开。
+    PerfTrace.note('chat_subscribe', openWatch.elapsedMilliseconds);
     _sub = client
         .watch(
           sessionId,

@@ -6,7 +6,7 @@
 // Nothing here detects or opens anything on its own: the readings come from
 // the channels the rest of the app already uses (the device bridge for storage,
 // battery and the makers' pages; notify, phone and pet overlay channels; the
-// voice plugin), so a grant seen here is the grant the feature sees.
+// voice channel), so a grant seen here is the grant the feature sees.
 //
 // feature → items (this phone's maker decides the last few):
 //
@@ -14,7 +14,7 @@
 //   桌宠与悬浮窗     overlay
 //   手机操控        accessibility · notifications · popup (vivo, Xiaomi)
 //   后台持续运行     notifications · battery · vendorBackground · autostart (vivo, Xiaomi)
-//   语音输入        mic
+//   语音输入        mic（1.2.2 起 App 里没有语音输入了，这条只剩权限读数）
 //   回复提醒        notifications (HarmonyOS, which has no other way to them)
 
 import 'dart:async';
@@ -27,22 +27,19 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../device/device_bridge.dart';
 import '../pets/overlay_channel.dart';
 import '../pets/pet_prefs.dart';
-import '../ui/chat/voice/voice_bridge.dart' show VoicePermission;
 import 'android_features.dart';
 import 'notify_state.dart';
 import 'phone_state.dart';
 import 'system_actions_state.dart';
-import 'voice_model_state.dart' show voiceModelOnboardingKey;
-import 'voice_state.dart';
 
 /// First run's answer about voice input: true when 语音输入 was picked, false
 /// when the page was confirmed without it.
 ///
 /// 1.2.0: the offline voice model (and the download that read this) went with
-/// the on-device engine, so nothing writes or reads it any more; the name stays
-/// so a stale value from an older build is recognisable, and tests assert first
-/// run does not start that download again.
-const onboardingWantsVoiceKey = voiceModelOnboardingKey;
+/// the on-device engine; 1.2.2 removed 语音输入 itself. Nothing writes or reads
+/// this key any more; the name stays so a stale value from an older build is
+/// recognisable, and tests assert first run does not start that download again.
+const onboardingWantsVoiceKey = 'onboarding_wants_voice';
 
 /// What a person picks on first run: things DSH Pocket does, not permission names.
 /// What [os] offers is [accessFeaturesFor]'s, never all of these.
@@ -355,9 +352,11 @@ class SystemAccessDriver implements AccessDriver {
     final opened = await _safe<bool>(() async {
       switch (item) {
         case AccessItem.mic:
-          final voice = ref.read(voiceBridgeProvider);
-          // Denied for good: only the app's permission page can turn it on.
-          if (await voice.requestPermission() == VoicePermission.blocked) await voice.openSettings();
+          // 语音输入在 1.2.2 删除：麦克风这条只剩系统权限清单里的读数，直接问
+          // 通道要系统弹窗；被永久拒绝时只有本应用的权限页能打开它。
+          if (await _safe(() => _voice.invokeMethod<String>('requestPermission')) == 'blocked') {
+            await _safe(() => _voice.invokeMethod<void>('openSettings'));
+          }
           return true;
         case AccessItem.storage:
           final access = await bridge.requestStorage();

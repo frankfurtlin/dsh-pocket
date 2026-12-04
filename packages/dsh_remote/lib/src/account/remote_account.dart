@@ -1431,10 +1431,9 @@ class RemoteAccount {
   Future<_TransportSelection> _connectTransport(String token, String hostId, bool Function() isCancelled) async {
     final connector = peerConnector;
     if (connector == null) {
-      return _TransportSelection(
-        await _connectRelay(token, hostId, isCancelled: isCancelled),
-        RemoteNetworkFallbackReason.webrtcUnavailable,
-      );
+      // No platform WebRTC stack is configured: the Relay is this client's
+      // data plane, not a fallback from one, so no fallback reason is reported.
+      return _TransportSelection(await _connectRelay(token, hostId, isCancelled: isCancelled), null);
     }
     var preferred = RemoteTransportMode.values;
     try {

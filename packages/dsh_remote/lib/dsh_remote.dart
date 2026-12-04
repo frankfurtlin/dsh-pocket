@@ -11,8 +11,9 @@
 /// * [RelayTransport] — Control WebSocket: hello, connect, relay frames,
 ///   ping/pong, WebRTC signaling.
 /// * [WebRtcTransport] — LAN / P2P / TURN: Noise ciphertext over a
-///   DataChannel of a platform [RemotePeerConnection] (flutter_webrtc in the
-///   app), falling back to the Relay.
+///   DataChannel of a platform [RemotePeerConnection], falling back to the
+///   Relay. No platform stack is configured by default, so the Relay is the
+///   data plane unless an embedding app supplies one.
 /// * [NoiseIkSession] + [SecureChannel] — `Noise_IK_25519_ChaChaPoly_SHA256`,
 ///   DSHF fragmentation, replay protection.
 /// * [RemoteRpcClient] — Remote message RPC correlation and events.

@@ -82,7 +82,6 @@ enum SettingsPageId {
   pets,
   interface,
   notifications,
-  voice,
   performance,
   background,
   systemAccess,
@@ -535,14 +534,8 @@ final _pages = <SettingsPageMeta>[
     freq: Freq.medium,
     links: const ['notifications'],
   ),
-  SettingsPageMeta(
-    SettingsPageId.voice,
-    title: (l) => l.voiceSettingsTitle,
-    group: _general,
-    keywords: (l) => l.searchKwVoice,
-    ohosKeywords: (l) => l.harmonyKwVoice,
-    links: const ['voice'],
-  ),
+  // 语音页在 1.2.2 删掉：它只剩 识别方式 / 实时字幕 / 通话 三块，都随语音输入与
+  // 语音通话一起没了；朗读没有设置项（朗读是一个按钮），所以整页连同入口一起去掉。
   SettingsPageMeta(
     SettingsPageId.performance,
     title: (l) => l.performanceTitle,

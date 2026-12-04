@@ -65,22 +65,12 @@ class HostLinkError implements Exception {
   String toString() => detail == null ? message : appL10n.remoteErrorDetail(message, detail!);
 }
 
-/// How a DSH Remote tunnel travels: straight to the computer (LAN or P2P),
-/// through a TURN server, or through the Server's relay.
+/// How a DSH Remote tunnel travels. Remote hosts now always use the Server's
+/// relay; an SSH host is a different [HostKind], not a [RelayPath].
 enum RelayPath {
-  lan,
-  p2p,
-  direct,
-  turn,
   relay;
 
-  String get label => switch (this) {
-    RelayPath.lan => appL10n.remotePathLan,
-    RelayPath.p2p => appL10n.remotePathP2p,
-    RelayPath.direct => appL10n.remotePathDirect,
-    RelayPath.turn => appL10n.remotePathTurn,
-    RelayPath.relay => appL10n.remotePathRelay,
-  };
+  String get label => appL10n.remotePathRelay;
 }
 
 enum HostLinkErrorKind {

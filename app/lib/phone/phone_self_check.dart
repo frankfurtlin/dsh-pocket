@@ -24,7 +24,6 @@ const phoneSelfCheckStages = <String>[
   'capture',
   'continuity',
   'main',
-  'ocr',
   'cleanup',
 ];
 const phoneSelfCheckProfiles = <String>['probe_b', 'target_c1', 'target_c2'];
@@ -134,13 +133,12 @@ class PhoneSelfCheckStep {
   static PhoneSelfCheckStep parse(String stage, Map? value, {String profile = 'probe_b'}) {
     final c2 = profile == 'target_c2';
     final main = (profile == 'target_c1' || c2) && stage == 'main';
-    final ocr = c2 && stage == 'ocr';
     final covered = c2
         ? _targetC2Covered
         : profile == 'target_c1'
         ? _targetCovered
         : _probeCovered;
-    if (!covered.contains(stage) && !main && !ocr) return PhoneSelfCheckStep._(stage, 'not_run', false, null, null);
+    if (!covered.contains(stage) && !main) return PhoneSelfCheckStep._(stage, 'not_run', false, null, null);
     // No profile may turn a claim of MAIN absence into a pass. Initial unobserved state is allowed.
     if (main && value == null) {
       return PhoneSelfCheckStep._(stage, 'not_run', false, null, null);
@@ -168,8 +166,8 @@ class PhoneSelfCheckStep {
               state == 'unknown' && reason == 'mainSamplesIncomplete');
       if (!wrongMain && !sampled) return PhoneSelfCheckStep._(stage, 'unknown', false, 'invalidResponse', null);
     }
-    if (ocr && (state != 'not_run' || observed || value['reason'] != 'notInstalled') ||
-        !ocr && value['reason'] == 'notInstalled') {
+    // No stage is 本机OCR any more: no step may claim its notInstalled reason.
+    if (value['reason'] == 'notInstalled') {
       return PhoneSelfCheckStep._(stage, 'unknown', false, 'invalidResponse', null);
     }
     // A claimed pass without an observation cannot be green; not_run never carries evidence.
@@ -399,7 +397,7 @@ String phoneSelfCheckMarkdown(PhoneSelfCheckSnapshot snapshot) {
     out.writeln(
       'MAIN only records an observed wrong-display failure; no MAIN pass or absence of disturbance is claimed.',
     );
-    out.writeln('Input receiver, scrolling, back, text, images, continuity and OCR are not tested.');
+    out.writeln('Input receiver, scrolling, back, text, images and continuity are not tested.');
   } else if (snapshot.profile == 'target_c2') {
     out.writeln(
       'Fixed local target: launch/tree/tap, fixed ASCII and Chinese ACTION_SET_TEXT replacement/readback, local pattern capture and three controlled refresh observations.',
@@ -410,10 +408,10 @@ String phoneSelfCheckMarkdown(PhoneSelfCheckSnapshot snapshot) {
     out.writeln(
       'MAIN compares finite task and focus samples only; unchanged samples cannot prove no disturbance between samples. MAIN never passes. Changes may include user actions.',
     );
-    out.writeln('OCR is not installed or tested. Input receiver, scrolling and back are not tested.');
+    out.writeln('Input receiver, scrolling and back are not tested.');
   } else if (snapshot.profile == 'probe_b') {
     out.writeln('Only device, selected channel, presentation display, input receiver and cleanup are covered.');
-    out.writeln('Activity launch, text, images, continuity, MAIN disturbance and OCR are not tested.');
+    out.writeln('Activity launch, text, images, continuity and MAIN disturbance are not tested.');
   } else {
     out.writeln('Profile unavailable; no check coverage can be established.');
   }

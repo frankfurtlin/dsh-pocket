@@ -70,7 +70,10 @@ internal class MainScreenDriver(private val service: PhoneA11yService, private v
     private val lifted: PhoneUnlocks get() = PhoneRegistry.unlocks()
     private val clock get() = service.clock
     private val actuator = Actuator(service, overlay)
-    private val localOcr = MlKitLocalOcr.get(service.applicationContext)
+    /** No on-device OCR backend ships: UI-tree and screenshot reads stay, text in an image does not. */
+    private val localOcr: LocalOcr = NoLocalOcr
+    /** Without a backend nothing switches on, so no observation can carry an OCR-only epoch. */
+    private val localOcrEpoch: Long? get() = null
     private val shooter = ScreenShooter(service, overlay, localOcr)
     private var actionDeadline = 0L
     private var actionBeforeImage: ImageObservation? = null
@@ -152,7 +155,7 @@ internal class MainScreenDriver(private val service: PhoneA11yService, private v
     override fun visualScope(screenId: String): VisualScope? = if (published()) visual.scope(screenId) else null
 
     private fun coordinateEpochCurrent(snap: Snapshot): Boolean =
-        mainOcrEpochCurrent(snap.ocrOnlyEpoch, localOcr.enabledEpoch())
+        mainOcrEpochCurrent(snap.ocrOnlyEpoch, localOcrEpoch)
 
     override fun acceptVisualObservation(screenId: String) {
         val snap = latest
@@ -190,7 +193,7 @@ internal class MainScreenDriver(private val service: PhoneA11yService, private v
             var secure = false
             var localText = shooter.localTextWithoutFrame()
             var formatted: LocalOcrVisual.Output? = null
-            val epoch = localOcr.enabledEpoch()
+            val epoch = localOcrEpoch
             val readLocal = snap.screen.poorTree && epoch != null && ocrAllowed(cap, snap, generation)
             if (snap.screen.poorTree && epoch != null && !readLocal) {
                 localText = LocalOcrResult.Unavailable(LocalOcrResult.Reason.PRIVACY_UNVERIFIED)
@@ -214,17 +217,17 @@ internal class MainScreenDriver(private val service: PhoneA11yService, private v
                             image = publicImage,
                             readLocalText = readLocal,
                             localTextPrivacyAllowed = ocrAllowed(cap, snap, generation),
-                            localTextCancelled = { !ocrAllowed(cap, snap, generation) || localOcr.enabledEpoch() != epoch })
+                            localTextCancelled = { !ocrAllowed(cap, snap, generation) || localOcrEpoch != epoch })
                         localText = when {
                             snap.screen.poorTree && epoch == null -> shooter.localTextWithoutFrame()
                             snap.screen.poorTree && !readLocal -> LocalOcrResult.Unavailable(LocalOcrResult.Reason.PRIVACY_UNVERIFIED)
                             else -> shot.localText
                         }
-                        val current = snap.screen.poorTree && epoch != null && epoch == localOcr.enabledEpoch() &&
+                        val current = snap.screen.poorTree && epoch != null && epoch == localOcrEpoch &&
                             verifyOcrContext(cap, snap, generation, start + OBSERVE_MS)
                         val decoded = if (snap.screen.poorTree) shot.visualText() else null
                         if (current && SystemClock.uptimeMillis() < start + OBSERVE_MS &&
-                            epoch == localOcr.enabledEpoch() && ocrAllowed(cap, snap, generation)) formatted = decoded
+                            epoch == localOcrEpoch && ocrAllowed(cap, snap, generation)) formatted = decoded
                         val privateText = decoded?.sensitiveText == true
                         secure = shot.secure
                         if (secure) visual.observed(null, null)
@@ -1224,7 +1227,7 @@ internal class MainScreenDriver(private val service: PhoneA11yService, private v
             var ocrText = if (snap.screen.poorTree) "\n" + LocalOcrBoundary.message(shooter.localTextWithoutFrame()) else ""
             var nextImage: ImageObservation? = null
             var screenshotSecure = false
-            val epoch = localOcr.enabledEpoch()
+            val epoch = localOcrEpoch
             val remaining = actionDeadline - SystemClock.uptimeMillis()
             val readLocal = snap.screen.poorTree && epoch != null && ocrAllowed(cap, snap, gen)
             if (snap.screen.poorTree && epoch != null && !readLocal) {
@@ -1239,7 +1242,7 @@ internal class MainScreenDriver(private val service: PhoneA11yService, private v
                         minOf(2_500, remaining - 300), image = false,
                         readLocalText = readLocal,
                         localTextPrivacyAllowed = readLocal,
-                        localTextCancelled = { !ocrAllowed(cap, snap, gen) || localOcr.enabledEpoch() != epoch })
+                        localTextCancelled = { !ocrAllowed(cap, snap, gen) || localOcrEpoch != epoch })
                     screenshotSecure = shot.secure
                     if (screenshotSecure) {
                         visual.observed(null, null)
@@ -1249,10 +1252,10 @@ internal class MainScreenDriver(private val service: PhoneA11yService, private v
                         nextImage = shot.observation
                     }
                     val stillCurrent = !screenshotSecure && readLocal && verifyOcrContext(cap, snap, gen, actionDeadline)
-                    if (stillCurrent && epoch != null && epoch == localOcr.enabledEpoch() &&
+                    if (stillCurrent && epoch != null && epoch == localOcrEpoch &&
                         snap.screen.poorTree && shot.geometry != null && shot.viewport != null) {
                         val result = shot.visualText()!!
-                        if (SystemClock.uptimeMillis() < actionDeadline && epoch == localOcr.enabledEpoch() &&
+                        if (SystemClock.uptimeMillis() < actionDeadline && epoch == localOcrEpoch &&
                             ocrAllowed(cap, snap, gen)) {
                             ocrText = "\n" + result.text
                             if (!result.sensitiveText && result.hasPoints && shot.observation != null) {

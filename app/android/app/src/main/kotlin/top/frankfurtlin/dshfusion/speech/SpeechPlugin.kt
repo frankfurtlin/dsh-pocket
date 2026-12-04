@@ -17,8 +17,7 @@ import io.flutter.embedding.engine.plugins.activity.ActivityPluginBinding
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import top.frankfurtlin.dshfusion.nativemedia.MicArbiter
-import top.frankfurtlin.dshfusion.nativemedia.NativeTrial
-import top.frankfurtlin.dshfusion.nativemedia.SpeechGates
+import top.frankfurtlin.dshfusion.nativemedia.SpeechGate
 import top.frankfurtlin.dshfusion.nativemedia.TurnPause
 
 /**
@@ -226,8 +225,8 @@ class SpeechPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandl
         }
         endCall()
         mic = MicArbiter.beginDictation()
-        val marks = NativeTrial.marks(context.getSharedPreferences("speech_native", Context.MODE_PRIVATE))
-        val c = CallCapture(main, captureListener) { SpeechGates.create(context.assets, it, marks) }
+        // The utterance gate is the energy one: the ONNX models left with the app's voice input.
+        val c = CallCapture(main, captureListener) { SpeechGate(it) }
         c.bargeIn = bargeIn
         c.pause = pause
         val am = audio

@@ -23,7 +23,6 @@ import 'draft_store.dart';
 import 'notify_state.dart' show appForegroundProvider, chatOnScreenProvider;
 import 'phone_state.dart' show phoneChannelProvider;
 import 'sessions_state.dart' show currentSessionProvider;
-import 'voice_state.dart';
 
 /// The release switch: `--dart-define=DSH_STAR_PROMPT=true` on the public build.
 const starPromptEnabled = bool.fromEnvironment('DSH_STAR_PROMPT');
@@ -293,7 +292,6 @@ class StarPromptScene {
     this.waiting = false,
     this.phoneActive = false,
     this.phoneLastActive,
-    this.voice = false,
     this.composing = false,
   });
 
@@ -313,9 +311,6 @@ class StarPromptScene {
   /// When phone control was last seen running ([starPromptClockProvider]).
   final Duration? phoneLastActive;
 
-  /// Dictation is on.
-  final bool voice;
-
   /// The keyboard is up, or the composer holds something unsent.
   final bool composing;
 
@@ -326,12 +321,12 @@ class StarPromptScene {
   }
 
   /// Nothing the dialog would interrupt.
-  bool quietAt(Duration now) => onScreen && !running && !waiting && !phoneAt(now) && !voice && !composing;
+  bool quietAt(Duration now) => onScreen && !running && !waiting && !phoneAt(now) && !composing;
 
   @override
   String toString() =>
       'StarPromptScene(onScreen: $onScreen, running: $running, waiting: $waiting, phone: $phoneActive '
-      '($phoneLastActive), voice: $voice, composing: $composing)';
+      '($phoneLastActive), composing: $composing)';
 }
 
 /// Phone control as the native side reports it: a task now, and when one was
@@ -384,7 +379,6 @@ final starPromptSceneProvider = Provider<StarPromptScene>((ref) {
     waiting: ref.watch(petPendingProvider).isNotEmpty,
     phoneActive: phone.active,
     phoneLastActive: phone.lastActive,
-    voice: ref.watch(voiceInputActiveProvider),
     composing: draft != null && (draft.text.trim().isNotEmpty || draft.attachments.isNotEmpty),
   );
 });

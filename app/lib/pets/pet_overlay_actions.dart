@@ -15,7 +15,6 @@ import '../state/connection_state.dart';
 import '../state/hosts_state.dart';
 import '../state/notify_state.dart';
 import '../state/sessions_state.dart';
-import '../voice/voice_model_assets.dart';
 import 'overlay_channel.dart';
 import 'pet_signals.dart';
 import 'pet_state.dart';
@@ -112,7 +111,8 @@ class PetOverlayActions {
             );
         return {'result': result.name};
       case 'transcribe':
-        return _transcribe(args['wav']);
+        // 浮动麦克风在 1.2.2 随本地识别模型删除：录音不再有可用的端点。
+        return {'problem': appL10n.petActionVoiceMissing};
       case 'switchHost':
         final host = petActionHost(args['host']);
         if (host == null || !ref.read(petHostChoicesProvider).any((h) => h.host == host)) return false;
@@ -152,7 +152,6 @@ class PetOverlayActions {
         : null;
     final offer = _AskOffer(++_next, host, connection, generation, session?.sessionId);
     _offer = offer;
-    final voice = await _voice();
     final label = snippet(connection?.label ?? hostLabel(host.kind, host.name), max: 40)!;
     return {
       'offer': offer.id,
@@ -164,11 +163,8 @@ class PetOverlayActions {
           'line': '${snippet(session.title, max: 20) ?? appL10n.commonUntitledChat} · $label',
         },
       if (connection == null || generation == null) 'problem': appL10n.commonEngineUnreachable,
-      'voice': ref.read(activeConnectionProvider).value?.client.mux.generation == null
-          ? 'off'
-          : voice == null
-          ? 'missing'
-          : 'ready',
+      // 没有本地识别器了：桌宠的浮动麦克风显示为不可用。
+      'voice': 'missing',
     };
   }
 
@@ -217,28 +213,6 @@ class PetOverlayActions {
       return problem(appL10n.petActionSendFailed);
     } finally {
       _sending = false;
-    }
-  }
-
-  /// 手机本地引擎已删除：浮动麦克风原本只把录音喂给本机装好的 SenseVoice
-  /// 模型；现在没有本机运行环境，而远程/云端选择绝不能悄悄收下这份录音，
-  /// 所以这里没有可用端点，调用方按「语音不可用」处理。
-  Future<(DshClient, SpeechCatalog, MuxGeneration)?> _voice() async => null;
-
-  Future<Map<String, Object?>> _transcribe(Object? wav) async {
-    final voice = await _voice();
-    if (voice == null) return {'problem': appL10n.petActionVoiceMissing};
-    if (wav is! Uint8List || wav.length < 9644 || wav.length > voice.$2.maxAudioBytes) {
-      return {'problem': appL10n.chatVoiceNotHeard};
-    }
-    try {
-      final result = await voice.$1.transcribe(wav, providerId: voiceModelProviderId, language: voice.$2.language);
-      if (!ref.mounted || !identical(voice.$3, voice.$1.mux.generation)) {
-        return {'problem': appL10n.commonEngineUnreachable};
-      }
-      return {'text': result.text};
-    } catch (_) {
-      return {'problem': appL10n.chatVoiceNotHeard};
     }
   }
 }

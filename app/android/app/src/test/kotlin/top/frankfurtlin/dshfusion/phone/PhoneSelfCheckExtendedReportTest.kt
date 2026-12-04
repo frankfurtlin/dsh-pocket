@@ -33,14 +33,13 @@ class PhoneSelfCheckExtendedReportTest {
     private fun finishMain(r: PhoneSelfCheckReport, nonce: Any? = "release", vector: Any? = "unchanged", focus: Any? = "unchanged") =
         r.acceptFinalMain("owner", "run", "release", "owner", "run", nonce, 1, true, null, vector, focus)
 
-    @Test fun extendedProfileDoesNotInventOcrScrollBackOrMainSuccess() {
+    @Test fun extendedProfileDoesNotInventScrollBackOrMainSuccess() {
         val r = report()
-        for (stage in listOf(Stage.OCR, Stage.INPUT_PROBE, Stage.SCROLL, Stage.BACK, Stage.MAIN)) {
+        for (stage in listOf(Stage.INPUT_PROBE, Stage.SCROLL, Stage.BACK, Stage.MAIN)) {
             r.update(stage, State.PASS, true)
             assertEquals("not_run", row(r, stage)["state"])
             assertEquals(false, row(r, stage)["observed"])
         }
-        assertEquals("notInstalled", row(r, Stage.OCR)["reason"])
         assertTrue(text(r))
         assertTrue(text(r, stage = Stage.TEXT_ZH))
         assertEquals("pass", row(r, Stage.TEXT_ASCII)["state"])
@@ -201,7 +200,6 @@ class PhoneSelfCheckExtendedReportTest {
             assertEquals("not_run", row(r, Stage.TEXT_ASCII)["state"])
             assertEquals("not_run", row(r, Stage.CAPTURE)["state"])
             assertEquals("not_run", row(r, Stage.MAIN)["state"])
-            assertNull(row(r, Stage.OCR)["reason"])
         }
     }
 }

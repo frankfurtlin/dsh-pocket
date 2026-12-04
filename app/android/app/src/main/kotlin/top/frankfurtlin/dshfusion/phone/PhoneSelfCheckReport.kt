@@ -15,7 +15,7 @@ internal class PhoneSelfCheckReport(val profile: Profile = Profile.PROBE_B) {
         DEVICE("device"), CHANNEL("channel"), DISPLAY("display"), INPUT_PROBE("input_probe"),
         LAUNCH("launch"), TREE("tree"), TAP("tap"), SCROLL("scroll"), BACK("back"),
         TEXT_ASCII("text_ascii"), TEXT_ZH("text_zh"), CAPTURE("capture"),
-        CONTINUITY("continuity"), MAIN("main"), OCR("ocr"), CLEANUP("cleanup"),
+        CONTINUITY("continuity"), MAIN("main"), CLEANUP("cleanup"),
     }
     enum class State(val wire: String) {
         NOT_RUN("not_run"), RUNNING("running"), PASS("pass"), FAIL("fail"),
@@ -55,9 +55,7 @@ internal class PhoneSelfCheckReport(val profile: Profile = Profile.PROBE_B) {
         val durationMs: Long? = null,
     )
     // The coordinator's short lock owns this model, including serialization.
-    private val steps = Stage.entries.associateWith {
-        if (profile == Profile.TARGET_C2 && it == Stage.OCR) Step(reason = Reason.NOT_INSTALLED) else Step()
-    }.toMutableMap()
+    private val steps = Stage.entries.associateWith { Step() }.toMutableMap()
     // Four fixed producer sampling points, each with independent MAIN-vector and global-focus results.
     private val mainSamples = arrayOfNulls<Pair<String?, String?>>(4)
 
