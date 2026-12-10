@@ -43,10 +43,13 @@ adb 等于手机完全控制权：验完 `adb disconnect`，并关掉无线调�
 
 - `android-emulator-runner` 的 `script` 是**逐行** `sh -c`：换行与反斜杠续行不成立，
   所以逻辑写在 `.github/scripts/emulator-digest.sh` 里，workflow 只调一行；
-- Flutter **3.50.0** 在 AGP Variant API 上有回归：`flutter test` 会报
-  `Gradle build failed to produce an .apk file`（实际产出的是 per-ABI 名字）。
-  workflow 用 **3.50.2**；脚本里另有一层兜底——只在命中这句话时，把本轮产出的
-  `app-*-debug.apk` 复制成 `app-debug.apk` 再重试一次。
+- Flutter **3.50.x** 在 AGP Variant API 上有回归：`flutter test` 会报
+  `Gradle build failed to produce an .apk file`（实际产出的是 per-ABI 名字，
+  3.50.1/3.50.2 仍未完全修好）。workflow 用 **3.50.2**；脚本先 `flutter build apk`
+  构建测试入口，把 `app-*-debug.apk` 复制成 `app-debug.apk`，再跑 `flutter test`；
+  万一仍命中该报错，脚本会复制一次并重试。
+- 模拟器会弹系统通知权限对话框，浮在页面上挡截图。脚本用 `uiautomator dump` 检测到
+  就按一次返回，再在测试中途截两张图（`shot-feed.png` / `shot-scrolled.png`）。
 
 ## 已知限制
 
