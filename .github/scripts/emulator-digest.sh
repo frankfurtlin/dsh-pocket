@@ -15,8 +15,8 @@ adb shell screenrecord --size 720x1280 --bit-rate 2000000 --time-limit 300 /data
 recorder=$!
 
 run_test() {
-  flutter test integration_test/digest_flow_test.dart -d emulator-5554 --reporter expanded 2>&1 \
-    | tee /tmp/digest-test.log
+  flutter test integration_test/digest_flow_test.dart -d emulator-5554 --reporter expanded \
+    --no-uninstall 2>&1 | tee /tmp/digest-test.log
   return "${PIPESTATUS[0]}"
 }
 
@@ -41,5 +41,23 @@ wait "$recorder" 2>/dev/null || true
 sleep 2
 adb pull /data/local/tmp/digest.mp4 digest.mp4 2>/dev/null || true
 adb logcat -d -v time > logcat.txt 2>/dev/null || true
+
+# 测试里系统通知权限弹窗会浮在页面上（Flutter 事件照样能进，但截图不好看）。
+# 测试后补几张干净截图：先授权、重启 App，再拍列表 / 下滑后 / 阅读器。
+if [ "$status" -eq 0 ]; then
+  adb shell pm grant top.frankfurtlin.dshfusion android.permission.POST_NOTIFICATIONS 2>/dev/null || true
+  adb shell am force-stop top.frankfurtlin.dshfusion 2>/dev/null || true
+  adb shell am start -n top.frankfurtlin.dshfusion/.LauncherMist >/dev/null 2>&1 || true
+  sleep 8
+  adb exec-out screencap -p > shot-feed.png 2>/dev/null || true
+  adb shell input swipe 540 1900 540 500 150 || true
+  sleep 1
+  adb shell input swipe 540 1900 540 500 150 || true
+  sleep 2
+  adb exec-out screencap -p > shot-scrolled.png 2>/dev/null || true
+  adb shell input tap 540 700 || true
+  sleep 3
+  adb exec-out screencap -p > shot-reader.png 2>/dev/null || true
+fi
 
 exit "$status"

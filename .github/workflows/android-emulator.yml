@@ -80,4 +80,7 @@ jobs:
           path: |
             app/digest.mp4
             app/logcat.txt
+            app/shot-feed.png
+            app/shot-scrolled.png
+            app/shot-reader.png
           if-no-files-found: ignore
