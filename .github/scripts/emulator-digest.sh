@@ -10,7 +10,8 @@ set -uo pipefail
 cd "${GITHUB_WORKSPACE}/app" || exit 1
 
 # 录屏当证据：即使测试挂了也留下来，能看出卡在哪一屏。
-adb shell screenrecord --size 720x1280 --bit-rate 2000000 --time-limit 300 /sdcard/digest.mp4 &
+# /sdcard 在 API 34 上对 shell 不可写（Operation not permitted），录到 /data/local/tmp。
+adb shell screenrecord --size 720x1280 --bit-rate 2000000 --time-limit 300 /data/local/tmp/digest.mp4 &
 recorder=$!
 
 run_test() {
@@ -38,7 +39,7 @@ fi
 adb shell pkill -INT screenrecord 2>/dev/null || true
 wait "$recorder" 2>/dev/null || true
 sleep 2
-adb pull /sdcard/digest.mp4 digest.mp4 2>/dev/null || true
+adb pull /data/local/tmp/digest.mp4 digest.mp4 2>/dev/null || true
 adb logcat -d -v time > logcat.txt 2>/dev/null || true
 
 exit "$status"

@@ -75,10 +75,20 @@ void main() {
     expect(find.byType(WebViewPage), findsNothing, reason: '进阅读器不建 WebView');
     expect(find.text('译'), findsNothing);
     expect(find.byIcon(AppIcons.translate), findsNothing);
-    expect(find.text(zh.digestReadOriginal), findsOneWidget);
+    // 主机给的是中文摘要：卡片头和正文都在。
+    await pumpUntil(tester, find.text(zh.digestAiSummary), timeout: const Duration(seconds: 20));
+
+    // 「阅读原文」在长摘要的下面：真机上它不会一上来就被构建（SliverList 只建可见的），
+    // 得先往下滑到它出现 —— 这也是「真机 vs widget 测试」的差别之一。
+    final readOriginal = find.text(zh.digestReadOriginal);
+    for (var i = 0; i < 20 && readOriginal.evaluate().isEmpty; i++) {
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -320));
+      await tester.pump(const Duration(milliseconds: 150));
+    }
+    expect(readOriginal, findsOneWidget, reason: '滑到页尾就该有「阅读原文」');
 
     // 「阅读原文」真的能推起内嵌页（Android 上就是真实的 WebView）。
-    await tester.tap(find.text(zh.digestReadOriginal));
+    await tester.tap(readOriginal);
     await pumpUntil(tester, find.byType(WebViewPage), timeout: const Duration(seconds: 60));
     expect(find.byType(WebViewPage), findsOneWidget);
 

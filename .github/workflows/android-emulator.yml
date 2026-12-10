@@ -50,6 +50,9 @@ jobs:
         working-directory: ${{ env.APP_DIR }}
         run: flutter pub get
 
+      # Gradle 依赖与构建缓存在 run 之间复用：首次仍要全量编译，之后 10 分钟能压到 3-4 分钟。
+      - uses: gradle/actions/setup-gradle@v4
+
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
