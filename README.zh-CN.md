@@ -9,7 +9,7 @@
 An Android client for DeepSeek Harness. Connect to your own host over SSH, chat in a native app, and let the agent drive the phone itself.
 
 [![License](https://img.shields.io/badge/license-AGPL--3.0-blue)](LICENSE)
-[![Version](https://img.shields.io/badge/version-1.2.5-orange)](app/pubspec.yaml)
+[![Version](https://img.shields.io/badge/version-1.7.3-orange)](app/pubspec.yaml)
 [![Platform](https://img.shields.io/badge/platform-Android-3ddc84)](https://developer.android.com)
 [![Flutter](https://img.shields.io/badge/Flutter-3.50-02569b)](https://flutter.dev)
 [![Status](https://img.shields.io/badge/status-in%20development-yellow)](#状态)
@@ -37,8 +37,12 @@ DeepSeek Harness（下称 DSH）跑在你自己的服务器上，平时通过浏
 - **工作区文件**：浏览、搜索、预览文本 / 图片 / PDF / 表格 / Excel，产物可直接保存或分享。
 - **手机桥**：App 常驻一条已认证 WSS 到 `bridge-server`，Agent 由此获得 `phone_*` 工具——
   读写手机文件、剪贴板、通知、启动应用，以及无障碍自动化（读屏、控件树、点击、滑动、截屏）。
-- **推送历史**：「发现」页按批次回看最近 30 天的推送。
-- **兴趣推送**：服务端按兴趣方向每 6 小时生成摘要，App 后台拉取，有新内容才发通知。
+- **兴趣推送**：服务端按兴趣方向每 6 小时生成一批（AI 中文摘要 + 全文提炼 + 延伸阅读），
+  App 后台拉取，有新内容才发通知。
+- **一条流的历史**：「消息」页往下滑就把更早的推送一批批接上，服务端保留全部历史
+  （每 6 小时另存一份并归档到 COS），不再有单独的「推送历史」页。
+- **阅读器不给翻译**：AI 摘要与全文提炼都由主机直接用中文写（英文原文也一样），
+  要读原文就点「阅读原文」，不再有「译 / 原文」那套入口。
 - **宠物**：内置宠物包（水豚噜噜等），随会话状态联动，可导入自己的宠物包。
 - **主题与图标**：「雾蓝玻璃」视觉体系、明暗双主题、6 套启动图标可选。
 - **双语界面**：中文 / English，跟随系统或手动切换。
@@ -48,7 +52,7 @@ DeepSeek Harness（下称 DSH）跑在你自己的服务器上，平时通过浏
 直接装 APK（自建分发，腾讯云 COS + EdgeOne）：
 
 ```
-https://static.frankfurtlin.top/apps/pocket/apk/dsh-pocket-1.2.5-23-arm64.apk
+https://static.frankfurtlin.top/apps/pocket/apk/dsh-pocket-1.7.2-39-arm64.apk
 ```
 
 链接里的版本号随发版变化：最新以 [Releases](https://github.com/frankfurtlin/dsh-pocket/releases/latest)
@@ -96,6 +100,7 @@ docs/                    构建、架构、设计与运维文档
 | 文档 | 内容 |
 |---|---|
 | [`docs/build.md`](docs/build.md) | **怎么编译**：CNB 远程构建、本机签名、提速、签名、R8 复盘、坑清单 |
+| [`docs/testing.md`](docs/testing.md) | **怎么验证**：本机单测 / golden、真机与 CI 模拟器的 integration 冒烟 |
 | [`docs/pocket-status.md`](docs/pocket-status.md) | 当前实现状态与真机验证记录 |
 | [`docs/architecture.md`](docs/architecture.md) | 架构与数据流 |
 | [`docs/pets/README.md`](docs/pets/README.md) | 宠物包格式与硬限制 |

@@ -3,6 +3,20 @@
 > **2026-11-22**：上游那套第三方托管服务（论坛、官方插件市场目录、分享托管、创意工坊后端、
 > 更新镜像）已全部关停，代码里的端点已移除或置空。包名、仓库名、内置技能包统一改为 `dsh-pocket`。
 
+## 2026-12-10 现状（这一节最新；下面的历史记录按日期保留，不再逐条更新）
+
+| 项 | 值 |
+|---|---|
+| 最新发布 | **1.7.2+39**（2026-12-04），39,235,999 B，arm64，`top.frankfurtlin.dshfusion` |
+| 开发中 | **1.7.3+40**：消息页一条流（去掉独立历史页）/ 历史全部保留 + COS 归档 / 推送摘要修复（摘要与全文提炼都出中文） |
+| 手机桥 | 26 个 op（含无障碍 8 项），`dsh-pocket-bridge.service` 常开；`/healthz` 的 `phones` 才是真的有手机连着 |
+| 推送数据 | `tools/pocket/digest.py` 每 6 小时；`history/` 不按天删；`archive_history.py` 每 6 小时归档 COS `pocket/digest/<secret>/` |
+| 摘要 / 全文提炼 | 主机插件 `tools/pocket/llm-bridge/`（`pocketLlm`，gw / deepseek-v4.1-flash）；reasoning 块忽略，prompt ≤ 18000 字 |
+| 阅读器翻译 | **没有**（1.4.0 起，2026-12-10 再次确认）：摘要与提炼已是中文，要看原文点「阅读原文」 |
+
+排障入口：`/root/logs/pocket/digest.log` 的 `[summary]` / `[detail]` 行；线上数据在
+`/srv/hermes/pocket/<secret>/`，App 走的只读入口是 `hermes.frankfurtlin.top/pocket/*`。
+
 把 dsh-Go（Flutter 原生客户端）与 dsh-mobile（作者自己的 Capacitor 套壳）合成的工作仓库。
 架构决策见 [merge-architecture.md](merge-architecture.md)，逐文件移植方案见 [port-map.md](port-map.md)，
 源码核实记录见 [verify-notes.md](verify-notes.md)，工具链见 [toolchain.md](toolchain.md)。
@@ -83,14 +97,14 @@ tools/verify-bridge.sh --watch  # 等手机连上再报
 公网地址（COS + EdgeOne，免登录）：
 
 ```
-https://static.frankfurtlin.top/apps/pocket/apk/dsh-pocket-1.1.3-8-arm64.apk
+https://static.frankfurtlin.top/apps/pocket/apk/dsh-pocket-1.7.2-39-arm64.apk
 ```
 
 | 项 | 值 |
 |---|---|
-| 版本 | **1.1.3（versionCode 8）** |
-| 字节 | 76,524,960 |
-| sha256 | `0c5dd93f01570fbea181264dfc931a444d3abc20c51657bd158f448b7d16bfb3` |
+| 版本 | **1.7.2（versionCode 39）** |
+| 字节 | 39,235,999 |
+| sha256 | `e1a8042b0afaee6463bc133085992c5f465428276f86eca8eabcc7b6335ef9d9` |
 | 签名 | `CN=DSH Fusion`（与历史版本同密钥，可覆盖升级） |
 | 来源 | CNB 构建（未签名）→ 本机 `tools/pocket/cnb_fetch_sign.py` 签名 → `release.py` 发布 |
 

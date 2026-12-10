@@ -1,0 +1,108 @@
+// 「消息」页在 Android 运行时上的 UI 冒烟：字体、滚动、WebView、返回键这些
+// widget 测试看不见的东西，只有跑在真机 / 模拟器上才算数。
+//
+// 跑法（接一台手机或模拟器）：
+//
+//   flutter test integration_test/digest_flow_test.dart -d <device-id>
+//
+// CI：`.github/workflows/android-emulator.yml`（GitHub ubuntu runner 开 KVM 跑
+// android-emulator-runner，本文件就是它的测试脚本）。
+//
+// 不需要 DSH 登录：消息页自己从公开 feed 读（这里把 [DigestApi.native] 关掉，
+// 走 Dart HTTP），所以没有账号也能跑。断言三件事：
+//   1. 首屏出条目（真实 feed 已能拉到）；
+//   2. 阅读器没有「译 / 原文」入口（1.4.0 的决定）；
+//   3. 一路往下滑，历史批次被接上、最后出现「已经是全部历史了」。
+//
+// 真实网络是外部依赖：feed 挂了测试就该红 —— 那正是它要冒烟的东西之一。
+
+import 'package:dsh_app/digest/digest_api.dart';
+import 'package:dsh_app/digest/digest_page.dart';
+import 'package:dsh_app/digest/digest_reader_page.dart';
+import 'package:dsh_app/digest/digest_tile.dart';
+import 'package:dsh_app/l10n/l10n.dart';
+import 'package:dsh_app/ui/theme/app_icons.dart';
+import 'package:dsh_app/ui/theme/theme.dart';
+import 'package:dsh_app/ui/web/web_view_page.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:integration_test/integration_test.dart';
+
+/// 等某个 finder 出现；真机上的网络与动画都是真实时间，所以每轮都让出一下。
+Future<void> pumpUntil(
+  WidgetTester tester,
+  Finder finder, {
+  Duration timeout = const Duration(seconds: 60),
+  String? reason,
+}) async {
+  final deadline = DateTime.now().add(timeout);
+  while (DateTime.now().isBefore(deadline)) {
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    await tester.pump();
+    if (finder.evaluate().isNotEmpty) return;
+  }
+  fail(reason ?? 'timed out waiting for $finder');
+}
+
+Widget _app() => MaterialApp(
+  debugShowCheckedModeBanner: false,
+  theme: buildLightTheme(),
+  locale: AppLocale.zhCN,
+  supportedLocales: AppLocale.supported,
+  localizationsDelegates: L10n.localizationsDelegates,
+  home: const DigestPage(),
+);
+
+void main() {
+  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets('消息页：首屏有条目、阅读器没有翻译入口、滑到底接上全部历史', (tester) async {
+    final zh = lookupL10n(AppLocale.zhCN);
+    DigestApi.native = false;             // 不依赖 Kotlin 侧的通道
+    DigestApi.feedUrl = digestDefaultUrl; // 线上真实 feed
+    DigestApi.forgetCached();
+
+    await tester.pumpWidget(_app());
+
+    // 1. 首屏：真实 feed 拉到条目，开关行也在。
+    await pumpUntil(tester, find.byType(DigestTile), timeout: const Duration(seconds: 90));
+    expect(find.byType(DigestTile), findsWidgets);
+    expect(find.text(zh.digestPushTitle), findsWidgets);
+
+    // 2. 阅读器：AI 摘要页，没有「译 / 原文」，也不自动加载网页。
+    await tester.tap(find.byType(DigestTile).first);
+    await pumpUntil(tester, find.byType(DigestReaderPage));
+    expect(find.byType(WebViewPage), findsNothing, reason: '进阅读器不建 WebView');
+    expect(find.text('译'), findsNothing);
+    expect(find.byIcon(AppIcons.translate), findsNothing);
+    expect(find.text(zh.digestReadOriginal), findsOneWidget);
+
+    // 「阅读原文」真的能推起内嵌页（Android 上就是真实的 WebView）。
+    await tester.tap(find.text(zh.digestReadOriginal));
+    await pumpUntil(tester, find.byType(WebViewPage), timeout: const Duration(seconds: 60));
+    expect(find.byType(WebViewPage), findsOneWidget);
+
+    // 顶栏返回键：WebView → 阅读器 → 列表。
+    for (var i = 0; i < 2; i++) {
+      await tester.tap(find.byTooltip(zh.commonBack).first);
+      await tester.pump(const Duration(milliseconds: 400));
+    }
+
+    // 3. 一路往下滑：历史批次被接上，最后停在「已经是全部历史了」。
+    //
+    // 真机上的「滑一下」是抛物线：fling 之后只 pump 一小段时间，让惯性继续走；
+    // 每批历史的取回是真实网络（约 0.1-1s），所以给足总时长而不是固定次数。
+    final deadline = DateTime.now().add(const Duration(minutes: 4));
+    var foundEnd = false;
+    while (DateTime.now().isBefore(deadline)) {
+      await tester.fling(find.byType(CustomScrollView), const Offset(0, -1600), 3000);
+      await tester.pump(const Duration(milliseconds: 250));
+      if (find.text(zh.digestEndOfHistory).evaluate().isNotEmpty) {
+        foundEnd = true;
+        break;
+      }
+    }
+    expect(foundEnd, isTrue,
+        reason: '滑到底应该看到「已经是全部历史了」，而不是还有一批没接上（4 分钟内没滑到）');
+  }, timeout: const Timeout(Duration(minutes: 8)));
+}

@@ -24,6 +24,7 @@ tools/                   build-apk.sh / verify-bridge.sh
 
 ```bash
 (cd app && flutter pub get && flutter analyze)          # 改 Dart 必跑
+(cd app && flutter test integration_test -d <device>)    # 真机/模拟器 UI 冒烟（见 docs/testing.md）
 (cd packages/bridge-server && node --check src/*.js)     # 改桥服务必跑
 node packages/bridge-server/tools/smoke.mjs              # 桥服务冒烟（91 项）
 source /root/toolchain/env.sh && tools/build-apk.sh --debug
@@ -73,3 +74,18 @@ source /root/toolchain/env.sh && tools/build-apk.sh --debug
 
 细节、环境坑、版本号约定见 [`docs/build.md`](docs/build.md)。
 真机行为（手机桥、无障碍、通知、后台保活）只有装机才能证明，桌面测试不算。
+
+## 改代码的收尾（硬规则，2026-12-10 用户要求）
+
+每次改完代码都不算完，必须同时做到三件事，缺一件就算没做完：
+
+1. **跑单测**：`tools/check.sh <块>`（`app` / `pocket` / `llm` / `bridge`，或不带参数跑全部）。
+   改一行也算：App 跑 `flutter analyze` + `flutter test`；`tools/pocket` 跑 pytest；
+   主机插件跑 `node --test`；手机桥跑 `node --check` + 冒烟。测试挂了先修，不许跳过、
+   不许把断言改松或静音来换绿。
+2. **更新文档**：用户能感知的变化写进 `CHANGELOG.md` 的当前版本段；行为 / 流程变了同步
+   `README*`、`docs/pocket-status.md`、`tools/pocket/README.md`。只改代码不改文档 = 没做完。
+3. **对得上版本**：App 改动同时改 `app/pubspec.yaml` 与 `app/lib/state/app_info.dart` 的默认
+   版本，两处必须一致（`tooling/test_build_number.py` 会检查）。
+
+新加的能力要能说清「用户从哪里能看到」，服务端脚本要能说清「失败时退化成什么」。

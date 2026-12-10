@@ -1,0 +1,46 @@
+# 验证：哪一层、在哪跑
+
+改动落到 App 上的验证分三层，前两层本机就能跑，第三层要一台 Android。
+
+| 层 | 跑什么 | 在哪 | 命令 |
+|---|---|---|---|
+| 单元 / widget | 业务逻辑、解析、页面交互 | 本机 | `tools/check.sh app`（`flutter analyze` + `flutter test`） |
+| golden | 布局基线（中文渲染成方块，只看排版） | 本机 | `flutter test test/golden` |
+| 运行时 UI 冒烟 | 真实字体、滚动、WebView、返回键 | 真机 / 模拟器 | `flutter test integration_test/digest_flow_test.dart -d <device>` |
+
+## 为什么本机跑不了第三层
+
+这台云主机没有 `/dev/kvm`（CPU 也没暴露虚拟化标志），也没装 emulator 与系统镜像。
+纯软件模拟（QEMU TCG）在 2 核 / 7 G、且常驻 DSH + Hermes 的机器上启动要几十分钟，
+跑起来会拖垮整机。所以 Android 运行时那一层放到两种地方跑：
+
+- **接一台手机/模拟器**（adb）：`adb devices` 能看到设备后，直接跑上面的命令；
+- **GitHub Actions 的模拟器**：`.github/workflows/android-emulator.yml`（手动触发），
+  ubuntu runner 有 KVM，`reactivecircus/android-emulator-runner` 建 API 34 x86_64 的
+  AVD，跑 `integration_test/digest_flow_test.dart`，结束后把 `digest.mp4`（录屏）和
+  `logcat.txt` 传成 artifacts。
+
+## 「消息」页冒烟测什么
+
+`app/integration_test/digest_flow_test.dart` 用线上真实 feed（不需要 DSH 登录）：
+
+1. 首屏拉到条目，开关行在位；
+2. 点开一条 → 阅读器是 AI 摘要页、没有「译 / 原文」，「阅读原文」能把内嵌 WebView 推起来；
+3. 一路往下滑 → 历史批次按批接上，最后出现「已经是全部历史了」。
+
+真实网络是外部依赖：feed 挂了，这条测试就该红 —— 它冒烟的正是「服务端到手机」这条链。
+
+## 接手机（adb）的两种接法
+
+- **无线调试 + Tailscale**：手机与本机同一 tailnet，手机开发者选项里开「无线调试」，
+  `adb pair <ip>:<port> <code>` 后 `adb connect <ip>:<port>`；
+- **USB 接一台能 SSH 的机器**：那台 `adb tcpip 5555`，再
+  `ssh -R 5555:127.0.0.1:5555 root@<本机>`，本机连 `127.0.0.1:5555`。
+
+adb 等于手机完全控制权：验完 `adb disconnect`，并关掉无线调试。
+
+## 已知限制
+
+- integration 测试依赖真实网络与公开 feed，CI 上偶发超时会红，重跑一次即可；
+- 模拟器是 x86_64，arm64 的 JNI / 原生库行为仍要靠真机确认；
+- golden 基线里的中文是方块（Ahem 字体），永远不要从基线读文案。

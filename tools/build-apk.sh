@@ -9,7 +9,7 @@
 #   tools/build-apk.sh --target lib/main.dart
 #   tools/build-apk.sh --pub-get-only                    # 只解析依赖
 #   tools/build-apk.sh --detach                          # 丢 systemd 后台跑（agent 环境推荐）
-#   tools/build-apk.sh [PROJECT_DIR]                     # 默认 /root/workspace/dshgo-fusion/app
+#   tools/build-apk.sh [PROJECT_DIR]                     # 默认本仓库的 app/
 #
 # 日志：<repo>/dist/build-<mode>.log（同时打印到终端）
 set -o pipefail
@@ -106,10 +106,14 @@ while [ $# -gt 0 ]; do
   shift
 done
 
-PROJECT="${PROJECT_ARG:-/root/workspace/dshgo-fusion/app}"
+# 默认构建「本脚本所在仓库的 app/」：仓库改名（dshgo-fusion → dsh-pocket）不该让
+# 构建脚本指向一个不存在的目录。传了 PROJECT_DIR 就按传的来。
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+DEFAULT_PROJECT="$(cd "$SCRIPT_DIR/../app" 2>/dev/null && pwd || true)"
+PROJECT="${PROJECT_ARG:-$DEFAULT_PROJECT}"
 PROJECT="$(cd "$PROJECT" 2>/dev/null && pwd || true)"
 [ -n "$PROJECT" ] && [ -f "$PROJECT/pubspec.yaml" ] || {
-  echo "error: no pubspec.yaml under '${PROJECT_ARG:-/root/workspace/dshgo-fusion/app}'" >&2; exit 2; }
+  echo "error: no pubspec.yaml under '${PROJECT_ARG:-$DEFAULT_PROJECT}'" >&2; exit 2; }
 
 REPO_DIR="$(dirname "$PROJECT")"
 DIST="$REPO_DIR/dist"

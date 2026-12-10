@@ -41,7 +41,7 @@ Nothing needs to be public except the host you already run.
 Download the APK (self-hosted, served from Tencent COS behind EdgeOne):
 
 ```bash
-curl -LO https://static.frankfurtlin.top/apps/pocket/apk/dsh-pocket-1.2.5-23-arm64.apk
+curl -LO https://static.frankfurtlin.top/apps/pocket/apk/dsh-pocket-1.7.2-39-arm64.apk
 ```
 
 The filename carries the version: the current build is whatever
