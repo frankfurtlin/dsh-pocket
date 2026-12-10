@@ -88,6 +88,8 @@ class MainActivity : FlutterActivity() {
         packageManager.getActivityInfo(ComponentName(this, MainActivity::class.java), PackageManager.GET_META_DATA).metaData
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // 装完/更新后桌面入口可能一个都不在（见 icons/LauncherRepair.kt）：每次启动补一次。
+        top.frankfurtlin.dshfusion.icons.LauncherRepair.ensureEntry(this)
         // 「打开 App 时自动启动」: DSH boots while Flutter starts, not after its first frame.
         LaunchStart.onActivityCreate(this)
         // 兴趣推送：每次冷启动确认周期任务在（用户关掉时 ensureScheduled 自己会取消）。

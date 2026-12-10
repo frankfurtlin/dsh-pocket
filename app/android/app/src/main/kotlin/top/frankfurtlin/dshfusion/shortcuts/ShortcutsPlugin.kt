@@ -87,7 +87,7 @@ class ShortcutsPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHa
         val manager = context.getSystemService(ShortcutManager::class.java) ?: return false
         return try {
             val room = (manager.maxShortcutCountPerActivity - STATIC_SHORTCUTS).coerceIn(0, MAX_RECENT)
-            val entry = ComponentName(context, "top.frankfurtlin.dshfusion.LauncherMist")
+            val entry = top.frankfurtlin.dshfusion.icons.LauncherRepair.currentEntry(context)
             val shortcuts = recents.take(room).mapIndexed { rank, recent ->
                 chat(
                     context,
