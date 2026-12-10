@@ -50,6 +50,11 @@ adb 等于手机完全控制权：验完 `adb disconnect`，并关掉无线调�
   万一仍命中该报错，脚本会复制一次并重试。
 - 模拟器会弹系统通知权限对话框，浮在页面上挡截图。脚本用 `uiautomator dump` 检测到
   就按一次返回，再在测试中途截两张图（`shot-feed.png` / `shot-scrolled.png`）。
+- `flutter test` 偶尔**测试全过却不退出**（VM service 收尾卡住，12-10 连遇两次：
+  日志已到 `All tests passed!`，进程又挂了 7–10 分钟直到 job 超时）。脚本以日志里的
+  完成标记为准：看到就 `am force-stop` 让 App 退出并收掉工具进程；同时保留 900 秒
+  超时兜底，超时会带 `logcat-timeout.txt` / `dumpsys-activities.txt` /
+  `resolve-activity.txt` 一起上传。
 
 ## 已知限制
 

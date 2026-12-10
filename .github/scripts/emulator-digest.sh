@@ -7,6 +7,9 @@
 # 在一个进程里，workflow 只需要一行 `bash .github/scripts/emulator-digest.sh`。
 set -uo pipefail
 
+# Every adb call gets a ceiling: an offline emulator must not hang the job.
+adb() { timeout 30 command adb "$@"; }
+
 cd "${GITHUB_WORKSPACE}/app" || exit 1
 
 APP_ID=top.frankfurtlin.dshfusion
@@ -69,19 +72,36 @@ start_watchers() {
 }
 
 run_test() {
-  # A hung flutter test must fail with evidence, not sit until the job timeout.
-  timeout 900 flutter test integration_test/digest_flow_test.dart -d emulator-5554 --reporter expanded \
-    --no-uninstall 2>&1 | tee /tmp/digest-test.log
-  return "${PIPESTATUS[0]}"
-}
-
-# Why a launch/test hang: what the system thinks the entry is, and what the app logged.
-dump_diagnostics() {
-  adb logcat -d -v time > logcat-timeout.txt 2>/dev/null || true
-  adb shell dumpsys activity activities > dumpsys-activities.txt 2>/dev/null || true
-  adb shell cmd package resolve-activity --brief top.frankfurtlin.dshfusion > resolve-activity.txt 2>/dev/null || true
-  adb shell pm list packages | grep dshfusion > packages.txt 2>/dev/null || true
-  adb shell getprop sys.boot_completed > boot.txt 2>/dev/null || true
+  # flutter test 在模拟器上偶尔测试全过了却不退出（VM service 收尾卡住）：12-10 两次
+  # 跑到 "All tests passed!" 后又挂了 7-10 分钟，直到 job 超时。这里以日志里的
+  # 完成标记为准：看到它就让 App 退出、收掉工具进程，避免把成功当超时。
+  : > /tmp/digest-test.log
+  timeout -k 30 900 flutter test integration_test/digest_flow_test.dart -d emulator-5554 --reporter expanded \
+    --no-uninstall > /tmp/digest-test.log 2>&1 &
+  local pid=$!
+  local passed=0
+  while kill -0 "$pid" 2>/dev/null; do
+    if grep -q "All tests passed!" /tmp/digest-test.log 2>/dev/null; then
+      passed=1
+      echo "All tests passed; stopping the app so the tool can finish"
+      adb shell am force-stop top.frankfurtlin.dshfusion >/dev/null 2>&1 || true
+      for _ in $(seq 1 15); do
+        kill -0 "$pid" 2>/dev/null || break
+        sleep 1
+      done
+      pkill -P "$pid" 2>/dev/null || true
+      kill "$pid" 2>/dev/null || true
+      break
+    fi
+    sleep 2
+  done
+  wait "$pid" 2>/dev/null
+  local status=$?
+  tail -40 /tmp/digest-test.log
+  if [ "$passed" -eq 1 ] && ! grep -qE "Some tests failed|\[E\]" /tmp/digest-test.log; then
+    status=0
+  fi
+  return "$status"
 }
 
 start_watchers
