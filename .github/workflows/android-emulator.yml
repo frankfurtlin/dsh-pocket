@@ -64,20 +64,8 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: true
-          # 不依赖 action 的 working-directory 版本差异：脚本自己进 app/。
-          script: |
-            cd "${GITHUB_WORKSPACE}/${APP_DIR}"
-            # 录屏当证据：即使测试挂了也留下来，能看出卡在哪一屏。
-            adb shell screenrecord --size 720x1280 --bit-rate 2000000 \
-              --time-limit 300 /sdcard/digest.mp4 &
-            set +e
-            flutter test integration_test/digest_flow_test.dart -d emulator-5554 --reporter expanded
-            status=$?
-            adb shell pkill -INT screenrecord 2>/dev/null || true
-            sleep 2
-            adb pull /sdcard/digest.mp4 digest.mp4 2>/dev/null || true
-            adb logcat -d -v time > logcat.txt 2>/dev/null || true
-            exit "$status"
+          # 这个 action 的 script 是逐行 sh -c，换行/续行不成立；逻辑放在脚本文件里。
+          script: bash "${GITHUB_WORKSPACE}/.github/scripts/emulator-digest.sh"
 
       - name: Upload video + logcat
         if: always()
