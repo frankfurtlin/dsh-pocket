@@ -8,7 +8,10 @@
 set -uo pipefail
 
 # Every adb call gets a ceiling: an offline emulator must not hang the job.
-adb() { timeout 30 command adb "$@"; }
+# Resolve the binary once: inside a function named adb, plain `adb`/`command adb`
+# under `timeout` is not an executable (timeout: failed to execute process).
+ADB_BIN="$(command -v adb)"
+adb() { timeout 30 "$ADB_BIN" "$@"; }
 
 cd "${GITHUB_WORKSPACE}/app" || exit 1
 
