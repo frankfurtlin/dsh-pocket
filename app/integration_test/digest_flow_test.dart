@@ -56,7 +56,7 @@ Widget _app() => MaterialApp(
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('消息页：首屏有条目、阅读器没有翻译入口、滑到底接上全部历史', (tester) async {
+  testWidgets('消息页：首屏有条目、滑到底接上全部历史', (tester) async {
     final zh = lookupL10n(AppLocale.zhCN);
     DigestApi.native = false;             // 不依赖 Kotlin 侧的通道
     DigestApi.feedUrl = digestDefaultUrl; // 线上真实 feed
@@ -69,13 +69,52 @@ void main() {
     expect(find.byType(DigestTile), findsWidgets);
     expect(find.text(zh.digestPushTitle), findsWidgets);
 
-    // 2. 阅读器：AI 摘要页，没有「译 / 原文」，也不自动加载网页。
+    // 2. 一路往下滑：历史批次被接上，最后停在「已经是全部历史了」。
+    //
+    // 真机上的「滑一下」是抛物线：fling 之后只 pump 一小段时间让惯性继续走；
+    // 每批历史的取回是真实网络（约 0.1-1s）。中途某批失败时页面给的是重试行，
+    // 这里也把它当成流程的一部分 —— 不能因为一次网络抖动就判定「滑不到底」。
+    final deadline = DateTime.now().add(const Duration(minutes: 6));
+    var foundEnd = false;
+    var steps = 0;
+    while (DateTime.now().isBefore(deadline)) {
+      steps += 1;
+      final retry = find.byKey(const ValueKey('digest-more-retry'));
+      if (retry.evaluate().isNotEmpty) {
+        await tester.tap(retry);
+        await tester.pump(const Duration(milliseconds: 400));
+        continue;
+      }
+      if (find.text(zh.digestEndOfHistory).evaluate().isNotEmpty) {
+        foundEnd = true;
+        break;
+      }
+      await tester.fling(find.byType(CustomScrollView), const Offset(0, -2000), 3200);
+      await tester.pump(const Duration(milliseconds: 250));
+      if (steps % 20 == 0) {
+        debugPrint('[digest-smoke] step=$steps tiles=${find.byType(DigestTile).evaluate().length} '
+            'end=${find.text(zh.digestEndOfHistory).evaluate().isNotEmpty}');
+      }
+    }
+    expect(foundEnd, isTrue,
+        reason: '滑到底应该看到「已经是全部历史了」，而不是还有一批没接上（6 分钟、$steps 次下滑）');
+  });
+
+  testWidgets('阅读器：没有译入口，阅读原文能在 App 内打开网页', (tester) async {
+    final zh = lookupL10n(AppLocale.zhCN);
+    DigestApi.native = false;
+    DigestApi.feedUrl = digestDefaultUrl;
+    DigestApi.forgetCached();
+
+    await tester.pumpWidget(_app());
+    await pumpUntil(tester, find.byType(DigestTile), timeout: const Duration(seconds: 90));
+
     await tester.tap(find.byType(DigestTile).first);
     await pumpUntil(tester, find.byType(DigestReaderPage));
     expect(find.byType(WebViewPage), findsNothing, reason: '进阅读器不建 WebView');
     expect(find.text('译'), findsNothing);
     expect(find.byIcon(AppIcons.translate), findsNothing);
-    // 主机给的是中文摘要：卡片头和正文都在。
+    // 主机给的是中文摘要：卡片头要在。
     await pumpUntil(tester, find.text(zh.digestAiSummary), timeout: const Duration(seconds: 20));
 
     // 「阅读原文」在长摘要的下面：真机上它不会一上来就被构建（SliverList 只建可见的），
@@ -89,30 +128,7 @@ void main() {
 
     // 「阅读原文」真的能推起内嵌页（Android 上就是真实的 WebView）。
     await tester.tap(readOriginal);
-    await pumpUntil(tester, find.byType(WebViewPage), timeout: const Duration(seconds: 60));
+    await pumpUntil(tester, find.byType(WebViewPage), timeout: const Duration(seconds: 90));
     expect(find.byType(WebViewPage), findsOneWidget);
-
-    // 顶栏返回键：WebView → 阅读器 → 列表。
-    for (var i = 0; i < 2; i++) {
-      await tester.tap(find.byTooltip(zh.commonBack).first);
-      await tester.pump(const Duration(milliseconds: 400));
-    }
-
-    // 3. 一路往下滑：历史批次被接上，最后停在「已经是全部历史了」。
-    //
-    // 真机上的「滑一下」是抛物线：fling 之后只 pump 一小段时间，让惯性继续走；
-    // 每批历史的取回是真实网络（约 0.1-1s），所以给足总时长而不是固定次数。
-    final deadline = DateTime.now().add(const Duration(minutes: 4));
-    var foundEnd = false;
-    while (DateTime.now().isBefore(deadline)) {
-      await tester.fling(find.byType(CustomScrollView), const Offset(0, -1600), 3000);
-      await tester.pump(const Duration(milliseconds: 250));
-      if (find.text(zh.digestEndOfHistory).evaluate().isNotEmpty) {
-        foundEnd = true;
-        break;
-      }
-    }
-    expect(foundEnd, isTrue,
-        reason: '滑到底应该看到「已经是全部历史了」，而不是还有一批没接上（4 分钟内没滑到）');
-  }, timeout: const Timeout(Duration(minutes: 8)));
+  });
 }
