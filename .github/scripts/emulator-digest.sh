@@ -13,8 +13,27 @@ cd "${GITHUB_WORKSPACE}/app" || exit 1
 adb shell screenrecord --size 720x1280 --bit-rate 2000000 --time-limit 300 /sdcard/digest.mp4 &
 recorder=$!
 
-flutter test integration_test/digest_flow_test.dart -d emulator-5554 --reporter expanded
+run_test() {
+  flutter test integration_test/digest_flow_test.dart -d emulator-5554 --reporter expanded 2>&1 \
+    | tee /tmp/digest-test.log
+  return "${PIPESTATUS[0]}"
+}
+
+run_test
 status=$?
+
+# Flutter 3.50.0 的已知回归：Gradle 明明产出了 per-ABI 的 APK（app-x86_64-debug.apk），
+# 工具却只认 app-debug.apk。workflow 已经用 3.50.2，这里再兜一层：把这轮产出的
+# APK 复制成工具要找的名字再跑一次。只在真的是这个原因时才重试。
+if [ "$status" -ne 0 ] && grep -q "failed to produce an .apk file" /tmp/digest-test.log; then
+  produced=$(ls -t build/app/outputs/flutter-apk/app-*-debug.apk 2>/dev/null | head -1)
+  if [ -n "$produced" ]; then
+    echo "retry: copy ${produced} -> app-debug.apk（Flutter 3.50.0 的 APK 定位回归）"
+    cp "$produced" build/app/outputs/flutter-apk/app-debug.apk
+    run_test
+    status=$?
+  fi
+fi
 
 adb shell pkill -INT screenrecord 2>/dev/null || true
 wait "$recorder" 2>/dev/null || true

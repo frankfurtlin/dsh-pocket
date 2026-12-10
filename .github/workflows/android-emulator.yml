@@ -20,7 +20,9 @@ permissions:
   contents: read
 
 env:
-  FLUTTER_VERSION: "3.50.0"
+  # 3.50.0 在 AGP Variant API 上有回归（官方建议 3.50.1+）：
+  # flutter test 会报 "Gradle build failed to produce an .apk file"。
+  FLUTTER_VERSION: "3.50.2"
   JAVA_VERSION: "17"
   APP_DIR: app
 

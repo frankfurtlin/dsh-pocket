@@ -39,6 +39,15 @@
 
 adb 等于手机完全控制权：验完 `adb disconnect`，并关掉无线调试。
 
+## CI 上的两个坑（2026-12-10 踩过）
+
+- `android-emulator-runner` 的 `script` 是**逐行** `sh -c`：换行与反斜杠续行不成立，
+  所以逻辑写在 `.github/scripts/emulator-digest.sh` 里，workflow 只调一行；
+- Flutter **3.50.0** 在 AGP Variant API 上有回归：`flutter test` 会报
+  `Gradle build failed to produce an .apk file`（实际产出的是 per-ABI 名字）。
+  workflow 用 **3.50.2**；脚本里另有一层兜底——只在命中这句话时，把本轮产出的
+  `app-*-debug.apk` 复制成 `app-debug.apk` 再重试一次。
+
 ## 已知限制
 
 - integration 测试依赖真实网络与公开 feed，CI 上偶发超时会红，重跑一次即可；
