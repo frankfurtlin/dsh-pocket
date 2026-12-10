@@ -14,21 +14,9 @@ cd "${GITHUB_WORKSPACE}/app" || exit 1
 
 APP_ID=top.frankfurtlin.dshfusion
 
-# 1. 先把测试 APK 构建出来，并把 per-ABI 产物复制成 flutter test 要找的名字。
-#
-# Flutter 3.50.x 的 Gradle 插件产出 `app-x64-debug.apk`，而 `flutter test` 只认
-# `app-debug.apk`，于是报 "Gradle build failed to produce an .apk file"（3.50.1/2
-# 仍未完全修好）。先构建、改名，`flutter test` 再跑时 Gradle 是 UP-TO-DATE，直接
-# 用这份 APK —— 这样每次只有一次测试调用，下面的录屏/截图计时才是准的。
-flutter build apk --debug --target=integration_test/digest_flow_test.dart \
-  --target-platform android-x64 > /tmp/digest-build.log 2>&1 || true
-produced=$(ls -t build/app/outputs/flutter-apk/app-*-debug.apk 2>/dev/null | head -1)
-if [ -n "$produced" ]; then
-  cp "$produced" build/app/outputs/flutter-apk/app-debug.apk
-  echo "prebuilt APK: ${produced} -> app-debug.apk"
-else
-  echo "warning: 没有找到 prebuild 产物，交给 flutter test 自己构建"
-fi
+# 1. 不预构建：`flutter test` 会用自己的 dart-define / target 构建测试 APK；预构建的
+#    APK 一旦被 Gradle 判成 UP-TO-DATE，工具会装上它却报 "No tests ran."（12-10 两次）。
+#    3.50.x 的 "failed to produce an .apk file" 仍由下面的兜底处理。
 
 # 2. 录屏当证据（/sdcard 在 API 34 上对 shell 不可写，录到 /data/local/tmp）。
 adb shell screenrecord --size 720x1280 --bit-rate 2000000 --time-limit 300 /data/local/tmp/digest.mp4 &
@@ -71,6 +59,15 @@ start_watchers() {
   shot_watcher=$!
 }
 
+# Why a launch/test hang: what the system thinks the entry is, and what the app logged.
+dump_diagnostics() {
+  adb logcat -d -v time > logcat-timeout.txt 2>/dev/null || true
+  adb shell dumpsys activity activities > dumpsys-activities.txt 2>/dev/null || true
+  adb shell cmd package resolve-activity --brief top.frankfurtlin.dshfusion > resolve-activity.txt 2>/dev/null || true
+  adb shell pm list packages | grep dshfusion > packages.txt 2>/dev/null || true
+  adb shell getprop sys.boot_completed > boot.txt 2>/dev/null || true
+}
+
 run_test() {
   # flutter test 在模拟器上偶尔测试全过了却不退出（VM service 收尾卡住）：12-10 两次
   # 跑到 "All tests passed!" 后又挂了 7-10 分钟，直到 job 超时。这里以日志里的
@@ -81,6 +78,12 @@ run_test() {
   local pid=$!
   local passed=0
   while kill -0 "$pid" 2>/dev/null; do
+    if grep -q "No tests ran." /tmp/digest-test.log 2>/dev/null; then
+      echo "flutter test reported No tests ran; retrying"
+      pkill -P "$pid" 2>/dev/null || true
+      kill "$pid" 2>/dev/null || true
+      break
+    fi
     if grep -q "All tests passed!" /tmp/digest-test.log 2>/dev/null; then
       passed=1
       echo "All tests passed; stopping the app so the tool can finish"
@@ -111,6 +114,17 @@ stop_watchers
 if [ "$status" -eq 124 ]; then
   echo "flutter test 超时 900s，收集诊断"
   dump_diagnostics
+fi
+
+# 2b. 偶尔 flutter test 装完就报 "No tests ran."（工具没连上刚启动的 App）：清装重试一次。
+if [ "$status" -ne 0 ] && grep -q "No tests ran." /tmp/digest-test.log; then
+  echo "retry: clean install after No tests ran"
+  adb uninstall top.frankfurtlin.dshfusion >/dev/null 2>&1 || true
+  sleep 3
+  start_watchers
+  run_test
+  status=$?
+  stop_watchers
 fi
 
 # 3. 兜底：万一 prebuild 没被认（或这轮又退回旧路径），按同样的办法复制一次再跑。
