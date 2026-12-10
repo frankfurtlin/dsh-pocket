@@ -5599,25 +5599,6 @@ class L10nEn extends L10n {
       'The server builds this every 6 hours. Pull down to refresh now.';
 
   @override
-  String get digestHistory => 'Push history';
-
-  @override
-  String digestHistoryCount(int count) {
-    return '$count items';
-  }
-
-  @override
-  String get digestHistoryEmpty => 'No history yet';
-
-  @override
-  String get digestHistoryEmptyDetail =>
-      'The server keeps one batch every 6 hours for the last 30 days';
-
-  @override
-  String get digestHistoryError =>
-      'Couldn\'t load the history — check the network and retry';
-
-  @override
   String get digestAiSummary => 'AI summary';
 
   @override
@@ -5657,6 +5638,13 @@ class L10nEn extends L10n {
 
   @override
   String get digestNoAiSummary => 'No AI summary for this item yet';
+
+  @override
+  String get digestEndOfHistory => 'That\'s the whole history';
+
+  @override
+  String get digestLoadMoreFailed =>
+      'Couldn\'t load older items — check the network and retry';
 
   @override
   String get engineNewChatDefaultsLast => 'New chat defaults (last choice)';

@@ -6,11 +6,6 @@
   "digestError": "这次没拉到新内容，稍后再试；已有的还是能看。",
   "digestEmptyTitle": "还没有内容",
   "digestEmptyDetail": "服务器每 6 小时生成一次。下拉可以立即刷新。",
-  "digestHistory": "推送历史",
-  "digestHistoryCount": "{count} 条",
-  "digestHistoryEmpty": "还没有历史",
-  "digestHistoryEmptyDetail": "服务器每 6 小时留一份，保存最近 30 天",
-  "digestHistoryError": "拉不到历史，检查网络后再试",
   "digestAiSummary": "AI 摘要",
   "digestAiSummaryPoints": "要点",
   "digestAiSummaryWhy": "为什么重要",
@@ -21,13 +16,6 @@
   "digestSummaryPointCount": "{count} 个要点",
   "digestReadOriginal": "阅读原文",
   "digestNoAiSummary": "这一条还没有 AI 摘要",
-  "@digestHistoryCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "@digestSummaryPointCount": {
     "placeholders": {
       "count": {
@@ -41,5 +29,7 @@
         "type": "int"
       }
     }
-  }
+  },
+  "digestEndOfHistory": "已经是全部历史了",
+  "digestLoadMoreFailed": "拉不到更早的推送，检查网络后再试"
 }

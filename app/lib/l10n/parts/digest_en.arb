@@ -6,11 +6,6 @@
   "digestError": "Couldn't fetch new items this time; what's cached is still here.",
   "digestEmptyTitle": "Nothing yet",
   "digestEmptyDetail": "The server builds this every 6 hours. Pull down to refresh now.",
-  "digestHistory": "Push history",
-  "digestHistoryCount": "{count} items",
-  "digestHistoryEmpty": "No history yet",
-  "digestHistoryEmptyDetail": "The server keeps one batch every 6 hours for the last 30 days",
-  "digestHistoryError": "Couldn't load the history — check the network and retry",
   "digestAiSummary": "AI summary",
   "digestAiSummaryPoints": "Key points",
   "digestAiSummaryWhy": "Why it matters",
@@ -20,5 +15,7 @@
   "digestRelated": "Further reading",
   "digestSummaryPointCount": "{count, plural, =1{1 point} other{{count} points}}",
   "digestReadOriginal": "Read the original",
-  "digestNoAiSummary": "No AI summary for this item yet"
+  "digestNoAiSummary": "No AI summary for this item yet",
+  "digestEndOfHistory": "That's the whole history",
+  "digestLoadMoreFailed": "Couldn't load older items — check the network and retry"
 }

@@ -6,14 +6,18 @@ import '../ui/shell/page_frame.dart' show AppPage, GlassIconButton;
 import '../ui/theme/app_icons.dart';
 import '../ui/theme/theme.dart';
 import 'digest_api.dart';
-import 'digest_history_page.dart';
 import 'digest_tile.dart';
 
 /// 「消息」tab：按你的兴趣方向挑出来的内容。
 ///
-/// 内容由服务器侧的定时任务生成（`/root/scripts/pocket/digest.py`），这里只负责
-/// 展示、手动刷新和开关。后台拉取与通知在 Kotlin 侧（`DigestSync`），每 6 小时一次；
+/// 内容由服务器侧的定时任务生成（`tools/pocket/digest.py`），这里只负责展示、
+/// 手动刷新和开关。后台拉取与通知在 Kotlin 侧（`DigestSync`），每 6 小时一次；
 /// iOS / HarmonyOS 没有那个插件，[DigestApi] 自己把同一份 JSON 拉下来。
+///
+/// 2026-12-10 起不再有单独的「推送历史」页：这一页就是一条连续的流 —— 最新一批
+/// （digest.json）在最上面，往下滑就按批次把 `history/` 里的旧内容接上，滑到底
+/// 为止。服务端不再按 30 天删历史（见 `write_history`），所以「滑到底」是真的
+/// 全部推送；加载一批失败只在底部出一行重试，已经看到的内容不受影响。
 ///
 /// 它是根页面（和对话、设置一样是 home shell 的一级 tab），用 [AppPage] 当框架：
 /// 根路由上没有返回键，被 push 上来时（设置搜索里点那一行）才有。切 tab 时这个
@@ -30,26 +34,66 @@ class _DigestPageState extends State<DigestPage> {
   /// 下拉的那个转圈；顶部那个刷新键借它显示「正在刷新」。
   final _refresher = GlobalKey<RefreshIndicatorState>();
 
+  /// 这一页的滚动位置：快到底时预取下一批。
+  final _scroll = ScrollController();
+
+  /// 离底部还有这么多像素就开始加载下一批（约两屏的三分之一，滑动时几乎无感）。
+  static const _prefetch = 800;
+
   DigestSnapshot _snapshot = DigestSnapshot.empty;
+  final List<DigestItem> _items = [];
+  final Set<String> _seen = {};
+
+  /// 比当前这一批更旧的批次（最新在前），按需一批一批取。
+  List<DigestBatch> _batches = const [];
+  int _next = 0;
+
   bool _loading = true;
   bool _refreshing = false;
+  bool _loadingMore = false;
+  bool _exhausted = false;
+  bool _historyUnavailable = false;
   String? _error;
+  String? _moreError;
 
   @override
   void initState() {
     super.initState();
+    _scroll.addListener(_onScroll);
     _load();
   }
 
+  @override
+  void dispose() {
+    _scroll.removeListener(_onScroll);
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _onScroll() {
+    final position = _scroll.hasClients ? _scroll.position : null;
+    if (position == null || position.extentAfter > _prefetch) return;
+    if (_canLoadMore) _loadMore();
+  }
+
+  /// 还能不能自动往下取：出错后必须由用户点重试，否则「失败 → 立刻再试」
+  /// 会在同一帧里转成死循环（页面永远 settle 不下来）。
+  bool get _canLoadMore => !_loadingMore && !_exhausted && !_historyUnavailable && _moreError == null;
+
+  /// 首屏：最新一批 + 历史索引。索引拿不到只影响「往下翻」，不影响现在看什么。
   Future<void> _load() async {
     try {
       final snapshot = await DigestApi.load();
+      final index = await _readIndex();
       if (!mounted) return;
       setState(() {
         _snapshot = snapshot;
+        _resetFeed(snapshot, index);
         _loading = false;
+        _error = null;
       });
       await DigestApi.markSeen();
+      _scheduleFill();
     } catch (error) {
       if (!mounted) return;
       setState(() {
@@ -59,25 +103,116 @@ class _DigestPageState extends State<DigestPage> {
     }
   }
 
+  Future<DigestHistoryIndex> _readIndex() async {
+    try {
+      return await DigestApi.history();
+    } catch (_) {
+      _historyUnavailable = true;
+      return DigestHistoryIndex.empty;
+    }
+  }
+
+  /// 把「最新一批 + 还没翻的旧批次」摆好；当前批次不重复出现（按 id 跳过）。
+  void _resetFeed(DigestSnapshot snapshot, DigestHistoryIndex index) {
+    final current = DigestBatch.idOfAt(snapshot.generatedAt);
+    _items
+      ..clear()
+      ..addAll(snapshot.items);
+    _seen
+      ..clear()
+      ..addAll(snapshot.items.map((item) => item.id));
+    _batches = [
+      for (final batch in index.batches)
+        if (batch.id != current) batch,
+    ];
+    _next = 0;
+    _exhausted = _batches.isEmpty;
+    _moreError = null;
+    _historyUnavailable = false;
+  }
+
+  /// 一批一批往回取；取到的新条目按 id 去重后接在末尾。
+  Future<void> _loadMore() async {
+    if (_loadingMore || _exhausted || _next >= _batches.length) return;
+    setState(() {
+      _loadingMore = true;
+      _moreError = null;
+    });
+    try {
+      final batch = _batches[_next];
+      final items = await DigestApi.batchItems(batch.id);
+      if (!mounted) return;
+      setState(() {
+        _next += 1;
+        for (final item in items) {
+          if (_seen.add(item.id)) _items.add(item);
+        }
+        _exhausted = _next >= _batches.length;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _moreError = '$error');
+    } finally {
+      if (mounted) {
+        setState(() => _loadingMore = false);
+        _scheduleFill();
+      }
+    }
+  }
+
+  /// 内容撑不满一屏时不会有人滚动，也就不会触发 [_onScroll]；每加载完一批
+  /// 主动看一眼底部还剩多少，短屏幕 / 平板横屏也能一路填下去。
+  void _scheduleFill() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final position = _scroll.hasClients ? _scroll.position : null;
+      if (position == null || position.extentAfter > _prefetch) return;
+      if (_canLoadMore) _loadMore();
+    });
+  }
+
+  /// 首屏历史索引没拿到时的那次重试：重新读一次索引，从最旧的一头接着翻。
+  Future<void> _reloadHistory() async {
+    setState(() {
+      _historyUnavailable = false;
+      _moreError = null;
+    });
+    final index = await _readIndex();
+    if (!mounted) return;
+    final current = DigestBatch.idOfAt(_snapshot.generatedAt);
+    setState(() {
+      _batches = [
+        for (final batch in index.batches)
+          if (batch.id != current) batch,
+      ];
+      _next = 0;
+      _exhausted = _batches.isEmpty;
+    });
+    _scheduleFill();
+  }
+
   Future<void> _refresh() async {
     setState(() => _refreshing = true);
     try {
       final snapshot = await DigestApi.refresh();
+      final index = await _readIndex();
       if (!mounted) return;
       setState(() {
         // 刷新没有开关这一项（Kotlin 侧的返回里不带），保留页面上那个，
         // 别让一次下拉把用户关掉的开关弹回去。条目一条都没拿到时继续显示旧的。
-        _snapshot = snapshot.isEmpty
-            ? _snapshot
-            : DigestSnapshot(
-                items: snapshot.items,
-                enabled: _snapshot.enabled,
-                generatedAt: snapshot.generatedAt,
-              );
+        if (!snapshot.isEmpty) {
+          _snapshot = DigestSnapshot(
+            items: snapshot.items,
+            enabled: _snapshot.enabled,
+            generatedAt: snapshot.generatedAt,
+          );
+          _resetFeed(_snapshot, index);
+        }
         _refreshing = false;
         _error = null;
       });
       await DigestApi.markSeen();
+      _scheduleFill();
     } catch (error) {
       if (!mounted) return;
       setState(() {
@@ -103,10 +238,6 @@ class _DigestPageState extends State<DigestPage> {
     await indicator.show();
   }
 
-  void _openHistory() {
-    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const DigestHistoryPage()));
-  }
-
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -121,13 +252,8 @@ class _DigestPageState extends State<DigestPage> {
       child: AppPage(
         title: l10n.digestTitle,
         physics: physics,
+        controller: _scroll,
         actions: [
-          GlassIconButton(
-            key: const ValueKey('digest-history'),
-            icon: AppIcons.time,
-            tooltip: l10n.digestHistory,
-            onPressed: _openHistory,
-          ),
           GlassIconButton(
             key: const ValueKey('digest-refresh'),
             icon: AppIcons.refresh,
@@ -148,34 +274,91 @@ class _DigestPageState extends State<DigestPage> {
             // （卡片自己的左右内边距因此是 0，见 [DigestTile]）。
             SliverPadding(
               padding: const EdgeInsets.symmetric(horizontal: AppSpace.gutter),
-              sliver: SliverList.list(
-                children: [
-                  // 左右留白由上面那层 SliverPadding 给；这里再给就是双份，
-                  // 开关行会比卡片多缩进一截。
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    value: _snapshot.enabled,
-                    onChanged: _toggle,
-                    title: Text(l10n.digestPushTitle),
-                    subtitle: Text(l10n.digestPushSubtitle),
-                  ),
-                  if (_error != null)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: Text(l10n.digestError, style: Theme.of(context).textTheme.bodySmall),
-                    ),
-                  if (_snapshot.items.isEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 40),
-                      child: EmptyView(title: l10n.digestEmptyTitle, message: l10n.digestEmptyDetail),
-                    )
-                  else
-                    for (final item in _snapshot.items) DigestTile(item: item),
-                ],
+              sliver: SliverList.builder(
+                itemCount: 1 + _items.length + 1,
+                itemBuilder: (context, index) {
+                  if (index == 0) {
+                    // 左右留白由上面那层 SliverPadding 给；这里再给就是双份，
+                    // 开关行会比卡片多缩进一截。
+                    return SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      value: _snapshot.enabled,
+                      onChanged: _toggle,
+                      title: Text(l10n.digestPushTitle),
+                      subtitle: Text(l10n.digestPushSubtitle),
+                    );
+                  }
+                  if (index <= _items.length) return DigestTile(item: _items[index - 1]);
+                  return _footer(context);
+                },
               ),
             ),
         ],
       ),
     );
+  }
+
+  /// 列表末尾那一行：错误说明 / 正在取更早的 / 到头了 / 空态。
+  Widget _footer(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final style = theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant);
+    if (_error != null) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Text(l10n.digestError, style: style),
+      );
+    }
+    if (_items.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 40),
+        child: EmptyView(title: l10n.digestEmptyTitle, message: l10n.digestEmptyDetail),
+      );
+    }
+    if (_loadingMore) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 24),
+        child: Center(child: SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))),
+      );
+    }
+    if (_moreError != null) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: Column(
+          children: [
+            Text(l10n.digestLoadMoreFailed, style: style, textAlign: TextAlign.center),
+            TextButton(
+              key: const ValueKey('digest-more-retry'),
+              onPressed: _loadMore,
+              child: Text(l10n.commonRetry),
+            ),
+          ],
+        ),
+      );
+    }
+    if (_historyUnavailable) {
+      // 首屏那条索引没拿到：这不是「看完了」，给一行重试，别把话说死。
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: Column(
+          children: [
+            Text(l10n.digestLoadMoreFailed, style: style, textAlign: TextAlign.center),
+            TextButton(
+              key: const ValueKey('digest-history-retry'),
+              onPressed: _reloadHistory,
+              child: Text(l10n.commonRetry),
+            ),
+          ],
+        ),
+      );
+    }
+    if (_exhausted) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 20),
+        child: Center(child: Text(l10n.digestEndOfHistory, style: style)),
+      );
+    }
+    // 还有下一批没取：留一条底边，滑到这里时预取已经开始。
+    return const SizedBox(height: 24);
   }
 }

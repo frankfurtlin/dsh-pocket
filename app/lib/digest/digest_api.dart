@@ -254,6 +254,13 @@ class DigestBatch {
   /// 本地时间显示用；解析不了返回 null。
   DateTime? get localTime => DateTime.tryParse(at)?.toLocal();
 
+  /// `generatedAt` → 批次 id，和服务端 `write_history` 同一条规则
+  /// （`2026-12-10T06:18:20+08:00` → `20261210-0618`）。前 16 位不够就是空串。
+  static String idOfAt(String at) {
+    if (at.length < 16) return '';
+    return at.substring(0, 16).replaceAll('-', '').replaceFirst('T', '-').replaceAll(':', '');
+  }
+
   static DigestBatch? fromJson(Object? json) {
     if (json is! Map) return null;
     final id = json['id'] as String? ?? '';
@@ -388,7 +395,12 @@ class DigestApi {
     return index;
   }
 
-  /// 某一批的全部条目（点开历史条目时才取）。
+  /// 测试钩子：把 history / 批次的 HTTP 拉取换成假函数（生产为 null，走真网络）。
+  /// 消息页的无限加载要能离线测，否则每个用例都得起一个 HTTP 服务。
+  @visibleForTesting
+  static Future<String> Function(String url)? jsonFetcher;
+
+  /// 某一批的全部条目（消息页滑到那一批时才取）。
   static Future<List<DigestItem>> batchItems(String id) async {
     final base = await directory();
     if (base == null) return const [];
@@ -402,8 +414,10 @@ class DigestApi {
     }
   }
 
-  /// 一个很小的只读 GET：不走 App 的 HTTP 栈，历史页自己用。
-  static Future<String> _getJson(String url) async {
+  /// 一个很小的只读 GET：不走 App 的 HTTP 栈，历史自己用（测试可换掉）。
+  static Future<String> _getJson(String url) => (jsonFetcher ?? _httpGetJson)(url);
+
+  static Future<String> _httpGetJson(String url) async {
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 10);
     try {
       final request = await client.getUrl(Uri.parse(url)).timeout(const Duration(seconds: 15));

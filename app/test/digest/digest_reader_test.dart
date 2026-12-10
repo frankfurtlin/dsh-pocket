@@ -9,17 +9,14 @@
 // 也接管，用来证明「点卡片」不会把系统浏览器拉起来 —— 只有顶栏那个
 // 「在浏览器打开」会。
 //
-// 翻译入口已经移除（摘要本身就是中文）：这一组里 `find.text('译')` 必须是 0。
+// 阅读器没有「译 / 原文」：AI 摘要与全文提炼都是中文（1.4.0 的决定，
+// 2026-12-10 用户再次确认）。这一组里 `译` 与翻译图标都必须找不到 —— 防止
+// 哪天又把翻译入口加回来。
 //
-// 推送历史的数据是 `history/index.json` + `history/<id>.json`，走 DigestApi 里的
-// HttpClient；测试里用 HttpOverrides 喂这两份 JSON，不连真实网络。
 
 import 'dart:async';
-import 'dart:convert';
-import 'dart:io';
 
 import 'package:dsh_app/digest/digest_api.dart';
-import 'package:dsh_app/digest/digest_history_page.dart';
 import 'package:dsh_app/digest/digest_reader_page.dart';
 import 'package:dsh_app/digest/digest_tile.dart';
 import 'package:dsh_app/l10n/l10n.dart';
@@ -39,9 +36,6 @@ const _digestChannel = MethodChannel('top.frankfurtlin.dshfusion/digest');
 
 /// url_launcher 的默认实现走这条通道（`MethodChannelUrlLauncher`）。
 const _launchChannel = MethodChannel('plugins.flutter.io/url_launcher');
-
-const _feedDirectory = 'https://feed.example/pocket/secret/';
-const _feedUrl = '${_feedDirectory}digest.json';
 
 /// 一条像主机真会给的中文摘要：一句话结论 + 三个要点 + 为什么重要。
 const _ai = DigestAiSummary(
@@ -179,81 +173,7 @@ class _FakeWebViewWidget extends PlatformWebViewWidget {
   Widget build(BuildContext context) => const SizedBox.expand();
 }
 
-/// 推送历史要的那两份 JSON，按路径给；不认识的路径当 404。
-class _FakeHttpOverrides extends HttpOverrides {
-  _FakeHttpOverrides(this.responses);
 
-  final Map<String, String> responses;
-
-  @override
-  HttpClient createHttpClient(SecurityContext? context) => _FakeHttpClient(responses);
-}
-
-class _FakeHttpClient implements HttpClient {
-  _FakeHttpClient(this.responses);
-
-  final Map<String, String> responses;
-
-  @override
-  Duration? connectionTimeout;
-
-  @override
-  Future<HttpClientRequest> getUrl(Uri url) async => _FakeHttpRequest(url, responses[url.path]);
-
-  @override
-  void close({bool force = false}) {}
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
-class _FakeHttpRequest implements HttpClientRequest {
-  _FakeHttpRequest(this.uri, this.body);
-
-  final Uri uri;
-  final String? body;
-
-  @override
-  final HttpHeaders headers = _FakeHttpHeaders();
-
-  @override
-  Future<HttpClientResponse> close() async {
-    final text = body;
-    if (text == null) throw HttpException('HTTP 404', uri: uri);
-    return _FakeHttpResponse(text);
-  }
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
-class _FakeHttpHeaders implements HttpHeaders {
-  @override
-  void set(String name, Object value, {bool preserveHeaderCase = false}) {}
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
-class _FakeHttpResponse extends Stream<List<int>> implements HttpClientResponse {
-  _FakeHttpResponse(this.body);
-
-  final String body;
-
-  @override
-  int get statusCode => HttpStatus.ok;
-
-  @override
-  StreamSubscription<List<int>> listen(
-    void Function(List<int> event)? onData, {
-    Function? onError,
-    void Function()? onDone,
-    bool? cancelOnError,
-  }) => Stream<List<int>>.value(utf8.encode(body)).listen(onData, onError: onError, onDone: onDone, cancelOnError: cancelOnError);
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -267,14 +187,12 @@ void main() {
   final launched = <Map<String, Object?>>[];
 
   final wasNative = DigestApi.native;
-  HttpOverrides? savedOverrides;
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     launched.clear();
     fake.controller = null;
     fake.autoFinish = true;
-    savedOverrides = HttpOverrides.current;
     messenger.setMockMethodCallHandler(_launchChannel, (call) async {
       if (call.method == 'launch') launched.add((call.arguments as Map).cast<String, Object?>());
       return true;
@@ -284,7 +202,6 @@ void main() {
   tearDown(() {
     messenger.setMockMethodCallHandler(_launchChannel, null);
     messenger.setMockMethodCallHandler(_digestChannel, null);
-    HttpOverrides.global = savedOverrides;
     DigestApi.native = wasNative;
   });
 
@@ -378,7 +295,7 @@ void main() {
 
     await openOriginal(tester);
     expect(find.byType(WebViewPage), findsOneWidget);
-    // 摘要已经是中文，阅读器里不该再有「译 / 原文」。
+    // 摘要与提炼已经是中文，阅读器里不该再有「译 / 原文」。
     expect(find.text('译'), findsNothing);
     expect(find.byIcon(AppIcons.translate), findsNothing);
     expect(find.text('原文'), findsNothing);
@@ -544,52 +461,5 @@ void main() {
     await tester.pump();
     expect(launched.single['url'], _url);
     expect(launched.single['useWebView'], isFalse, reason: '走的是系统浏览器，不是内嵌页');
-  });
-
-  testWidgets('a history card opens the reader too', (tester) async {
-    // 有 Kotlin 侧时，推送历史用通道给的摘要地址推目录。
-    DigestApi.native = true;
-    messenger.setMockMethodCallHandler(_digestChannel, (call) async {
-      if (call.method == 'load') return {'enabled': true, 'url': _feedUrl};
-      return null;
-    });
-    HttpOverrides.global = _FakeHttpOverrides({
-      '${Uri.parse(_feedDirectory).path}history/index.json': jsonEncode({
-        'batches': [
-          {'id': '20261129-0900', 'at': '2026-11-29T09:00:00+08:00', 'count': 1, 'titles': [_title]},
-        ],
-      }),
-      '${Uri.parse(_feedDirectory).path}history/20261129-0900.json': jsonEncode({
-        'items': [
-          {
-            'id': 'a',
-            'title': _title,
-            'summary': '摘要',
-            'source': 'arXiv',
-            'url': _url,
-            'publishedAt': '2026-11-29T08:00:00Z',
-            'tags': ['AI'],
-          },
-        ],
-      }),
-    });
-
-    await tester.pumpWidget(_app(const DigestHistoryPage()));
-    await tester.pumpAndSettle();
-    expect(find.byType(ExpansionTile), findsOneWidget);
-
-    await tester.tap(find.byType(ExpansionTile));
-    await tester.pumpAndSettle();
-    expect(find.byType(DigestTile), findsOneWidget);
-
-    await tester.tap(find.byType(DigestTile));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
-
-    expect(find.byType(DigestReaderPage), findsOneWidget);
-    expect(find.byType(WebViewPage), findsNothing, reason: '历史里的条目也是先给摘要');
-    await openOriginal(tester);
-    expect(tester.widget<WebViewPage>(find.byType(WebViewPage)).url, Uri.parse(_url));
-    expect(launched, isEmpty);
   });
 }

@@ -37,6 +37,7 @@ class AppPage extends StatefulWidget {
     this.padBottom = true,
     this.solidBar = true,
     this.physics,
+    this.controller,
   });
 
   final String title;
@@ -62,6 +63,11 @@ class AppPage extends StatefulWidget {
   /// platform's, bouncing in the fluid tier). A short page that pulls to
   /// refresh passes an `AlwaysScrollableScrollPhysics` so it still drags.
   final ScrollPhysics? physics;
+
+  /// The page's scroll position, when the page needs it (the digest feed loads
+  /// the next batch when the end comes near). Null keeps the page's own
+  /// controller; when given, the caller owns its disposal.
+  final ScrollController? controller;
 
   /// Once content scrolls under the bar, the page's own backdrop is opaque
   /// behind it ([BackdropVeil.top], feathered below) so nothing reads through
@@ -98,7 +104,11 @@ class AppPage extends StatefulWidget {
 }
 
 class _AppPageState extends State<AppPage> {
-  final _controller = ScrollController();
+  /// The page's own controller, only when the caller did not bring one.
+  ScrollController? _ownController;
+
+  /// [AppPage.controller] when given (the caller disposes it), else our own.
+  ScrollController get _controller => widget.controller ?? (_ownController ??= ScrollController());
 
   /// Scroll offset; the header fade, the bar title and the top fade all follow
   /// it continuously (no threshold flips).
@@ -111,6 +121,7 @@ class _AppPageState extends State<AppPage> {
   @override
   void initState() {
     super.initState();
+    _ownController = widget.controller == null ? ScrollController() : null;
     _controller.addListener(() => _offset.value = _controller.hasClients ? _controller.offset : 0.0);
     // Opened for one row (a search result, a row link): bring it into view.
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -120,7 +131,8 @@ class _AppPageState extends State<AppPage> {
 
   @override
   void dispose() {
-    _controller.dispose();
+    _ownController?.dispose();
+    _ownController = null;
     _offset.dispose();
     super.dispose();
   }
