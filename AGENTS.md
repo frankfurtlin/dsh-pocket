@@ -89,3 +89,17 @@ source /root/toolchain/env.sh && tools/build-apk.sh --debug
    版本，两处必须一致（`tooling/test_build_number.py` 会检查）。
 
 新加的能力要能说清「用户从哪里能看到」，服务端脚本要能说清「失败时退化成什么」。
+
+## 构建只在云端（硬规则，2026-12-10 用户要求）
+
+**禁止在本机跑 `flutter build` / `tools/build-apk.sh` / Gradle 构建。** 这台服务器只有
+2 核 / 7 GB，还要常驻 DSH + Hermes；本机编译会把内存打爆（用户收到过 DSH 内存告警，
+2026-12-10 排查时我在本机跑过几次 `flutter build apk` 与 Gradle，正是告警来源）。
+
+- 编译一律走 CNB（`git push origin main` 触发 `.cnb.yml`，8 核 / 16 GB，未签名 APK
+  作为提交附件回传）；
+- 本机只做**签名与发布**：`python3 tools/pocket/cnb_fetch_sign.py`（下载附件 +
+  apksigner）→ `python3 tools/pocket/release.py`（COS / GitHub Release / 清单）；
+- 需要验证代码时用 `flutter analyze` + `flutter test`（Dart 单测，内存友好），
+  真机验证走 GitHub Actions 的模拟器 workflow，都不在本机编译；
+- 如果确实要在本机临时构建（断网等），必须先征得用户同意，并显式说明会占多少内存。
