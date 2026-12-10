@@ -335,7 +335,6 @@
   "pluginsTheme": "主题",
   "pluginsColors": "配色",
   "pluginsFeatureIcons": "功能图标",
-  "pluginsAppIcon": "桌面图标",
   "pluginsCustomColor": "自定义",
   "pluginsColorLabel": "配色：{label}",
   "@pluginsColorLabel": {

@@ -3,7 +3,7 @@
 // picture shortcut) and the launch screen (those two on Android only).
 //
 // Every picker on the page shares one grid: previews start 16 from the card's
-// edges and sit 12 apart, labels 8 under them (TileStylePicker, AppIconPicker).
+// edges and sit 12 apart, labels 8 under them (TileStylePicker).
 
 import 'dart:async';
 import 'dart:math' as math;
@@ -22,7 +22,6 @@ import '../../shell/page_frame.dart';
 import '../../theme/app_icons.dart';
 import '../../theme/theme.dart';
 import '../settings_widgets.dart';
-import 'app_icon_picker.dart';
 import 'icon_shortcut_sheet.dart';
 import 'launch_screen_section.dart';
 import 'tile_style_picker.dart';
@@ -62,7 +61,7 @@ class AppearanceEntryTile extends ConsumerWidget {
   }
 }
 
-/// 设置 › 主题:明暗、配色(预设 / 自定义 / 跟随壁纸)、功能图标、桌面图标。宠物在
+/// 设置 › 主题:明暗、配色(预设 / 自定义 / 跟随壁纸)、功能图标、图片快捷方式。宠物在
 /// 设置首页自成一行。
 ///
 /// 选什么都即时生效:整个 App 的主题随之交叉淡变(`AppMotion.standard`),
@@ -96,13 +95,11 @@ class AppearancePage extends ConsumerWidget {
           title: l10n.pluginsFeatureIcons,
           children: [SpotAnchor(spot: Spots.tileStyle, child: const TileStylePicker())],
         ),
-        SettingsSection(
-          title: l10n.pluginsAppIcon,
-          children: [
-            SpotAnchor(spot: Spots.appIcon, child: const AppIconPicker()),
-            if (pictureShortcut) const IconShortcutTile(),
-          ],
-        ),
+        if (pictureShortcut)
+          SettingsSection(
+            title: l10n.iconShortcutRow,
+            children: [const IconShortcutTile()],
+          ),
         SettingsSection(
           title: l10n.launchScreenTitle,
           footer: Text(l10n.launchFooter),
@@ -119,7 +116,7 @@ class AppearancePage extends ConsumerWidget {
 }
 
 /// The grid every picker on this page shares, with [TileStylePicker] and
-/// [AppIconPicker]: content 16 from the card's edges, columns 12 apart, the
+/// [TileStylePicker]: content 16 from the card's edges, columns 12 apart, the
 /// name 8 under its preview (or under its ring).
 abstract final class PickerGrid {
   static const inset = 16.0;

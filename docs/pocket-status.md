@@ -8,7 +8,7 @@
 | 项 | 值 |
 |---|---|
 | 最新发布 | **1.7.2+39**（2026-12-04），39,235,999 B，arm64，`top.frankfurtlin.dshfusion` |
-| 开发中 | **1.7.3+40**：消息页一条流（去掉独立历史页）/ 历史全部保留 + COS 归档 / 推送摘要修复（摘要与全文提炼都出中文） |
+| 开发中 | **1.7.4+41**：图标固定为噜噜（不再换图标）/ 侧边栏去掉切换网页版按钮；1.7.3 的消息页一条流、历史全留 + COS 归档、中文摘要修复同批 |
 | 手机桥 | 26 个 op（含无障碍 8 项），`dsh-pocket-bridge.service` 常开；`/healthz` 的 `phones` 才是真的有手机连着 |
 | 推送数据 | `tools/pocket/digest.py` 每 6 小时；`history/` 不按天删；`archive_history.py` 每 6 小时归档 COS `pocket/digest/<secret>/` |
 | 摘要 / 全文提炼 | 主机插件 `tools/pocket/llm-bridge/`（`pocketLlm`，gw / deepseek-v4.1-flash）；reasoning 块忽略，prompt ≤ 18000 字 |

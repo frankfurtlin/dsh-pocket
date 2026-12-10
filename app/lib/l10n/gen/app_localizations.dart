@@ -21531,12 +21531,6 @@ abstract class L10n {
   /// **'功能图标'**
   String get pluginsFeatureIcons;
 
-  /// No description provided for @pluginsAppIcon.
-  ///
-  /// In zh, this message translates to:
-  /// **'桌面图标'**
-  String get pluginsAppIcon;
-
   /// No description provided for @pluginsCustomColor.
   ///
   /// In zh, this message translates to:
@@ -25698,12 +25692,6 @@ abstract class L10n {
   /// **'图标风格,磁贴'**
   String get searchKwTileStyle;
 
-  /// No description provided for @searchKwAppIcon.
-  ///
-  /// In zh, this message translates to:
-  /// **'启动图标,App 图标,图标'**
-  String get searchKwAppIcon;
-
   /// No description provided for @searchKwPetSize.
   ///
   /// In zh, this message translates to:
@@ -28235,36 +28223,6 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'准备中'**
   String get statePreparing;
-
-  /// No description provided for @stateIconMist.
-  ///
-  /// In zh, this message translates to:
-  /// **'雾蓝'**
-  String get stateIconMist;
-
-  /// No description provided for @stateIconNight.
-  ///
-  /// In zh, this message translates to:
-  /// **'夜幕'**
-  String get stateIconNight;
-
-  /// No description provided for @stateIconFrost.
-  ///
-  /// In zh, this message translates to:
-  /// **'霜白'**
-  String get stateIconFrost;
-
-  /// No description provided for @stateIconInk.
-  ///
-  /// In zh, this message translates to:
-  /// **'墨'**
-  String get stateIconInk;
-
-  /// No description provided for @stateIconLulu.
-  ///
-  /// In zh, this message translates to:
-  /// **'噜噜'**
-  String get stateIconLulu;
 
   /// No description provided for @stateAppDisclaimer.
   ///
@@ -33417,12 +33375,6 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'SSH 主机'**
   String get webSshHost;
-
-  /// No description provided for @webSwitchToWeb.
-  ///
-  /// In zh, this message translates to:
-  /// **'切换到网页界面'**
-  String get webSwitchToWeb;
 
   /// No description provided for @webNativeFeatures.
   ///

@@ -144,7 +144,6 @@
   "pluginsTheme": "Theme",
   "pluginsColors": "Colors",
   "pluginsFeatureIcons": "Feature icons",
-  "pluginsAppIcon": "App icon",
   "pluginsCustomColor": "Custom",
   "pluginsColorLabel": "Color: {label}",
   "pluginsCoral": "Coral",

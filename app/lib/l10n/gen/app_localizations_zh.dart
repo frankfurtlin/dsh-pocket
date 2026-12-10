@@ -11858,9 +11858,6 @@ class L10nZh extends L10n {
   String get pluginsFeatureIcons => '功能图标';
 
   @override
-  String get pluginsAppIcon => '桌面图标';
-
-  @override
   String get pluginsCustomColor => '自定义';
 
   @override
@@ -14195,9 +14192,6 @@ class L10nZh extends L10n {
   String get searchKwTileStyle => '图标风格,磁贴';
 
   @override
-  String get searchKwAppIcon => '启动图标,App 图标,图标';
-
-  @override
   String get searchKwPetSize => '宠物大小,宠物尺寸';
 
   @override
@@ -15593,21 +15587,6 @@ class L10nZh extends L10n {
 
   @override
   String get statePreparing => '准备中';
-
-  @override
-  String get stateIconMist => '雾蓝';
-
-  @override
-  String get stateIconNight => '夜幕';
-
-  @override
-  String get stateIconFrost => '霜白';
-
-  @override
-  String get stateIconInk => '墨';
-
-  @override
-  String get stateIconLulu => '噜噜';
 
   @override
   String get stateAppDisclaimer => '基于 DeepSeek Harness 构建 · 非 DeepSeek 官方应用';
@@ -18580,9 +18559,6 @@ class L10nZh extends L10n {
 
   @override
   String get webSshHost => 'SSH 主机';
-
-  @override
-  String get webSwitchToWeb => '切换到网页界面';
 
   @override
   String get webNativeFeatures => '原生功能';

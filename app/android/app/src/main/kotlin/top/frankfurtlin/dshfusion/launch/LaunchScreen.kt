@@ -19,8 +19,6 @@ import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import top.frankfurtlin.dshfusion.MainActivity
 import top.frankfurtlin.dshfusion.R
-import top.frankfurtlin.dshfusion.icons.LauncherIconPlugin
-import top.frankfurtlin.dshfusion.icons.LauncherIcons
 import top.frankfurtlin.dshfusion.runtime.LaunchStart
 import top.frankfurtlin.dshfusion.runtime.RuntimeController
 import java.lang.ref.WeakReference
@@ -113,7 +111,7 @@ object LaunchScreen {
         val metrics = activity.resources.displayMetrics
         val iconPx = LaunchGeometry.iconPx(metrics.density)
         // The icon the person chose, whichever way the app was opened (an entry, a shortcut).
-        val variant = runCatching { LauncherIconPlugin.current(activity) }.getOrDefault(LauncherIcons.MIST)
+        val variant = LaunchThemes.LULU
         // What this launch's own splash was drawn from (set by an earlier launch, Android 13+).
         val applied = LaunchThemeSync.applied(activity)
         val dark = LaunchThemeSync.dark(activity)
@@ -135,14 +133,8 @@ object LaunchScreen {
         )
     }
 
-    /** The launcher icon's own resource for a 桌面图标 [variant] (LauncherIcons.mipmapOf). */
-    private fun mipmapOf(variant: String): Int = when (LauncherIcons.mipmapOf(variant)) {
-        "ic_launcher_night" -> R.mipmap.ic_launcher_night
-        "ic_launcher_frost" -> R.mipmap.ic_launcher_frost
-        "ic_launcher_ink" -> R.mipmap.ic_launcher_ink
-        "ic_launcher_lulu" -> R.mipmap.ic_launcher_lulu
-        else -> R.mipmap.ic_launcher
-    }
+    /** The launcher icon's resource (one icon since 2026-12-10: 噜噜). */
+    private fun mipmapOf(variant: String): Int = R.mipmap.ic_launcher
 
     /** The colour the launch window lays: a plain splash theme's, else the page's ([top] / bottom of 8–11's gradient). */
     private fun backgroundOf(context: Context, applied: String?, dark: Boolean, top: Boolean): Int = when (applied) {
@@ -314,7 +306,7 @@ object LaunchScreen {
                 val sdk = Build.VERSION.SDK_INT
                 val metrics = context.resources.displayMetrics
                 val px = LaunchGeometry.iconPx(metrics.density)
-                val variant = runCatching { LauncherIconPlugin.current(context) }.getOrDefault(LauncherIcons.MIST)
+                val variant = LaunchThemes.LULU
                 val dark = LaunchThemeSync.dark(context)
                 val next = if (sdk >= 33) LaunchThemes.next(variant, LaunchThemeSync.custom(context), dark) else null
                 val res = mipmapOf(variant)

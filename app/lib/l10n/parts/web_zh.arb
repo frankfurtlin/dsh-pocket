@@ -3,7 +3,6 @@
   "webSshAppOnly": "经 SSH 隧道的地址只能在 App 内打开",
   "webRelayUnavailable": "经 DSH Remote 中转时打不开网页版，请在那台电脑上打开",
   "webSshHost": "SSH 主机",
-  "webSwitchToWeb": "切换到网页界面",
   "webNativeFeatures": "原生功能",
   "webSwitchToNative": "切回原生界面",
   "webAppSettings": "App 设置",

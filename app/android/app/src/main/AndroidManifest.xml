@@ -84,13 +84,10 @@
                  (MainActivity.getMetaData reads the meta-data above whichever alias opened it.) -->
         </activity>
 
-        <!-- 桌面图标 (icons/LauncherIcons.kt): one launcher entry per icon, all opening MainActivity;
-             exactly one is enabled. Each carries the long-press shortcuts (新对话, 语音输入;
-             recent conversations are moved over by shortcuts/ShortcutsPlugin.rebind).
-             LauncherMist is every install's entry; the others start disabled, and switching one
-             off puts it back to that default rather than disabling it, which would close a task
-             opened through it. LauncherMistAlt is 雾蓝 again once LauncherMist has been switched
-             off. Keep names: a launcher's home-screen icon points at one of them. -->
+        <!-- The launcher entry. 2026-12-10 the icon became fixed (噜噜, see
+             docs/icons/lulu/gen_lulu_icons.py), so there is one alias and no
+             switching; its name stays LauncherMist because a launcher's
+             home-screen icon points at it and renaming would drop that icon. -->
         <activity-alias
             android:name=".LauncherMist"
             android:targetActivity=".MainActivity"
@@ -98,73 +95,6 @@
             android:exported="true"
             android:icon="@mipmap/ic_launcher"
             android:roundIcon="@mipmap/ic_launcher_round">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
-        </activity-alias>
-        <activity-alias
-            android:name=".LauncherMistAlt"
-            android:targetActivity=".MainActivity"
-            android:enabled="false"
-            android:exported="true"
-            android:icon="@mipmap/ic_launcher"
-            android:roundIcon="@mipmap/ic_launcher_round">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
-        </activity-alias>
-        <activity-alias
-            android:name=".LauncherNight"
-            android:targetActivity=".MainActivity"
-            android:enabled="false"
-            android:exported="true"
-            android:icon="@mipmap/ic_launcher_night"
-            android:roundIcon="@mipmap/ic_launcher_night_round">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
-        </activity-alias>
-        <activity-alias
-            android:name=".LauncherFrost"
-            android:targetActivity=".MainActivity"
-            android:enabled="false"
-            android:exported="true"
-            android:icon="@mipmap/ic_launcher_frost"
-            android:roundIcon="@mipmap/ic_launcher_frost_round">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
-        </activity-alias>
-        <activity-alias
-            android:name=".LauncherInk"
-            android:targetActivity=".MainActivity"
-            android:enabled="false"
-            android:exported="true"
-            android:icon="@mipmap/ic_launcher_ink"
-            android:roundIcon="@mipmap/ic_launcher_ink_round">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
-        </activity-alias>
-        <!-- 噜噜: the pet's face (head, ears, the orange on its crown) on the mist gradient. Its
-             assets come from docs/icons/lulu/gen_lulu_icons.py. -->
-        <activity-alias
-            android:name=".LauncherLulu"
-            android:targetActivity=".MainActivity"
-            android:enabled="false"
-            android:exported="true"
-            android:icon="@mipmap/ic_launcher_lulu"
-            android:roundIcon="@mipmap/ic_launcher_lulu_round">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

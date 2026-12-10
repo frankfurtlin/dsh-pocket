@@ -50,7 +50,6 @@
   "searchKwDarkMode": "dark,light,dark mode,night,theme,system,appearance",
   "searchKwAccent": "color,colour,accent,palette,wallpaper",
   "searchKwTileStyle": "icon style,tiles",
-  "searchKwAppIcon": "launcher icon,icon",
   "searchKwPetSize": "pet size",
   "searchKwPetQuiet": "quiet,pet quiet",
   "searchKwPetOutside": "overlay,floating pet,outside app",

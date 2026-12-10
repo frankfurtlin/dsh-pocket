@@ -58,7 +58,6 @@ class MainActivity : FlutterActivity() {
             engine.plugins.add(top.frankfurtlin.dshfusion.diagnostics.DiagnosticsPlugin())
             engine.plugins.add(top.frankfurtlin.dshfusion.media.MediaPlugin())
             engine.plugins.add(top.frankfurtlin.dshfusion.media.MediaVideoPlugin())
-            engine.plugins.add(top.frankfurtlin.dshfusion.icons.LauncherIconPlugin())
             engine.plugins.add(top.frankfurtlin.dshfusion.theme.DynamicColorPlugin())
             engine.plugins.add(top.frankfurtlin.dshfusion.performance.PerformancePlugin())
             engine.plugins.add(top.frankfurtlin.dshfusion.pet.PetOverlayPlugin())

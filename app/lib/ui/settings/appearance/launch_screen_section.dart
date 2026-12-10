@@ -24,7 +24,6 @@ import '../../../launch/custom_launch.dart';
 import '../../../launch/launch_import.dart';
 import '../../../launch/launch_media.dart';
 import '../../../launch/launch_motion.dart';
-import '../../../state/app_icon_state.dart';
 import '../../../state/app_info.dart';
 import '../../../state/launch_screen_state.dart';
 import '../../common/brief_notice.dart';
@@ -33,10 +32,10 @@ import '../../common/pressable.dart';
 import '../../launch/launch_editor_page.dart';
 import '../../launch/launch_overlay.dart';
 import '../../launch/launch_preview_page.dart';
+import '../../shell/brand_mark.dart';
 import '../../theme/app_icons.dart';
 import '../../theme/theme.dart';
 import '../settings_widgets.dart';
-import 'app_icon_picker.dart';
 import 'appearance_page.dart';
 
 /// The card's rows.
@@ -350,7 +349,6 @@ class _DefaultMini extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final dark = MediaQuery.platformBrightnessOf(context) == Brightness.dark;
-    final icon = ref.watch(appIconProvider).value;
     return _Screen(
       child: LayoutBuilder(
         builder: (context, constraints) {
@@ -368,7 +366,7 @@ class _DefaultMini extends ConsumerWidget {
               children: [
                 Positioned.fromRect(
                   rect: settled,
-                  child: AppIconPreview(icon?.current ?? AppIcon.mist, size: settled.width, mask: icon?.mask),
+                  child: BrandMark(size: settled.width, tile: true),
                 ),
                 Positioned(
                   left: 0,

@@ -15,7 +15,6 @@ import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import io.flutter.plugin.common.PluginRegistry
 import top.frankfurtlin.dshfusion.R
-import top.frankfurtlin.dshfusion.icons.LauncherIconPlugin
 import java.util.UUID
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
@@ -34,7 +33,7 @@ import java.util.concurrent.Executors
  *   conversation that is still recent are retitled with it.
  *
  * The two static shortcuts (新对话, 语音输入) are res/xml/shortcuts.xml, on every launcher alias.
- * The recent ones belong to the alias that is the launcher entry now ([LauncherIconPlugin.entry]);
+ * The recent ones belong to the launcher entry (`.LauncherMist`, the only alias);
  * a new 桌面图标 moves them over ([rebind]) — the system drops shortcuts of a disabled entry.
  */
 class ShortcutsPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandler, PluginRegistry.NewIntentListener {
@@ -88,7 +87,7 @@ class ShortcutsPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHa
         val manager = context.getSystemService(ShortcutManager::class.java) ?: return false
         return try {
             val room = (manager.maxShortcutCountPerActivity - STATIC_SHORTCUTS).coerceIn(0, MAX_RECENT)
-            val entry = LauncherIconPlugin.entry(context)
+            val entry = ComponentName(context, "top.frankfurtlin.dshfusion.LauncherMist")
             val shortcuts = recents.take(room).mapIndexed { rank, recent ->
                 chat(
                     context,

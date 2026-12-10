@@ -13120,9 +13120,6 @@ class L10nEn extends L10n {
   String get pluginsFeatureIcons => 'Feature icons';
 
   @override
-  String get pluginsAppIcon => 'App icon';
-
-  @override
   String get pluginsCustomColor => 'Custom';
 
   @override
@@ -15749,9 +15746,6 @@ class L10nEn extends L10n {
   String get searchKwTileStyle => 'icon style,tiles';
 
   @override
-  String get searchKwAppIcon => 'launcher icon,icon';
-
-  @override
   String get searchKwPetSize => 'pet size';
 
   @override
@@ -17332,21 +17326,6 @@ class L10nEn extends L10n {
 
   @override
   String get statePreparing => 'Provisioning';
-
-  @override
-  String get stateIconMist => 'Mist blue';
-
-  @override
-  String get stateIconNight => 'Nightfall';
-
-  @override
-  String get stateIconFrost => 'Frost white';
-
-  @override
-  String get stateIconInk => 'Ink';
-
-  @override
-  String get stateIconLulu => 'Lulu';
 
   @override
   String get stateAppDisclaimer =>
@@ -20831,9 +20810,6 @@ class L10nEn extends L10n {
 
   @override
   String get webSshHost => 'SSH host';
-
-  @override
-  String get webSwitchToWeb => 'Switch to Web';
 
   @override
   String get webNativeFeatures => 'Native features';

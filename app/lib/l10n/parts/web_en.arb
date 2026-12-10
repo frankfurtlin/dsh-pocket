@@ -3,7 +3,6 @@
   "webSshAppOnly": "SSH tunnel links only open in the app",
   "webRelayUnavailable": "DSH Web isn’t available through DSH Remote. Open it on that computer.",
   "webSshHost": "SSH host",
-  "webSwitchToWeb": "Switch to Web",
   "webNativeFeatures": "Native features",
   "webSwitchToNative": "Switch to native",
   "webAppSettings": "App settings",

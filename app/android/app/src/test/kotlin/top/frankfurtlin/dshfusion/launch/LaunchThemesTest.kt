@@ -1,6 +1,5 @@
 package top.frankfurtlin.dshfusion.launch
 
-import top.frankfurtlin.dshfusion.icons.LauncherIcons
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -10,9 +9,12 @@ import java.io.File
 import javax.xml.parsers.DocumentBuilderFactory
 
 /**
- * The system's launch window never shows an icon other than the chosen 桌面图标: each icon's
- * splash theme names the very icon its launcher entry uses, the blank one none, and the theme
- * chosen for the next launches follows the icon and the custom launch screen.
+ * The system's launch window shows the app's one icon (噜噜) and never another one: the splash
+ * theme names the same icon the launcher entry does, the blank theme none, and the theme chosen
+ * for the next launches follows the custom launch screen.
+ *
+ * 2026-12-10 the launcher icon became fixed, so the per-icon themes and their manifest aliases
+ * are gone; this test keeps the remaining one honest.
  */
 class LaunchThemesTest {
     private val main = File("src/main")
@@ -30,23 +32,20 @@ class LaunchThemesTest {
             style.getAttribute("name") to style.children("item").associate { it.getAttribute("name") to it.textContent.trim() }
         }
 
-    /** Each launcher alias's android:icon, by class name. */
+    /** The launcher alias's android:icon, by class name. */
     private fun aliasIcons(): Map<String, String> =
         xml(File(main, "AndroidManifest.xml")).children("activity-alias").associate {
             val name = it.getAttribute("android:name")
             (if (name.startsWith(".")) ns + name else name) to it.getAttribute("android:icon")
         }
 
-    @Test fun eachIconsSplashThemeShowsTheIconItsLauncherEntryShows() {
-        val styles = styles()
+    @Test fun theSplashThemeShowsTheIconTheLauncherEntryShows() {
         val icons = aliasIcons()
-        for (alias in LauncherIcons.aliases) {
-            val theme = styles[LaunchThemes.forIcon(alias.variant)] ?: error("no theme for ${alias.variant}")
-            val entryIcon = icons.getValue(alias.className)
-            assertEquals(alias.toString(), entryIcon, theme["android:windowSplashScreenAnimatedIcon"])
-            // The same resource the launch screen draws in its first frames.
-            assertEquals(alias.toString(), "@mipmap/" + LauncherIcons.mipmapOf(alias.variant), entryIcon)
-        }
+        assertEquals(1, icons.size)
+        val entryIcon = icons.getValue("$ns.LauncherMist")
+        assertEquals("@mipmap/ic_launcher", entryIcon)
+        val theme = styles().getValue(LaunchThemes.forIcon(LaunchThemes.LULU))
+        assertEquals(entryIcon, theme["android:windowSplashScreenAnimatedIcon"])
     }
 
     /**
@@ -54,7 +53,7 @@ class LaunchThemesTest {
      * instead of the 160dp square the app's first frame takes over from, when the theme's
      * windowSplashScreenIconBackgroundColor is transparent or the splash colour itself.
      */
-    @Test fun eachIconsSplashKeepsTheIconInThe160dpSquare() {
+    @Test fun theSplashKeepsTheIconInThe160dpSquare() {
         fun colours(dir: String) = xml(File(main, "res/$dir/colors.xml")).children("color")
             .associate { it.getAttribute("name") to it.textContent.trim().uppercase() }
         for ((styleDir, colourDir) in listOf("values-v31" to "values", "values-night-v31" to "values-night")) {
@@ -68,12 +67,9 @@ class LaunchThemesTest {
             assertTrue(styleDir, ground != page)
             assertFalse(styleDir, ground.startsWith("#00"))
         }
-        // The icon themes inherit both from LaunchTheme (light or dark) and set only their icon.
-        val styles = styles()
-        for (variant in LauncherIcons.variants) {
-            val theme = styles.getValue(LaunchThemes.forIcon(variant))
-            assertEquals(variant, setOf("android:windowSplashScreenAnimatedIcon"), theme.keys)
-        }
+        // The icon theme inherits both from LaunchTheme and sets only its icon.
+        val theme = styles().getValue(LaunchThemes.forIcon(LaunchThemes.LULU))
+        assertEquals(setOf("android:windowSplashScreenAnimatedIcon"), theme.keys)
     }
 
     @Test fun everyThemeTheSyncCanApplyExists() {
@@ -88,16 +84,14 @@ class LaunchThemesTest {
         }
     }
 
-    @Test fun theNextLaunchesShowTheChosenIcon() {
-        for (variant in LauncherIcons.variants) {
-            assertEquals(LaunchThemes.forIcon(variant), LaunchThemes.next(variant, custom = null, dark = false))
-        }
-        assertEquals("LaunchTheme.Night", LaunchThemes.forIcon(LauncherIcons.NIGHT))
+    @Test fun theNextLaunchesShowTheOneIcon() {
+        assertEquals(LaunchThemes.forIcon(LaunchThemes.LULU), LaunchThemes.next("lulu", custom = null, dark = false))
+        assertEquals(LaunchThemes.forIcon(LaunchThemes.LULU), LaunchThemes.next("anything", custom = null, dark = true))
     }
 
     @Test fun aCustomLaunchScreenGetsAPlainSplashOnTheNearestColour() {
         fun next(backdrop: String, edge: Int? = null, dark: Boolean = false) =
-            LaunchThemes.next(LauncherIcons.NIGHT, LaunchThemes.Custom(backdrop, edge), dark)
+            LaunchThemes.next(LaunchThemes.LULU, LaunchThemes.Custom(backdrop, edge), dark)
         assertEquals(LaunchThemes.BLANK, next("auto"))
         assertEquals(LaunchThemes.WHITE, next("white"))
         assertEquals(LaunchThemes.BLACK, next("black"))
@@ -112,14 +106,13 @@ class LaunchThemesTest {
         assertEquals(LaunchThemes.BLANK, next("edge", null))
     }
 
-    @Test fun onlyTheChosenIconsOwnThemeShowsIt() {
-        assertTrue(LaunchThemes.showsIcon("LaunchTheme.Night", LauncherIcons.NIGHT))
-        // Another icon's theme (a switch the system didn't take): not this icon.
-        assertFalse(LaunchThemes.showsIcon("LaunchTheme.Mist", LauncherIcons.NIGHT))
-        assertFalse(LaunchThemes.showsIcon(LaunchThemes.BLANK, LauncherIcons.NIGHT))
-        assertFalse(LaunchThemes.showsIcon(LaunchThemes.WHITE, LauncherIcons.MIST))
+    @Test fun onlyTheIconsOwnThemeShowsIt() {
+        assertTrue(LaunchThemes.showsIcon(LaunchThemes.forIcon(LaunchThemes.LULU), LaunchThemes.LULU))
+        assertFalse(LaunchThemes.showsIcon("LaunchTheme.Mist", LaunchThemes.LULU))
+        assertFalse(LaunchThemes.showsIcon(LaunchThemes.BLANK, LaunchThemes.LULU))
+        assertFalse(LaunchThemes.showsIcon(LaunchThemes.WHITE, LaunchThemes.LULU))
         // Nothing applied yet (Android 12, a first launch): blank.
-        assertFalse(LaunchThemes.showsIcon(null, LauncherIcons.MIST))
+        assertFalse(LaunchThemes.showsIcon(null, LaunchThemes.LULU))
     }
 
     @Test fun thePlainThemesBackground() {

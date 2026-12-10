@@ -7,8 +7,6 @@ import android.content.res.Resources
 import android.os.Build
 import android.util.Log
 import top.frankfurtlin.dshfusion.R
-import top.frankfurtlin.dshfusion.icons.LauncherIconPlugin
-import top.frankfurtlin.dshfusion.icons.LauncherIcons
 import org.json.JSONObject
 
 /**
@@ -33,11 +31,14 @@ internal object LaunchThemes {
     const val WHITE = "LaunchTheme.White"
     const val BLACK = "LaunchTheme.Black"
 
-    /** The splash with [variant]'s icon (LauncherIcons.variants). */
-    fun forIcon(variant: String): String = "LaunchTheme." + variant.replaceFirstChar { it.uppercaseChar() }
+    /** The one icon theme: 噜噜, the app's only launcher icon since 2026-12-10. */
+    const val LULU = "lulu"
+
+    /** The splash with the launcher icon. */
+    fun forIcon(variant: String): String = "LaunchTheme.Lulu"
 
     /** Every theme a launch can be given, in R.style order of [LaunchThemeSync]. */
-    val all: List<String> get() = listOf(BLANK, WHITE, BLACK) + LauncherIcons.variants.map(::forIcon)
+    val all: List<String> get() = listOf(BLANK, WHITE, BLACK, forIcon(LULU))
 
     /** What the stored custom launch screen asks of the splash (null: none, or not in use). */
     data class Custom(val backdrop: String, val edge: Int?)
@@ -47,7 +48,7 @@ internal object LaunchThemes {
      * [dark]: the system is in dark mode now (the page colour follows it).
      */
     fun next(icon: String, custom: Custom?, dark: Boolean): String =
-        if (custom != null) plain(custom, dark) else forIcon(icon)
+        if (custom != null) plain(custom, dark) else forIcon(LULU)
 
     /** An icon-less splash on the colour nearest the custom picture's background. */
     fun plain(custom: Custom, dark: Boolean): String = when (custom.backdrop) {
@@ -65,7 +66,7 @@ internal object LaunchThemes {
     }
 
     /** Whether a launch drawn from [applied] shows [icon] in the splash. */
-    fun showsIcon(applied: String?, icon: String): Boolean = applied != null && applied == forIcon(icon)
+    fun showsIcon(applied: String?, icon: String): Boolean = applied != null && applied == forIcon(LULU)
 
     /** The background the splash of [applied] lays (ARGB), [dark] for the page colour. */
     fun background(applied: String?, dark: Boolean): Int = when (applied) {
@@ -127,7 +128,7 @@ internal object LaunchThemeSync {
     fun sync(activity: Activity) {
         if (Build.VERSION.SDK_INT < 33) return
         try {
-            val want = LaunchThemes.next(LauncherIconPlugin.current(activity), custom(activity), dark(activity))
+            val want = LaunchThemes.next(LaunchThemes.LULU, custom(activity), dark(activity))
             val prefs = activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             if (prefs.getString(KEY_APPLIED, null) == want) return
             activity.splashScreen.setSplashScreenTheme(styleOf(want))
@@ -142,11 +143,7 @@ internal object LaunchThemeSync {
     private fun styleOf(name: String): Int = when (name) {
         LaunchThemes.WHITE -> R.style.LaunchTheme_White
         LaunchThemes.BLACK -> R.style.LaunchTheme_Black
-        LaunchThemes.forIcon(LauncherIcons.MIST) -> R.style.LaunchTheme_Mist
-        LaunchThemes.forIcon(LauncherIcons.NIGHT) -> R.style.LaunchTheme_Night
-        LaunchThemes.forIcon(LauncherIcons.FROST) -> R.style.LaunchTheme_Frost
-        LaunchThemes.forIcon(LauncherIcons.INK) -> R.style.LaunchTheme_Ink
-        LaunchThemes.forIcon(LauncherIcons.LULU) -> R.style.LaunchTheme_Lulu
+        LaunchThemes.forIcon(LaunchThemes.LULU) -> R.style.LaunchTheme_Lulu
         // Back to the manifest's (blank).
         else -> Resources.ID_NULL
     }

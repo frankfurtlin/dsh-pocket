@@ -1,4 +1,4 @@
-// 设置 › 主题 › 桌面图标 › 图片快捷方式: the user's own picture as a home-screen shortcut
+// 设置 › 主题 › 图片快捷方式: the user's own picture as a home-screen shortcut
 // that opens the app (lib/state/icon_shortcut_state.dart says why it's a shortcut and not the
 // icon). Pick a picture, place it in the launcher's own icon shape, name it, add it.
 //
@@ -26,7 +26,6 @@ import '../../../l10n/l10n.dart';
 import '../../../launch/launch_import.dart' show edgeColour;
 import '../../../plugins/native/native_effects.dart';
 import '../../../plugins/native/native_file_platform.dart';
-import '../../../state/app_icon_state.dart';
 import '../../../state/android_features.dart' show operatingSystemProvider;
 import '../../../state/app_info.dart';
 import '../../../state/icon_shortcut_state.dart';
@@ -36,7 +35,6 @@ import '../../common/sheet_title_bar.dart';
 import '../../theme/app_icons.dart';
 import '../../theme/theme.dart';
 import '../settings_widgets.dart';
-import 'app_icon_picker.dart';
 
 /// The row under the launcher icons.
 class IconShortcutTile extends StatelessWidget {
@@ -242,7 +240,6 @@ class _IconShortcutSheetState extends ConsumerState<IconShortcutSheet> {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final colors = DshColors.of(context);
-    final mask = ref.watch(appIconProvider).value?.mask;
     final note = theme.textTheme.bodySmall?.copyWith(color: colors.textTertiary, height: 1.55);
     return SafeArea(
       top: false,
@@ -260,7 +257,7 @@ class _IconShortcutSheetState extends ConsumerState<IconShortcutSheet> {
                   LayoutBuilder(
                     builder: (context, constraints) {
                       _side = math.min(IconShortcutSheet.well, constraints.maxWidth);
-                      return Center(child: _well(context, mask));
+                      return Center(child: _well(context));
                     },
                   ),
                   const SizedBox(height: 8),
@@ -331,10 +328,10 @@ class _IconShortcutSheetState extends ConsumerState<IconShortcutSheet> {
     );
   }
 
-  Widget _well(BuildContext context, List<double>? mask) {
+  Widget _well(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final picture = _picture;
-    final shape = launcherMaskPath(mask, _side);
+    final shape = _shortcutShape(_side);
     return SizedBox.square(
       key: const ValueKey('shortcut-well'),
       dimension: _side,
@@ -442,3 +439,9 @@ Future<Uint8List> shortcutBitmap(ui.Image picture, Rect crop, Color fill) async 
     recording.dispose();
   }
 }
+
+
+/// The shortcut's shape: the rounded square the launcher gives it.
+Path _shortcutShape(double side) => RoundedSuperellipseBorder(
+      borderRadius: BorderRadius.circular(side * 0.32),
+    ).getOuterPath(Rect.fromLTWH(0, 0, side, side));

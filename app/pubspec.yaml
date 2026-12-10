@@ -20,7 +20,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # dsh-go: only the version name is kept here. `+1` is a placeholder: the
 # versionCode is the build minute, stamped by tooling/build-apk.sh (see
 # docs/release.md「构建号」). Don't bump it by hand.
-version: 1.7.3+40
+version: 1.7.4+41
 
 environment:
   sdk: ^3.13.4
@@ -144,6 +144,9 @@ flutter:
 
   assets:
     # Unicode 15.0 tables used by pet archive filename normalization.
+    # 噜噜 mark: the drawer lockup and the splash/about tile
+    # (docs/icons/lulu/gen_lulu_icons.py).
+    - assets/brand/
     - assets/licenses/unicode-15.0.txt
     - assets/licenses/jquery-3.7.1-LICENSE.txt
     - assets/licenses/lodash-4.17.21-LICENSE.txt
