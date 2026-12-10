@@ -82,5 +82,10 @@ jobs:
             app/logcat.txt
             app/shot-feed.png
             app/shot-scrolled.png
+            app/logcat-timeout.txt
+            app/dumpsys-activities.txt
+            app/resolve-activity.txt
+            app/packages.txt
+            app/boot.txt
             app/shot-reader.png
           if-no-files-found: ignore

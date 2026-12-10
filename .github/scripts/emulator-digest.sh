@@ -69,15 +69,29 @@ start_watchers() {
 }
 
 run_test() {
-  flutter test integration_test/digest_flow_test.dart -d emulator-5554 --reporter expanded \
+  # A hung flutter test must fail with evidence, not sit until the job timeout.
+  timeout 900 flutter test integration_test/digest_flow_test.dart -d emulator-5554 --reporter expanded \
     --no-uninstall 2>&1 | tee /tmp/digest-test.log
   return "${PIPESTATUS[0]}"
+}
+
+# Why a launch/test hang: what the system thinks the entry is, and what the app logged.
+dump_diagnostics() {
+  adb logcat -d -v time > logcat-timeout.txt 2>/dev/null || true
+  adb shell dumpsys activity activities > dumpsys-activities.txt 2>/dev/null || true
+  adb shell cmd package resolve-activity --brief top.frankfurtlin.dshfusion > resolve-activity.txt 2>/dev/null || true
+  adb shell pm list packages | grep dshfusion > packages.txt 2>/dev/null || true
+  adb shell getprop sys.boot_completed > boot.txt 2>/dev/null || true
 }
 
 start_watchers
 run_test
 status=$?
 stop_watchers
+if [ "$status" -eq 124 ]; then
+  echo "flutter test 超时 900s，收集诊断"
+  dump_diagnostics
+fi
 
 # 3. 兜底：万一 prebuild 没被认（或这轮又退回旧路径），按同样的办法复制一次再跑。
 if [ "$status" -ne 0 ] && grep -q "failed to produce an .apk file" /tmp/digest-test.log; then
