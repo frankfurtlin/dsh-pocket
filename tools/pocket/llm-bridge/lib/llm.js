@@ -19,6 +19,18 @@ import { CODES, PocketLlmError, modelFailure } from './errors.js'
 /** Stable, non-Session identity for provider-side request routing. */
 export const PSEUDO_SESSION_ID = randomUUID()
 
+/**
+ * Block types a thinking model may open around its answer.
+ *
+ * Reasoning is not the answer and must never be concatenated into it (the
+ * caller asks for one JSON document), but seeing one is normal on
+ * `deepseek-v4.1-flash`: the model opens a reasoning block, thinks, then opens
+ * the text block. Failing the call on that block made every summary in the
+ * digest pipeline fail (2026-12-04 → 12-10). Tool calls stay fatal — nobody
+ * offered tools, so a tool call means the prompt is wrong.
+ */
+const NON_ANSWER_BLOCK_TYPES = new Set(['reasoning'])
+
 function isTimeoutAbort(signal) {
   const reason = signal.reason
   return reason instanceof PocketLlmError && reason.code === CODES.TIMEOUT
@@ -87,7 +99,7 @@ export async function runModel(ctx, options) {
           if (typeof chunk.text === 'string') output += chunk.text
           break
         case 'block-start':
-          if (chunk.blockType !== 'text') {
+          if (chunk.blockType !== 'text' && !NON_ANSWER_BLOCK_TYPES.has(chunk.blockType)) {
             throw new PocketLlmError(
               CODES.NON_TEXT,
               `model started a non-text block (${String(chunk.blockType)})`,
@@ -96,7 +108,8 @@ export async function runModel(ctx, options) {
           }
           break
         case 'block-end':
-          if (chunk.block !== null && typeof chunk.block === 'object' && chunk.block.type !== 'text') {
+          if (chunk.block !== null && typeof chunk.block === 'object'
+              && chunk.block.type !== 'text' && !NON_ANSWER_BLOCK_TYPES.has(chunk.block.type)) {
             throw new PocketLlmError(
               CODES.NON_TEXT,
               `model produced a non-text block (${String(chunk.block.type)})`,

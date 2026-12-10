@@ -8,6 +8,8 @@ host's already-configured provider route.
   `deepseek-v4.1-flash` by default)
 - one-shot: no Session, no Agent history, no tools, no DSH write
 - methods: `info`, `complete`
+- **thinking is not the answer**: a `reasoning` block is skipped (its tokens still
+  count against `maxOutputTokens`), a tool call is still fatal
 - **no prompt and no answer parsing**: the caller owns the prompt, the expected
   JSON shape and every validation rule, so content changes never require a DSH
   restart

@@ -159,9 +159,18 @@ SUMMARY_CACHE_FILE = os.path.join(STATE_DIR, 'summary.json')
 SUMMARY_TTL_DAYS = 7
 SUMMARY_CACHE_MAX = 500      # 缓存条数上限，超了丢最旧的
 SUMMARY_TIMEOUT = 130        # 单次 HTTP 请求上限（秒）：桥的整次预算 120s
-SUMMARY_BUDGET = 420         # 整批摘要的时间预算（秒），超了不再发新请求
-SUMMARY_MAX_OUTPUT_TOKENS = 4096
-# summary-v3 的口径（2026-12-02）：提示词、JSON 解析、字数预算都在本文件，
+SUMMARY_BUDGET = 1800        # 整批摘要的时间预算（秒）：思考型模型单条约 45-90s，
+                             # 12 条要十几分钟；cron 每 6 小时一次，跑得完。
+# 输出上限必须把「思考」算进去：deepseek-v4.1-flash 是思考型模型，4096 会被
+# reasoning 吃光（`pocket-llm/truncated`，2026-12-10 回填时实测）。摘要 + 全文提炼
+# 本身约 1500-2000 token，留足思考余量给 12000；桥的请求上限是 128000。
+SUMMARY_MAX_OUTPUT_TOKENS = 12000
+# 单条 prompt 的上限：主机桥（dsh-pocket-llm）默认 maxChars=20000，超过就是
+# `pocket-llm/too-long`，整条摘要白跑（2026-12-04～10 有一半失败是这个）。
+# 留 2000 字余量给重试时的修复指令。
+SUMMARY_INPUT_MAX = 18000
+# summary-v3 的口径（2026-12-02；2026-12-10 起加中文强制，版本号 summary-v3-zh）：
+# 提示词、JSON 解析、字数预算都在本文件，
 # 主机侧只负责凭据与路由；改这些数字不再需要重启 DSH。
 SUMMARY_TLDR_MAX = 500       # tldr 字数上限（提示词与解析同一口径）
 SUMMARY_POINT_MIN = 20       # 每条要点字数下限
@@ -171,7 +180,7 @@ SUMMARY_POINTS_MAX = 5
 SUMMARY_POINT_LIMIT = 66     # 解析容忍度：60 的基础上留 10% 余量
 SUMMARY_DEFAULTS = {
     'enabled': True,
-    'prompt_version': 'summary-v3',
+    'prompt_version': 'summary-v3-zh',   # 2026-12-10 起强制中文；换版本号让旧缓存失效
     'max_items': 12,
     'model': 'deepseek-v4.1-flash',    # 与 profile 里 pocket-llm 行的 model 保持一致（漂移时告警）
 }
@@ -199,8 +208,10 @@ DSH_BASE_URL = os.environ.get('POCKET_DSH_URL', 'http://127.0.0.1:3080')
 DSH_UNIT = os.environ.get('POCKET_DSH_UNIT', 'deepseek-harness.service')
 
 HISTORY_DIR = 'history'
-HISTORY_KEEP_DAYS = 30
-HISTORY_MAX_BATCHES = 240
+# 2026-12-10：历史不再按天删。用户要求「保留所有推送」——App 的消息页直接往下滑
+# 就是全部历史，翻得到就说明服务端还在。HISTORY_MAX_BATCHES 只是防呆上限
+# （每 6 小时一批 ≈ 4 批/天，20000 批 ≈ 13 年），正常情况下永远碰不到。
+HISTORY_MAX_BATCHES = 20000
 
 # 市场报告：既有日报管线只把 HTML 留在这些根目录下（用 POCKET_MARKET_REPORTS 覆盖，
 # 冒号分隔多个根）。2026-11-25 起报告改为直接 POST 进 dsh-kb，本地可能一份都没有——
@@ -1461,7 +1472,8 @@ def write_history(base: str, payload: dict) -> str:
 
     - 文件名就是批次 id：`YYYYMMDD-HHMM`（用 generatedAt，同一分钟重跑覆盖同一批）
     - index.json：`{schema, generatedAt, batches:[{id, at, count, titles}]}`，最新在前
-    - 只留 HISTORY_KEEP_DAYS 天、最多 HISTORY_MAX_BATCHES 条；旧文件一起删
+    - 不按时间删：历史长期保留（App 的消息页一路滑到底就是它们），只留一个防呆上限
+      [HISTORY_MAX_BATCHES]
     - 没有任何条目的一轮不留档：历史里不该出现「0 条」的空批次
     """
     items = payload.get('items') or []
@@ -1505,11 +1517,9 @@ def write_history(base: str, payload: dict) -> str:
     batches.append(entry)
     batches.sort(key=lambda b: str(b.get('id') or ''), reverse=True)
 
-    cutoff = (now() - timedelta(days=HISTORY_KEEP_DAYS)).strftime('%Y%m%d')
-    kept = [b for b in batches if str(b.get('id') or '')[:8] >= cutoff][:HISTORY_MAX_BATCHES]
-    for stale in batches:
-        if stale in kept:
-            continue
+    # 不按时间删：历史要留全。上限只是防呆，撞到时删最旧的（列表已按 id 倒序）。
+    kept = batches[:HISTORY_MAX_BATCHES]
+    for stale in batches[HISTORY_MAX_BATCHES:]:
         try:
             os.remove(os.path.join(hist_dir, f"{stale.get('id')}.json"))
         except OSError:
@@ -2012,7 +2022,8 @@ def build_summary_system_prompt(target_language: str = 'zh') -> str:
         '   p 要保留原文里的具体数字、百分比、金额、模型名、公司名、数据集名、版本号、日期，一条事实一句；',
         '   信息不够就写短一点、宁可 3 段也不凑数；绝对不要编造输入里没有的数字、结论或引述。',
         '6. 纯文本：不要 Markdown 语法（**、#、-、表格、代码块），不要 emoji，不要客套话和形容词堆砌。',
-        '7. 专有名词保留原文写法（如 GPT-5、Claude Code、SWE-bench），其余一律用中文。',
+                '7. 全部内容用简体中文：tldr、points、why、detail 的 h 与 p 都不许整句英文；'
+        '专有名词保留原文写法（如 GPT-5、Claude Code、SWE-bench），其余一律用中文。',
     ])
 
 
@@ -2025,12 +2036,28 @@ def build_summary_repair(with_detail: bool = True) -> str:
         f'这次只输出一个 JSON 对象本身，字段为 tldr（字符串）、points（字符串数组，{SUMMARY_POINTS_MIN}-{SUMMARY_POINTS_MAX} 条）、why（字符串）'
         f'{detail}，不要代码块与解释。\n'
         f'tldr 不超过 {SUMMARY_TLDR_MAX} 个字；每条要点 {SUMMARY_POINT_MIN}-{SUMMARY_POINT_MAX} 个字。'
-        '两者都必须是完整短句，保留原文的具体数字与专有名词。'
+        '两者都必须是完整短句，保留原文的具体数字与专有名词。\n'
+        '全部字段（tldr、points、why、detail 的 h 与 p）必须用简体中文；'
+        '只有专有名词、模型名、版本号、代码与数据集名保留原文，不要整句英文。'
     )
     if with_detail:
         text += (f'\ndetail.sections 每段 p 是 {DETAIL_SECTION_MIN}-{DETAIL_SECTION_MAX} 个字的完整段落，'
                  f'h 不超过 {DETAIL_HEADING_MAX} 个字，全部段落合计 {DETAIL_TOTAL_MIN}-{DETAIL_TOTAL_MAX} 个字。')
     return text
+
+
+def _clip_prompt(text: str, limit: int = SUMMARY_INPUT_MAX) -> str:
+    """把一条 prompt 压到主机桥的 maxChars 以内；截断处留一句说明。
+
+    原文抓满 20000 字时，标题 + 原文 + 摘要 + 修复指令会超过桥的 20000 字上限，
+    整条被拒（`pocket-llm/too-long`，重试也一样）。宁肯少给模型几百字，也不要
+    让一条摘要白跑。
+    """
+    value = str(text or '')
+    if len(value) <= limit:
+        return value
+    note = '\n\n（原文过长，以上为截断后的内容；请只依据已给出的文字写摘要与提炼。）'
+    return _clip_at_boundary(value, limit - len(note), limit // 3) + note
 
 
 def build_summary_messages(title: str, text: str, body: str = '', repair: bool = False) -> str:
@@ -2086,6 +2113,33 @@ def _clip_at_boundary(text: str, limit: int, min_chars: int = SUMMARY_POINT_MIN)
     return text[:limit].strip()
 
 
+# 摘要与全文提炼必须出中文（用户口径：AI 摘要、AI 全文提炼都要是中文）。
+# 判据刻意宽松：模型名/数据集名/数字占掉的字符不算「英文」——一句话里只要有一个
+# 汉字（「与」「和」也算）就认；一个汉字都没有、又长到像一句话的，才判成整句英文。
+SUMMARY_CJK_MIN_CHARS = 1
+SUMMARY_LATIN_MIN_CHARS = 12
+
+
+def cjk_chars(text: str) -> int:
+    return sum(1 for char in str(text or '') if '\u4e00' <= char <= '\u9fff')
+
+
+def latin_chars(text: str) -> int:
+    return sum(1 for char in str(text or '') if char.isascii() and char.isalpha())
+
+
+def is_chinese(text: str) -> bool:
+    """够不够「中文」：至少有一个汉字，或者是短到不像句子的片段。
+
+    反例（该重试）：「OpenAI releases GPT-6 with faster inference」；
+    正例：「Claude Opus 4.5 发布，SWE-bench 得分 80.9%」。
+    """
+    value = str(text or '')
+    if cjk_chars(value) >= SUMMARY_CJK_MIN_CHARS:
+        return True
+    return latin_chars(value) < SUMMARY_LATIN_MIN_CHARS
+
+
 def _clip_chars(text: str, limit: int) -> str:
     """按上限截断，尽量落在自然边界（tldr 用）。"""
     return _clip_at_boundary(text, limit, limit // 3)
@@ -2132,6 +2186,10 @@ def parse_summary_answer(raw: str, cfg: dict | None = None, basis: str | None = 
     tldr = _plain_text(value.get('tldr'))
     if not tldr:
         raise SummaryPayloadError('summary has no tldr', 'tldr')
+    if strict and not is_chinese(tldr):
+        raise SummaryPayloadError(
+            f'summary tldr is not Chinese (cjk chars {cjk_chars(tldr)}); '
+            'write every field in Simplified Chinese', 'tldr')
     if strict and len(tldr) > SUMMARY_TLDR_MAX:
         raise SummaryPayloadError(
             f'summary tldr has {len(tldr)} characters; the limit is {SUMMARY_TLDR_MAX}',
@@ -2153,13 +2211,19 @@ def parse_summary_answer(raw: str, cfg: dict | None = None, basis: str | None = 
                 continue
         expanded.append(point)
     points = [_clip_point(point) for point in expanded[:SUMMARY_POINTS_MAX]]
+    if strict and any(not is_chinese(point) for point in points):
+        raise SummaryPayloadError('summary has a point that is not Chinese', 'points')
     if len(points) < SUMMARY_POINTS_MIN:
         raise SummaryPayloadError(
             f'summary has {len(points)} usable point(s); {SUMMARY_POINTS_MIN} are required', 'points')
     why = _plain_text(value.get('why'))
     if not why:
         raise SummaryPayloadError('summary has no why', 'why')
+    if strict and not is_chinese(why):
+        raise SummaryPayloadError('summary why is not Chinese', 'why')
     detail = validate_detail(value.get('detail'), cfg, basis=basis)
+    if strict and detail is not None and any(not is_chinese(section['p']) for section in detail['sections']):
+        raise SummaryPayloadError('summary detail has a section that is not Chinese', 'detail')
     if detail is None and require_detail:
         raise SummaryPayloadError('summary has no usable detail block', 'detail')
     return {
@@ -3105,7 +3169,1258 @@ def generate_summaries(items: list[dict], cfg: dict | None = None, client: Summa
         parse_rounds = 0
         last_error = None
         for _call_round in range(2):
-            user_text = build_summary_messages(title, text, body or '', repair=parse_rounds > 0)
+            user_text = _clip_prompt(build_summary_messages(title, text, body or '', repair=parse_rounds > 0))
+            messages = [{'role': 'user', 'content': [{'type': 'text', 'text': user_text}]}]
+            stats['model_calls'] += 1
+            try:
+                value = channel.complete(system, messages)
+            except SummaryError as exc:
+                print(f'[warn] [summary] 调用失败 id={item.get("id")}：{exc}'
+                      f'{"（重试一次）" if _call_round == 0 else ""}', file=sys.stderr)
+                continue
+            raw = value.get('text') if isinstance(value, dict) else None
+            if not isinstance(raw, str) or not raw.strip():
+                last_error = '返回值不是可用摘要（空回答）'
+                print(f'[warn] [summary] 返回值不可用 id={item.get("id")}（重试一次）',
+                      file=sys.stderr)
+                parse_rounds += 1
+                continue
+            try:
+                parsed = parse_summary_answer(raw, cfg, basis=basis,
+                                              strict=(parse_rounds == 0),
+                                              require_detail=(parse_rounds == 0 and dspec['enabled']))
+                break
+            except SummaryPayloadError as exc:
+                last_error = exc
+                if parse_rounds == 0:
+                    print(f'[warn] [summary] 返回值不可用 id={item.get("id")}（重试一次）：{exc}',
+                          file=sys.stderr)
+                parse_rounds += 1
+        if parsed is None:
+            stats['failed'] += 1
+            reason = (f'返回值不是可用摘要（{last_error}）'
+                      if isinstance(last_error, SummaryPayloadError) else '模型调用失败或返回空')
+            print(f'[warn] [summary] 生成失败 id={item.get("id")}：{reason}', file=sys.stderr)
+            continue
+        stamp = now().isoformat()
+        item['aiSummary'] = ai_summary_payload(
+            {'tldr': parsed['tldr'], 'points': parsed['points'], 'why': parsed['why']}, model, stamp)
+        cache[key] = {'at': stamp, 'model': model, 'summary': {
+            'tldr': parsed['tldr'], 'points': parsed['points'], 'why': parsed['why']}}
+        if dspec['enabled']:
+            detail = parsed.get('detail')
+            if detail is None:
+                stats['detail_failed'] += 1
+                print(f'[warn] [detail] 提炼不合格 id={item.get("id")}（basis={basis}）',
+                      file=sys.stderr)
+            else:
+                item['aiDetail'] = detail
+                cache[key]['detail'] = detail
+                stats['detail_generated'] += 1
+        stats['generated'] += 1
+
+    stats['elapsed'] = time.time() - started
+    if stats['generated'] or stats['cached']:
+        try:
+            save_summary_cache(cache)
+        except OSError as exc:
+            print(f'[warn] [summary] 缓存写入失败：{type(exc).__name__}', file=sys.stderr)
+    print(f"[summary] 生成 {stats['generated']} 条 / 命中缓存 {stats['cached']} 条 / "
+          f"失败 {stats['failed']} 条 / 模型调用 {stats['model_calls']} 次 / "
+          f"耗时 {stats['elapsed']:.1f} s", file=sys.stderr)
+    if dspec['enabled']:
+        print(f"[detail] 抓取 ok/fail {stats['fetch_ok']}/{stats['fetch_total']} · "
+              f"生成 {stats['detail_generated']} · 缓存 {stats['detail_cached']} · "
+              f"失败 {stats['detail_failed']} · 耗时 {stats['elapsed']:.1f} s", file=sys.stderr)
+    return stats
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description='生成兴趣摘要 digest.json')
+    parser.add_argument('--dry-run', action='store_true',
+                        help='只抓取、打分、打印排序；不写 digest.json / history / state')
+    args = parser.parse_args(argv)
+
+    cfg = load_config()
+    items, sources = collect_items(cfg)
+
+    # R3：抓取时算的 score 只用于第一道过滤（0 分不入候选）；这里用「历史 + 本批」
+    # 语料补 IDF、扣负向词，重算最终相关性。扣到 0 的条目等同不相关，先剔掉再排序。
+    hist_titles = history_titles()
+    score_stats = rescore_items(items, cfg, hist_titles)
+    items, negative_dropped = drop_irrelevant(items)
+    _log_idf(score_stats)
+    _log_negative(score_stats)
+    if negative_dropped:
+        dropped_ids = ', '.join(str(it.get('id')) for it in negative_dropped[:5])
+        print(f'[neg] 相关性扣到 0，剔出候选 {len(negative_dropped)} 条：{dropped_ids}'
+              f'{" …" if len(negative_dropped) > 5 else ""}', file=sys.stderr)
+
+    # 源权重、新鲜度、三项归一化与加权 rank；stats 只用于日志。
+    rank_stats: dict = {}
+    rank_items(items, cfg, stats=rank_stats)
+    _log_rank(rank_stats)
+    age = age_stats(items)
+    if age.get('n'):
+        print(f"[info] 候选 age 分布（小时，n={age['n']}）: "
+              f"min={age['min']} median={age['median']} max={age['max']}", file=sys.stderr)
+    else:
+        print('[warn] 候选没有可解析的 publishedAt，age 分布无法计算', file=sys.stderr)
+    print('[info] ' + _dist_line('候选新鲜度', [float(it.get('freshness') or 0) for it in items]),
+          file=sys.stderr)
+
+    for item in items:
+        item['why'] = build_why(item, cfg)
+        item['section'] = section_for(item, cfg)
+
+    seen, unique = set(), []
+    for it in sorted(items, key=_sort_key):
+        if it['id'] in seen:
+            continue
+        seen.add(it['id'])
+        unique.append(it)
+
+    # R2：先按标题词集/2-gram、再按 simhash 把同一事件的多条合并成一条。
+    # R4：比例阈值按语言/来源类型分档，所以要把 cfg 传下去（dedup_threshold）。
+    unique, groups = dedup_titles(unique, cfg)
+    for group in groups:
+        print(f"[dedup] via={group['via']} keep={group['keep']} "
+              f"alsoIn={len(group['also'])} merged={group['also']} "
+              f"sources={len(group['sources'])}", file=sys.stderr)
+
+    # 跨批次去重：7 天内推过的 id 直接剔掉；同事件换了新 id 的用 simhash 兜住。
+    # 剔完再按源配比和条数截断，否则老条目会一直占满名额，新内容永远挤不进来。
+    merged_count = len(unique)
+    merged_total = merged_count + sum(len(g['also']) for g in groups)
+    state = prune_state(load_state())
+    unique, cross_hits = cross_batch_hashes(unique, state)
+    for hit in cross_hits:
+        print(f"[info] 跨批次同事件跳过 {hit['id']}（simhash ≥ {SIMHASH_THRESHOLD}，"
+              f"已在 {hit['same_as']} 推过）", file=sys.stderr)
+    picked = pick_fresh(unique, state, cfg)
+
+    if args.dry_run:
+        generate_summaries(picked, cfg, dry_run=True)
+        _print_sources(sources)
+        print(f'[dry-run] 候选 {len(items)} 条 → id 去重后 {merged_total} 条'
+              f' → 同事件合并后 {merged_count} 条（跨批次再剔 {len(cross_hits)} 条）'
+              f' → 按已推送/配额两轮筛后 {len(picked)} 条；'
+              f'未写 digest.json / history / state')
+        print('[info] ' + _dist_line('入选新鲜度', [float(it.get('freshness') or 0) for it in picked]))
+        _print_preview(picked)
+        _print_distribution(picked, cfg)
+        return 0
+
+    secret_path = _secret_dir()
+    target = os.path.join(PUBLISH_ROOT, secret_path, 'digest.json')
+    if not picked:
+        # 上游抖动/被限流时不要用空列表覆盖已有内容——用户看到的是「上一批」而不是白板。
+        prev = 0
+        try:
+            with open(target, encoding='utf-8') as f:
+                prev = len(json.load(f).get('items') or [])
+        except Exception:
+            pass
+        if unique:
+            reason = f'本轮无新条目（{len(unique)} 条候选都在 {STATE_KEEP_DAYS} 天内推过）'
+        else:
+            reason = '上游本轮 0 条'
+        if prev:
+            print(f'[warn] {reason}，保留上一份 {prev} 条（{target} 未改动）', file=sys.stderr)
+        else:
+            print(f'[warn] {reason}且无历史内容，仍写入空清单', file=sys.stderr)
+            _write_atomic(target, {
+                'schema': 1,
+                'generatedAt': now().isoformat(),
+                'items': [],
+                'sources': sources,
+                'topics': [t['label'] for t in cfg['topics']],
+            })
+        save_state(state)                 # 没新条目也要落一次：把过期条目清掉
+        return 0
+
+    # AI 中文摘要：只给最终入选的条目补 aiSummary；任何一条失败都不影响整批。
+    # 这里再兜一层：摘要阶段自己出意外（配置/通道/未知异常）也不能拖垮发布。
+    try:
+        generate_summaries(picked, cfg)
+    except Exception as exc:  # noqa: BLE001 - 摘要永远不是发布的必要条件
+        print(f'[warn] [summary] 摘要阶段异常，本轮按无摘要发布：{type(exc).__name__}: {exc}',
+              file=sys.stderr)
+
+    # 延伸阅读：不调外部搜索，只在本批 + 最近 30 批 history 里按实体交集挑；
+    # 出意外就当没有 related，不影响 aiSummary/aiDetail 与整批发布。
+    try:
+        attach_related(picked, cfg)
+    except Exception as exc:  # noqa: BLE001 - 同上，related 不是发布的必要条件
+        print(f'[warn] [related] 延伸阅读异常，本轮不写 related：{type(exc).__name__}: {exc}',
+              file=sys.stderr)
+
+    payload = {
+        'schema': 1,
+        'generatedAt': now().isoformat(),
+        'items': picked,
+        'sources': sources,
+        'topics': [t['label'] for t in cfg['topics']],
+    }
+    _write_atomic(target, payload)
+    index_path = write_history(os.path.dirname(target), payload)
+    stamped = payload['generatedAt']
+    for it in picked:
+        state[it['id']] = stamped
+    add_hashes(state, picked, stamped)
+    save_state(state)
+    print(f'{len(picked)} 条 → {target}')
+    _print_sources(sources)
+    if index_path:
+        print(f'历史 {HISTORY_DIR}/ ← {index_path}')
+    return 0
+
+
+def _secret_dir() -> str:
+    """不可枚举的路径：只在本地配置里出现一次，公网无法猜。"""
+    path = _secret_path()
+    if path:
+        return path
+    path = ''.join(random.choice(string.ascii_lowercase + string.digits) for _ in range(20))
+    cfg_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'publish.json')
+    with open(cfg_path, 'w', encoding='utf-8') as f:
+        json.dump({'path': path}, f)
+    os.chmod(cfg_path, 0o600)
+    return path
+
+
+if __name__ == '__main__':
+    sys.exit(main())
+def _clip_chars(text: str, limit: int) -> str:
+    """按上限截断，尽量落在自然边界（tldr 用）。"""
+    return _clip_at_boundary(text, limit, limit // 3)
+
+
+def _clip_point(text: str, limit: int = SUMMARY_POINT_LIMIT) -> str:
+    """按解析上限截断一条要点。"""
+    return _clip_at_boundary(text, limit, SUMMARY_POINT_MIN)
+
+
+def _split_point(value: str, limit: int = SUMMARY_POINT_LIMIT,
+                 min_chars: int = SUMMARY_POINT_MIN) -> list[str] | None:
+    """超长要点在分句处拆成两条完整短句；拆不出就返回 None。"""
+    chars = list(value)
+    if len(chars) <= limit:
+        return None
+    for at in range(min(limit, len(chars) - 2), min_chars - 1, -1):
+        if chars[at] not in _CUT_CLAUSE:
+            continue
+        head = ''.join(chars[:at]).strip()
+        tail = ''.join(chars[at + 1:]).strip()
+        if len(head) >= min_chars and len(tail) >= min_chars:
+            return [head, tail]
+    return None
+
+
+def _clean_point(value) -> str:
+    """清洗一条要点：去 Markdown/列表符号/emoji，过滤碎片。"""
+    if not isinstance(value, str):
+        return ''
+    text = re.sub(r'^\s*(?:[-*•·]|\d{1,2}[.、)])\s*', '', _plain_text(value)).strip()
+    return '' if len(text) < _POINT_JUNK_CHARS else text
+
+
+def parse_summary_answer(raw: str, cfg: dict | None = None, basis: str | None = None,
+                         strict: bool = True, require_detail: bool = False) -> dict:
+    """解析并归一化一次模型回答；不合格抛 SummaryPayloadError。
+
+    strict（第一次尝试）：tldr 超过 SUMMARY_TLDR_MAX 直接判失败，交给重试；
+    require_detail：detail 不可用时同样判失败。最后一次尝试用宽松模式：
+    tldr 按边界截断，detail 不合格就只丢 detail，不丢整条摘要。
+    """
+    value = _extract_json_object(raw)
+    tldr = _plain_text(value.get('tldr'))
+    if not tldr:
+        raise SummaryPayloadError('summary has no tldr', 'tldr')
+    if strict and not is_chinese(tldr):
+        raise SummaryPayloadError(
+            f'summary tldr is not Chinese (cjk chars {cjk_chars(tldr)}); '
+            'write every field in Simplified Chinese', 'tldr')
+    if strict and len(tldr) > SUMMARY_TLDR_MAX:
+        raise SummaryPayloadError(
+            f'summary tldr has {len(tldr)} characters; the limit is {SUMMARY_TLDR_MAX}',
+            'tldr', chars=len(tldr))
+    raw_points = value.get('points') if isinstance(value.get('points'), list) else []
+    cleaned = []
+    for entry in raw_points:
+        point = _clean_point(entry)
+        if point:
+            cleaned.append(point)
+        if len(cleaned) >= SUMMARY_POINTS_MAX:
+            break
+    expanded: list[str] = []
+    for point in cleaned:
+        if len(point) > SUMMARY_POINT_LIMIT and len(expanded) + 2 <= SUMMARY_POINTS_MAX:
+            split = _split_point(point)
+            if split is not None:
+                expanded.extend(split)
+                continue
+        expanded.append(point)
+    points = [_clip_point(point) for point in expanded[:SUMMARY_POINTS_MAX]]
+    if strict and any(not is_chinese(point) for point in points):
+        raise SummaryPayloadError('summary has a point that is not Chinese', 'points')
+    if len(points) < SUMMARY_POINTS_MIN:
+        raise SummaryPayloadError(
+            f'summary has {len(points)} usable point(s); {SUMMARY_POINTS_MIN} are required', 'points')
+    why = _plain_text(value.get('why'))
+    if not why:
+        raise SummaryPayloadError('summary has no why', 'why')
+    if strict and not is_chinese(why):
+        raise SummaryPayloadError('summary why is not Chinese', 'why')
+    detail = validate_detail(value.get('detail'), cfg, basis=basis)
+    if strict and detail is not None and any(not is_chinese(section['p']) for section in detail['sections']):
+        raise SummaryPayloadError('summary detail has a section that is not Chinese', 'detail')
+    if detail is None and require_detail:
+        raise SummaryPayloadError('summary has no usable detail block', 'detail')
+    return {
+        'tldr': _clip_chars(tldr, SUMMARY_TLDR_MAX),
+        'points': points,
+        'why': why,
+        'detail': detail,
+    }
+
+
+class SummaryChannel:
+    """本机 DSH 的 pocketLlm 通用模型桥（token → cookie → /api）。
+
+    认证流程只发生在这一处：journal 里最新 token 换 /connect 的会话 cookie，
+    401/403 时丢掉旧 cookie、重新取一次 token 再试一次，仍失败才抛 SummaryError。
+    token 与 cookie 只留在内存里，日志最多打印 cookie 长度。
+    """
+
+    def __init__(self, base_url: str | None = None, unit: str | None = None,
+                 token: str | None = None, timeout: int = SUMMARY_TIMEOUT):
+        self.base_url = (base_url or DSH_BASE_URL).rstrip('/')
+        self.unit = unit or DSH_UNIT
+        self._token = token or os.environ.get('POCKET_DSH_TOKEN') or None
+        self._cookie: str | None = None
+        self.timeout = timeout
+        self.calls = 0
+        self.refreshes = 0
+
+    def _launch_token(self) -> str:
+        if self._token:
+            return self._token
+        done = None
+        for executable in ('journalctl', '/usr/bin/journalctl'):   # cron 的 PATH 可能很窄
+            try:
+                done = subprocess.run([executable, '-u', self.unit, '--no-pager', '-n', '2000'],
+                                      capture_output=True, text=True, timeout=20)
+                break
+            except FileNotFoundError:
+                continue
+            except (OSError, subprocess.SubprocessError) as exc:
+                raise SummaryError(f'journalctl 不可用（{type(exc).__name__}）') from None
+        if done is None:
+            raise SummaryError('找不到 journalctl')
+        found = re.findall(r'dsh web: https?://[^\s]*[?&]token=([^\s&"]+)', done.stdout or '')
+        if not found:
+            raise SummaryError(f'journal 里没有 {self.unit} 的 dsh web token 行')
+        self._token = found[-1]
+        return self._token
+
+    def _refresh_cookie(self) -> None:
+        token = self._launch_token()
+        url = f'{self.base_url}/connect?token={urllib.parse.quote(token)}&interactions=none'
+        opener = urllib.request.build_opener(_NoRedirect)
+        try:
+            with opener.open(url, timeout=15) as response:
+                status, headers = response.status, response.headers
+        except urllib.error.HTTPError as error:
+            status, headers = error.code, error.headers
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            raise SummaryError(f'/connect 连接失败（{type(exc).__name__}）') from None
+        if status not in (200, 302):
+            raise SummaryError(f'/connect HTTP {status}')
+        pairs = [value.split(';', 1)[0].strip()
+                 for value in (headers.get_all('Set-Cookie') or []) if '=' in value]
+        if not pairs:
+            raise SummaryError('/connect 没有返回会话 cookie')
+        self._cookie = '; '.join(pairs)
+        self.refreshes += 1
+        print(f'[summary] 已取得 cookie（len={len(self._cookie)}）', file=sys.stderr)
+
+    def call(self, method: str, args: dict) -> object:
+        """调用一个 Remote 方法；401/403 自动刷新 cookie 并重试一次。"""
+        for attempt in (0, 1):
+            if self._cookie is None:
+                self._refresh_cookie()
+            try:
+                return self._post(method, args)
+            except _Unauthorized:
+                if attempt == 1:
+                    raise SummaryError('鉴权失败（401/403），刷新 cookie 后仍失败') from None
+                self._cookie = None
+        raise SummaryError('鉴权失败（401/403）')
+
+    def info(self) -> dict:
+        """桥的可用性、路由与限额。"""
+        value = self.call('info', {})
+        return value if isinstance(value, dict) else {}
+
+    def complete(self, system: str, messages: list[dict],
+                 max_output_tokens: int | None = SUMMARY_MAX_OUTPUT_TOKENS) -> dict:
+        """一次模型调用：系统指令 + 消息 → {text, usage, finish}。"""
+        args = {'system': system, 'messages': messages}
+        if max_output_tokens is not None:
+            args['maxOutputTokens'] = max_output_tokens
+        value = self.call('complete', args)
+        return value if isinstance(value, dict) else {}
+
+    def _post(self, method: str, args: dict) -> object:
+        body = {'type': 'client-request', 'rpcId': str(uuid.uuid4()),
+                'method': f'pocketLlm/{method}', 'payload': {'args': args}}
+        request = urllib.request.Request(
+            f'{self.base_url}/api/pocketLlm/{method}',
+            data=json.dumps(body, ensure_ascii=False).encode('utf-8'),
+            headers={'content-type': 'application/json', 'cookie': self._cookie or ''},
+            method='POST',
+        )
+        self.calls += 1
+        try:
+            with urllib.request.urlopen(request, timeout=self.timeout) as response:
+                raw = response.read().decode('utf-8')
+        except urllib.error.HTTPError as error:
+            if error.code in (401, 403):
+                raise _Unauthorized() from None
+            raise SummaryError(f'{method} HTTP {error.code}') from None
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            raise SummaryError(f'{method} 请求失败（{type(exc).__name__}）') from None
+        try:
+            payload = json.loads(raw)
+        except json.JSONDecodeError:
+            raise SummaryError(f'{method} 响应不是 JSON') from None
+        result = payload.get('result') if isinstance(payload, dict) else None
+        if not isinstance(result, dict):
+            raise SummaryError(f'{method} 响应缺少 result')
+        if result.get('ok') is True:
+            return result.get('value')
+        error = result.get('error') if isinstance(result.get('error'), dict) else {}
+        raise SummaryError(f"{method} 失败：{error.get('code') or 'unknown'} {error.get('message') or ''}".strip())
+
+
+def _bridge_info(client: SummaryChannel | None, configured: str) -> str:
+    """优先用桥自报的模型（info.model），拿不到再用 interests.json 的配置值。"""
+    if client is None:
+        return configured
+    try:
+        info = client.info()
+    except SummaryError as exc:
+        print(f'[warn] [summary] 主机模型桥不可用：{exc}', file=sys.stderr)
+        raise
+    if info.get('available') is not True:
+        raise SummaryError(f"主机模型桥不可用（{info.get('reason') or 'unknown'}）")
+    live = info.get('model')
+    if isinstance(live, str) and live.strip():
+        if live != configured:
+            print(f'[warn] [summary] interests.json 的 summary.model={configured} 与主机实际模型 {live} 不一致，按主机模型记录',
+                  file=sys.stderr)
+        return live.strip()
+    return configured
+
+
+# ── 原文抓取（标准库 urllib + html.parser）──────────────────────────────────────
+# 只为「全文提炼」服务：拿到多少算多少，失败静默返回 None，由调用方降级成
+# basis=summary，绝不因为一个站点反爬就把整条流水线拖停。
+class _ArticleParser(HTMLParser):
+    """把 HTML 按块聚合成纯文本：丢掉脚本/样式/导航/页眉页脚/侧栏/表单。
+
+    块级标签（p/div/h1/li/br/…）结束就落一段，段内空白压成一个空格；整页重复的
+    块（页脚免责声明、面包屑）只保留第一次出现。宁可少几段，也不要导航菜单进正文。
+    """
+
+    SKIP = frozenset({'script', 'style', 'noscript', 'nav', 'header', 'footer', 'aside',
+                      'form', 'svg', 'iframe', 'canvas', 'template', 'button', 'select'})
+    BLOCK = frozenset({'p', 'div', 'section', 'article', 'main', 'li', 'br', 'h1', 'h2', 'h3',
+                       'h4', 'h5', 'h6', 'blockquote', 'pre', 'td', 'th', 'tr', 'ul', 'ol',
+                       'dd', 'dt', 'figcaption', 'hr', 'table'})
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self._skip = 0
+        self._buf: list[str] = []
+        self._blocks: list[str] = []
+
+    def handle_starttag(self, tag, attrs):        # noqa: D102 - HTMLParser 协议
+        tag = tag.lower()
+        if tag in self.SKIP:
+            self._skip += 1
+        elif tag in self.BLOCK:
+            self._flush()
+
+    def handle_startendtag(self, tag, attrs):     # noqa: D102 - <br/>、<img/>
+        if tag.lower() in self.BLOCK:
+            self._flush()
+
+    def handle_endtag(self, tag):                 # noqa: D102
+        tag = tag.lower()
+        if tag in self.SKIP:
+            if self._skip:
+                self._skip -= 1
+        elif tag in self.BLOCK:
+            self._flush()
+
+    def handle_data(self, data):                  # noqa: D102
+        if self._skip or not data.strip():
+            return
+        self._buf.append(data)
+
+    def _flush(self) -> None:
+        if not self._buf:
+            return
+        text = ' '.join(''.join(self._buf).split())
+        self._buf = []
+        if text:
+            self._blocks.append(text)
+
+    def text(self) -> str:
+        """落最后一段、去重后按换行拼接。"""
+        self._flush()
+        seen, out = set(), []
+        for block in self._blocks:
+            if len(block) < 2 or block in seen:
+                continue
+            seen.add(block)
+            out.append(block)
+        return '\n'.join(out)
+
+
+def _charset_of(content_type: str, head: bytes) -> str:
+    """从 Content-Type 或 <meta charset> 猜编码；猜不到按 UTF-8（errors=replace 兜底）。"""
+    match = re.search(r'charset=([\w-]+)', content_type or '', re.I)
+    if match:
+        return match.group(1)
+    match = re.search(rb'charset=["\']?([\w-]+)', head or b'', re.I)
+    if match:
+        try:
+            return match.group(1).decode('ascii', 'ignore')
+        except Exception:
+            return 'utf-8'
+    return 'utf-8'
+
+
+def fetch_article(url: str, max_chars: int = DETAIL_DEFAULTS['max_chars'],
+                  timeout: int = DETAIL_DEFAULTS['fetch_timeout']) -> str | None:
+    """抓一篇原文并转成纯文本；任何失败（网络/状态码/空壳页）都静默返回 None。
+
+    20000 字上限、6 秒超时、正常 UA；只读 800KB，避免把一个视频站整页拖下来。
+    """
+    if not isinstance(url, str):
+        return None
+    target = url.strip()
+    if target.lower().startswith('http://'):
+        # arXiv 的 feed 给的是 http:// 链接，实测 403；主站都是 https，统一升级。
+        target = 'https://' + target[7:]
+    if not target.lower().startswith('https://'):
+        return None
+    request = urllib.request.Request(target, headers={
+        'User-Agent': UA,
+        'Accept': 'text/html,application/xhtml+xml,text/plain;q=0.8,*/*;q=0.5',
+        'Accept-Language': 'zh-CN,zh;q=0.9,en;q=0.8',
+    })
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            status = getattr(response, 'status', 0) or 0
+            if status not in (0, 200):
+                return None
+            content_type = (response.headers.get('Content-Type') or '').lower()
+            content_encoding = (response.headers.get('Content-Encoding') or '').lower()
+            raw = response.read(800_000)
+    except (urllib.error.URLError, urllib.error.HTTPError, OSError, ValueError, TimeoutError):
+        return None
+    except Exception:                                  # noqa: BLE001 - 抓取永远不该抛
+        return None
+    if not raw:
+        return None
+    if 'gzip' in content_encoding:
+        try:
+            raw = gzip.decompress(raw)
+        except OSError:
+            return None
+    try:
+        document = raw.decode(_charset_of(content_type, raw[:4096]), errors='replace')
+    except LookupError:
+        document = raw.decode('utf-8', errors='replace')
+    if not document.strip():
+        return None
+    head = document[:2000].lower()
+    if 'html' in content_type or '<html' in head or '<p' in head or '<div' in head:
+        parser = _ArticleParser()
+        try:
+            parser.feed(document)
+            parser.close()
+        except Exception:                              # noqa: BLE001 - 坏 HTML 当抓取失败
+            return None
+        text = parser.text()
+    else:                                              # 纯文本 / markdown 源
+        text = '\n'.join(line.strip() for line in document.splitlines() if line.strip())
+    if len(text) < DETAIL_MIN_BODY:
+        return None                                    # 反爬壳页 / 只有导航的页面
+    return text[:max(1, int(max_chars))].rstrip()
+
+
+# ── aiDetail：分段校验（3-6 段、h ≤ 8 字、p 120-300 字、总字数 700-1500）──────────
+_MARKUP_RE = re.compile(r'\*\*|__|~~|`{1,3}')
+_LIST_RE = re.compile(r'^\s*(?:[-*•·]|\d{1,2}[.、)])\s*', re.M)
+_HEADING_RE = re.compile(r'^\s{0,3}#{1,6}\s*', re.M)
+_QUOTE_RE = re.compile(r'^\s*>\s?', re.M)
+_EMOJI_RE = re.compile('[\U0001F000-\U0001FAFF\u2600-\u27BF\uFE0F\u200D\u2B00-\u2BFF]')
+
+
+def _plain_text(value) -> str:
+    """纯文本化：去 Markdown 标记、列表符号、引用号与 emoji，空白压成一个空格。"""
+    text = str(value or '')
+    text = _MARKUP_RE.sub('', text)
+    text = _HEADING_RE.sub('', text)
+    text = _LIST_RE.sub('', text)
+    text = _QUOTE_RE.sub('', text)
+    text = _EMOJI_RE.sub('', text)
+    return re.sub(r'\s+', ' ', text).strip()
+
+
+def _clip_plain(text: str, limit: int) -> str:
+    """按句末 → 分句 → 空格的顺序截断，避免把数字/专名切成两半。"""
+    if len(text) <= limit:
+        return text
+    window = text[:limit]
+    for marks in ('。！？!?', '；;', '，、,：:'):
+        cut = max(window.rfind(mark) for mark in marks)
+        if cut >= limit // 3:
+            return window[:cut + 1].strip()
+    cut = window.rfind(' ')
+    if cut >= limit // 3:
+        return window[:cut].strip()
+    return window.strip()
+
+
+def detail_config(cfg: dict | None = None) -> dict:
+    """读 interests.json 的 detail 块；坏值逐项回退默认，enabled 可整块关掉。"""
+    raw = (cfg or {}).get('detail')
+    if not isinstance(raw, dict):
+        raw = {}
+    enabled = raw.get('enabled', DETAIL_DEFAULTS['enabled'])
+    if not isinstance(enabled, bool):
+        enabled = DETAIL_DEFAULTS['enabled']
+    return {
+        'enabled': enabled,
+        'max_chars': _as_int(raw.get('max_chars'), DETAIL_DEFAULTS['max_chars'], 1000),
+        'fetch_timeout': _as_int(raw.get('fetch_timeout'), DETAIL_DEFAULTS['fetch_timeout'], 1),
+        'sections_min': _as_int(raw.get('sections_min'), DETAIL_DEFAULTS['sections_min'], 1),
+        'sections_max': _as_int(raw.get('sections_max'), DETAIL_DEFAULTS['sections_max'], 1),
+        'related_max': _as_int(raw.get('related_max'), DETAIL_DEFAULTS['related_max'], 0),
+    }
+
+
+def validate_detail(raw, cfg: dict | None = None, basis: str | None = None) -> dict | None:
+    """校验模型返回的 detail：不合格返回 None（该条只保留 aiSummary，不写半成品）。
+
+    basis 由调用方按「有没有抓到正文」决定，不信模型自报；p 超上限按自然边界截断，
+    低于下限的段落直接丢掉（宁可少一段，不凑字数），最后再卡条数与总字数。
+    """
+    spec = detail_config(cfg)
+    if not isinstance(raw, dict):
+        return None
+    entries = raw.get('sections')
+    if not isinstance(entries, list):
+        return None
+    sections = []
+    for entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        heading = _plain_text(entry.get('h'))[:DETAIL_HEADING_MAX]
+        body = _plain_text(entry.get('p'))
+        if not heading or not body:
+            continue
+        if len(body) > DETAIL_SECTION_MAX:
+            body = _clip_plain(body, DETAIL_SECTION_MAX)
+        if len(body) < DETAIL_SECTION_MIN:
+            continue
+        sections.append({'h': heading, 'p': body})
+    if not spec['sections_min'] <= len(sections) <= spec['sections_max']:
+        return None
+    chars = sum(len(section['p']) for section in sections)
+    # 超总字数时从尾部丢段，丢到下限为止（与插件侧 normalizeDetail 同一口径）。
+    while len(sections) > spec['sections_min'] and chars > DETAIL_TOTAL_MAX:
+        chars -= len(sections.pop()['p'])
+    if not DETAIL_TOTAL_MIN <= chars <= DETAIL_TOTAL_MAX:
+        return None
+    label = basis if basis in ('fullText', 'summary') else (
+        'fullText' if raw.get('basis') == 'fullText' else 'summary')
+    return {'sections': sections, 'chars': chars, 'basis': label}
+
+
+# ── related：只在本地候选里挑（本批 + 最近 30 批 history + 当日 arXiv）──────────
+# 实体只认四类，且只有「具体」的那三类能单独撑起一条 related：
+#   model    带版本号的模型/产品名（Gemini 4、Claude Opus 4.5、qwen4-max）→ 具体
+#   dataset  数据集/基准/命名问题（SWE-bench、MMLU、Hadwiger）             → 具体
+#   person   人名（Amodei、黄仁勋）                                       → 具体
+#   company  公司/机构（Google、Anthropic、蚂蚁）                          → 弱
+# 裸模型族名（Gemini、Claude）与 research/blog/ai/model/agent/update/release 这类
+# 泛词都不是实体：它们只能凑出「同一档位的泛化词命中」，正是 2026-12-01 要治的病。
+# 下面这张 stop 词表在编译期套在四条抽取路径（模型族 / 公司 / 数据集 / 人名）上，
+# 任何一条路径都不可能把泛词变成实体。
+_ENTITY_STOP = frozenset("""
+a about after agi agent agentic agents ai all also an analysis and any api app
+apps are article articles as at be been before being benchmark benchmarks best
+between blog build by can code coding companies company could data dataset
+datasets day deep developer developers dev did do does down during each engine
+every feature features first for free from funding get good got guide had has
+have how in into is it its just know last launch learn learning like llm llms
+machine made make many market may might model models more most much must new
+news next no not now of off on once one only open or other our out over own
+paper papers part people per platform post posts preview product products
+program release releases report reports research said same science sdk see
+series service services should since so some source sources startup startups
+still study studies such system systems take task tasks team teams tech
+technology test tests than that the their them then there these they thing
+think this those three through time to today tool tools top tutorial two under
+update updates up us use used using version versions very via want was way we
+week were what when where which while who why will with within work works world
+would year you your
+""".split())
+
+# 归一化：key 去掉空格/下划线/连字符（qwen4-max ≡ Qwen4 Max），小写。
+def _norm_key(text: str) -> str:
+    return re.sub(r'[\s_\-]+', '', str(text).lower())
+
+
+def _is_generic(word: str) -> bool:
+    """泛词？stop 词表里的一律不当实体（编译期过滤别名与族名）。"""
+    return str(word).strip().lower() in _ENTITY_STOP
+
+
+# 模型/产品族：必须带版本号才算实体；裸族名是弱实体，同族版本冲突时还不作数。
+_MODEL_FAMILIES = (
+    'claude code', 'stable diffusion', 'chatgpt', 'claude', 'gemini', 'gemma',
+    'gpt', 'qwen', 'llama', 'mistral', 'mixtral', 'deepseek', 'grok', 'kimi',
+    'glm', 'minimax', 'hunyuan', 'ernie', 'doubao', 'seedream', 'seedance',
+    'sora', 'veo', 'imagen', 'midjourney', 'kling', 'hailuo', 'vidu', 'pika',
+    'nemotron', 'jamba', 'olmo', 'step',
+)
+# 族名和版本号之间、版本号之后允许出现的档位词（Claude Opus 4.5 / Gemini 3.8 Flash）。
+_MODEL_QUALIFIERS = ('opus|sonnet|haiku|thinking|reasoner|preview|instruct|omni|'
+                     'ultra|turbo|premier|flash|nano|lite|mini|plus|max|air|pro|'
+                     'chat|high|low')
+# 族名太像日常词的，要求上下文里有模型语境才认（「Step 3: 装依赖」不是 Step 5 模型）。
+_MODEL_CONTEXT = {
+    'step': re.compile(r'模型|旗舰|发布|预览|参数|开源|性能|model|release|preview|benchmark',
+                       re.I),
+}
+_MODEL_CONTEXT_WINDOW = 24
+# 短且像日常词的英文别名只在原样大写时才算（Meta / Apple / Runway）。
+_CASE_SENSITIVE_ALIASES = frozenset({'meta', 'apple', 'tesla', 'intel', 'arm', 'runway'})
+
+_MODEL_TAIL_RE = re.compile(
+    r'[-_.\s]*'
+    r'(?:(' + _MODEL_QUALIFIERS + r')[-_.\s]+)?'
+    r'(?:(' + _MODEL_QUALIFIERS + r')[-_.\s]+)?'
+    r'v?[-_.\s]*(?-i:([A-Z]))?'
+    r'(\d{1,2}(?:\.\d{1,2}){0,2})(?![\d.])'
+    r'(?:[-\s]*(' + _MODEL_QUALIFIERS + r'))?',
+    re.I)
+
+
+class Entity(NamedTuple):
+    """一条实体：key 用于交集，label 是表里的写法（reason 直接读它）。"""
+
+    key: str
+    label: str
+    kind: str
+    family: str = ''      # 仅 model：族名，用于「同族不同版本」冲突判断
+    version: str = ''     # 仅 model：归一化版本号（4.0 → 4、K2 → k2）
+
+    @property
+    def specific(self) -> bool:
+        """能不能单独撑起一条 related：带版本模型名 / 数据集 / 人名。"""
+        return (self.kind in ('dataset', 'person')
+                or (self.kind == 'model' and bool(self.version)))
+
+    @property
+    def rank(self) -> int:
+        """reason 取 rank 最高的一条，排序也用它：人名 > 数据集 > 带版本模型 > 裸族名 > 公司。"""
+        if self.kind == 'person':
+            return 4
+        if self.kind == 'dataset':
+            return 3
+        if self.kind == 'model':
+            return 2 if self.version else 1
+        return 0
+
+
+def _alias_regex(alias: str) -> re.Pattern:
+    """别名 → 正则：ASCII 两端加词边界（不被更长的词/数字吞掉），中文按原文匹配。"""
+    body = r'\s+'.join(re.escape(part) for part in alias.split())
+    head = r'(?<![A-Za-z0-9])' if alias[0].isascii() and alias[0].isalnum() else ''
+    tail = r'(?![A-Za-z0-9])' if alias[-1].isascii() and alias[-1].isalnum() else ''
+    flags = 0 if alias.lower() in _CASE_SENSITIVE_ALIASES else re.IGNORECASE
+    return re.compile(head + body + tail, flags)
+
+
+# (key, kind, aliases)：同一家的中英文名共用一个 key，否则「Google（谷歌）」会被
+# 算成两个实体，两家公司就能凑够「≥2 个实体」的门槛。
+_COMPANY_ROWS = (
+    ('google', 'company', ('Google', '谷歌')),
+    ('deepmind', 'company', ('Google DeepMind', 'DeepMind')),
+    ('openai', 'company', ('OpenAI',)),
+    ('anthropic', 'company', ('Anthropic',)),
+    ('microsoft', 'company', ('Microsoft', '微软')),
+    ('meta', 'company', ('Meta',)),
+    ('nvidia', 'company', ('NVIDIA', 'Nvidia', '英伟达')),
+    ('apple', 'company', ('Apple', '苹果')),
+    ('amazon', 'company', ('Amazon', '亚马逊')),
+    ('tesla', 'company', ('Tesla', '特斯拉')),
+    ('xai', 'company', ('xAI',)),
+    ('bytedance', 'company', ('ByteDance', '字节跳动', '字节')),
+    ('alibaba', 'company', ('Alibaba', '阿里巴巴', '阿里')),
+    ('tencent', 'company', ('Tencent', '腾讯')),
+    ('baidu', 'company', ('Baidu', '百度')),
+    ('ant', 'company', ('Ant Group', '蚂蚁集团', '蚂蚁')),
+    ('huawei', 'company', ('Huawei', '华为')),
+    ('xiaomi', 'company', ('Xiaomi', '小米')),
+    ('samsung', 'company', ('Samsung', '三星')),
+    ('qualcomm', 'company', ('Qualcomm', '高通')),
+    ('intel', 'company', ('Intel', '英特尔')),
+    ('huggingface', 'company', ('Hugging Face', 'HuggingFace')),
+    ('github', 'company', ('GitHub',)),
+    ('figma', 'company', ('Figma',)),
+    ('vercel', 'company', ('Vercel',)),
+    ('databricks', 'company', ('Databricks',)),
+    ('palantir', 'company', ('Palantir',)),
+    ('scaleai', 'company', ('Scale AI',)),
+    ('midjourney', 'company', ('Midjourney',)),
+    ('stability', 'company', ('Stability AI',)),
+    ('runway', 'company', ('Runway',)),
+    ('elevenlabs', 'company', ('ElevenLabs',)),
+    ('moonshot', 'company', ('Moonshot AI', '月之暗面')),
+    ('minimax', 'company', ('MiniMax', '稀宇科技')),
+    ('zhipu', 'company', ('智谱AI', '智谱')),
+    ('stepfun', 'company', ('StepFun', '阶跃星辰')),
+    ('sensetime', 'company', ('SenseTime', '商汤')),
+    ('megvii', 'company', ('Megvii', '旷视')),
+    ('baichuan', 'company', ('百川智能', '百川')),
+    ('zeroone', 'company', ('零一万物',)),
+    ('deepseek', 'company', ('DeepSeek', '深度求索')),
+    ('openbmb', 'company', ('面壁智能', '面壁', 'OpenBMB')),
+    ('shanghailab', 'company', ('上海人工智能实验室',)),
+)
+# 数据集/基准/命名问题：Hadwiger 是数学猜想的名字，和 SWE-bench 同类——专名，不是泛词。
+_DATASET_ROWS = (
+    ('swe-bench', 'dataset', ('SWE-bench', 'SWE-Bench', 'swebench')),
+    ('swe-gym', 'dataset', ('SWE-Gym',)),
+    ('swe-lancer', 'dataset', ('SWE-Lancer',)),
+    ('mmlu', 'dataset', ('MMLU',)),
+    ('gsm8k', 'dataset', ('GSM8K', 'GSM-8K')),
+    ('hellaswag', 'dataset', ('HellaSwag',)),
+    ('arc-agi', 'dataset', ('ARC-AGI', 'ARC AGI')),
+    ('gpqa', 'dataset', ('GPQA',)),
+    ('mmmu', 'dataset', ('MMMU',)),
+    ('humaneval', 'dataset', ('HumanEval', 'Human-Eval')),
+    ('mbpp', 'dataset', ('MBPP',)),
+    ('livecodebench', 'dataset', ('LiveCodeBench',)),
+    ('bigbench', 'dataset', ('BIG-bench', 'BIG bench')),
+    ('tau-bench', 'dataset', ('TAU-bench', 'tau2-bench')),
+    ('webarena', 'dataset', ('WebArena',)),
+    ('osworld', 'dataset', ('OSWorld', 'OS-World')),
+    ('terminal-bench', 'dataset', ('Terminal-Bench',)),
+    ('lmarena', 'dataset', ('LMArena', 'Chatbot Arena')),
+    ('math-500', 'dataset', ('MATH-500',)),
+    ('olympiadbench', 'dataset', ('OlympiadBench',)),
+    ('browsecomp', 'dataset', ('BrowseComp',)),
+    ('mle-bench', 'dataset', ('MLE-bench',)),
+    ('bfcl', 'dataset', ('BFCL',)),
+    ('simplebench', 'dataset', ('SimpleBench',)),
+    ('agieval', 'dataset', ('AGIEval',)),
+    ('cmmlu', 'dataset', ('CMMLU',)),
+    ('ceval', 'dataset', ('C-Eval',)),
+    ('superclue', 'dataset', ('SuperCLUE',)),
+    ('mteb', 'dataset', ('MTEB',)),
+    ('hadwiger', 'dataset', ('Hadwiger',)),
+)
+_PERSON_ROWS = (
+    ('amodei', 'person', ('Amodei',)),
+    ('altman', 'person', ('Altman', '奥尔特曼', '奥特曼')),
+    ('brockman', 'person', ('Brockman', '布罗克曼')),
+    ('musk', 'person', ('Musk', '马斯克')),
+    ('huang', 'person', ('黄仁勋', 'Jensen Huang')),
+    ('hassabis', 'person', ('Hassabis', '哈萨比斯')),
+    ('sutskever', 'person', ('Sutskever', '苏茨克维', '伊利亚')),
+    ('karpathy', 'person', ('Karpathy', '卡帕西')),
+    ('lecun', 'person', ('LeCun', '杨立昆')),
+    ('hinton', 'person', ('Hinton', '辛顿')),
+    ('nadella', 'person', ('Nadella', '纳德拉')),
+    ('pichai', 'person', ('Pichai', '皮查伊')),
+    ('zuckerberg', 'person', ('Zuckerberg', '扎克伯格')),
+    ('tim-cook', 'person', ('Tim Cook',)),
+    ('fei-fei-li', 'person', ('Fei-Fei Li', '李飞飞')),
+    ('andrew-ng', 'person', ('Andrew Ng', '吴恩达')),
+    ('yang-zhilin', 'person', ('杨植麟',)),
+    ('liang-wenfeng', 'person', ('梁文锋',)),
+    ('kai-fu-lee', 'person', ('李开复',)),
+)
+_ENTITY_ALIASES = tuple(
+    (alias, _alias_regex(alias), Entity(f'{kind}:{_norm_key(key)}', alias, kind))
+    for rows in (_COMPANY_ROWS, _DATASET_ROWS, _PERSON_ROWS)
+    for key, kind, aliases in rows
+    for alias in aliases
+    if not _is_generic(alias)
+)
+
+_BENCH_TOKEN_RE = re.compile(
+    r'(?<![A-Za-z0-9])([A-Za-z][A-Za-z0-9]*(?:-[A-Za-z0-9]+)*[-\s]?[Bb]ench)(?![A-Za-z0-9])')
+
+
+def _normalize_version(raw: str) -> str:
+    """4.0 → 4、2.0.0 → 2；3.8 / 4.5 / K2 原样保留（版本不相交才算两张皮）。"""
+    parts = str(raw).split('.')
+    while len(parts) > 1 and parts[-1] in ('0', ''):
+        parts.pop()
+    return '.'.join(parts).lower()
+
+
+def _pick_non_overlapping(hits: list[tuple[int, int, Entity]]) -> list[Entity]:
+    """长别名优先：被更长命中盖住的位置不再单算一条（阿里巴巴 ≠ 阿里 + 阿里巴巴）。"""
+    spans: list[tuple[int, int]] = []
+    picked: list[Entity] = []
+    for start, end, entity in sorted(hits, key=lambda hit: (-(hit[1] - hit[0]), hit[0])):
+        if any(start < other_end and other_start < end for other_start, other_end in spans):
+            continue
+        spans.append((start, end))
+        picked.append(entity)
+    return picked
+
+
+def _model_entities(text: str) -> list[Entity]:
+    """带版本号的模型/产品名；同族裸名单独一条（弱实体，见 _related_shared）。"""
+    versioned: list[tuple[int, int, Entity]] = []
+    bare: list[tuple[int, int, Entity]] = []
+    for family in _MODEL_FAMILIES:
+        if _is_generic(family):
+            continue
+        # 结尾只挡字母不挡数字：qwen4 / GPT-5 / llama3 的族名与版本是连着的。
+        pattern = (r'(?<![A-Za-z0-9])'
+                   + r'[\s-]+'.join(re.escape(word) for word in family.split())
+                   + r'(?![A-Za-z])')
+        family_key = _norm_key(family)
+        guard = _MODEL_CONTEXT.get(family)
+        for match in re.finditer(pattern, text, re.IGNORECASE):
+            if guard and not guard.search(
+                    text[max(0, match.start() - _MODEL_CONTEXT_WINDOW):
+                         match.end() + _MODEL_CONTEXT_WINDOW]):
+                continue                               # 「Step 3: 装依赖」不是模型
+            bare.append((match.start(), match.end(),
+                         Entity(f'model:{family_key}',
+                                re.sub(r'\s+', ' ', text[match.start():match.end()]).strip(),
+                                'model', family_key)))
+            tail = _MODEL_TAIL_RE.match(text, match.end())
+            if not tail:
+                continue
+            label = re.sub(r'\s+', ' ', text[match.start():tail.end()]).strip()
+            versioned.append((match.start(), tail.end(),
+                              Entity(f'model:{_norm_key(label)}', label, 'model',
+                                     family_key,
+                                     _normalize_version((tail.group(3) or '') + tail.group(4)))))
+    return _pick_non_overlapping(versioned) + _pick_non_overlapping(bare)
+
+
+def _table_entities(text: str) -> list[Entity]:
+    """公司/机构、数据集/基准、人名：表驱动的专名。"""
+    hits = [(match.start(), match.end(), entity)
+            for alias, pattern, entity in _ENTITY_ALIASES
+            for match in pattern.finditer(text)]
+    return _pick_non_overlapping(hits)
+
+
+def _bench_entities(text: str) -> list[Entity]:
+    """兜底：没进表但长成 X-bench 的基准名（Vending-Bench 这种）。"""
+    hits = []
+    for match in _BENCH_TOKEN_RE.finditer(text):
+        label = re.sub(r'\s+', ' ', match.group(1)).strip()
+        hits.append((match.start(), match.end(),
+                     Entity(f'dataset:{_norm_key(label)}', label, 'dataset')))
+    return _pick_non_overlapping(hits)
+
+
+def extract_entities(text: str) -> dict[str, Entity]:
+    """抽实体：{key: Entity}。只认四类，泛词在编译期已被 stop 表挡掉。"""
+    raw = str(text or '')
+    found: dict[str, Entity] = {}
+    if not raw:
+        return found
+    for entity in _model_entities(raw) + _table_entities(raw) + _bench_entities(raw):
+        found.setdefault(entity.key, entity)
+    return found
+
+
+def _related_text(item: dict) -> str:
+    """参与实体匹配的文本：标题 + 摘要前 160 字（与旧实现同口径）。"""
+    return f"{item.get('title') or ''} {str(item.get('summary') or '')[:160]}"
+
+
+def _related_shared(anchor_entities: dict[str, Entity],
+                    candidate_entities: dict[str, Entity]) -> list[Entity]:
+    """两条内容共享的实体；同族但版本完全不相交时，裸族名不算命中。
+
+    Gemini 4 的报道 vs Gemini 3.8 的报道：族名相同、版本互斥，不是同题，
+    所以连「裸 Gemini」这条弱实体也不认——线上那三条泛词命中就是这么掉的。
+    """
+    anchor_versions: dict[str, set[str]] = {}
+    candidate_versions: dict[str, set[str]] = {}
+    for entities, bucket in ((anchor_entities, anchor_versions),
+                             (candidate_entities, candidate_versions)):
+        for entity in entities.values():
+            if entity.kind == 'model' and entity.version:
+                bucket.setdefault(entity.family, set()).add(entity.version)
+    conflicts = {family for family, versions in candidate_versions.items()
+                 if anchor_versions.get(family)
+                 and not (anchor_versions[family] & versions)}
+    shared = []
+    for key, entity in anchor_entities.items():
+        if key not in candidate_entities:
+            continue
+        if entity.kind == 'model' and not entity.version and entity.family in conflicts:
+            continue
+        shared.append(entity)
+    return sorted(shared, key=lambda entity: (-entity.rank, entity.label))
+
+
+def _related_qualifies(shared: list[Entity]) -> bool:
+    """命中门槛：≥1 个具体实体，或 ≥2 个共享实体；只共享一个公司名不算。"""
+    return any(entity.specific for entity in shared) or len(shared) >= 2
+
+
+def _related_reason(shared: list[Entity]) -> str:
+    """reason 直接由命中的实体生成，不写「都提到 x、y」。"""
+    best = shared[0]
+    if best.kind == 'person':
+        return f'同一作者 {best.label} 的另一篇'
+    if best.kind == 'dataset':
+        return f'同一数据集 {best.label}'
+    if best.kind == 'model':
+        return f'同为 {best.label} 的报道' if best.version else f'同一模型族：{best.label}'
+    partners = [entity.label for entity in shared
+                if entity.kind == 'company' and entity.key != best.key][:1]
+    if partners:
+        return f'同一赛道：{best.label}、{partners[0]}'
+    return f'同一机构：{best.label}'
+
+
+def related_tier(item: dict, cfg: dict) -> int:
+    """来源档位：official/paper=3、media=2、social=1；未登记源按 default 当 media。"""
+    kind = source_kind(str(item.get('source') or ''), cfg)
+    return DETAIL_TIER.get(kind or '', DETAIL_TIER['media'])
+
+
+def build_related(anchor: dict, pool: list[dict], cfg: dict | None = None,
+                  limit: int | None = None) -> list[dict]:
+    """给一条原文挑延伸阅读：同 id 排除、档位 ≥ 原文、实体按 D5.1-D5.4 命中。
+
+    命中门槛：共享 ≥1 个具体实体（带版本模型名/数据集/人名），或 ≥2 个共享实体；
+    只共享一个公司名不算。排序：具体实体多 → 命中实体多 → 档位高 → 新者优先。
+    凑不够就返回短的（0 条也行），宁缺毋滥。
+    """
+    cfg = cfg or {}
+    spec = detail_config(cfg)
+    limit = spec['related_max'] if limit is None else max(0, int(limit))
+    if limit <= 0:
+        return []
+    anchor_id = str(anchor.get('id') or '')
+    anchor_tier = related_tier(anchor, cfg)
+    anchor_entities = extract_entities(_related_text(anchor))
+    if not anchor_entities:
+        return []
+    picked: dict[str, dict] = {}
+    for candidate in pool:
+        if not isinstance(candidate, dict):
+            continue
+        candidate_id = str(candidate.get('id') or '')
+        if not candidate_id or candidate_id == anchor_id:
+            continue
+        title = str(candidate.get('title') or '').strip()
+        url = str(candidate.get('url') or '').strip()
+        if not title or not url or title == str(anchor.get('title') or '').strip():
+            continue
+        if url in picked:
+            continue
+        tier = related_tier(candidate, cfg)
+        if tier < anchor_tier:
+            continue                                   # 来源档位不得低于原文
+        shared = _related_shared(anchor_entities,
+                                 extract_entities(_related_text(candidate)))
+        if not _related_qualifies(shared):
+            continue
+        stamp = _parse_stamp(candidate.get('publishedAt'))
+        picked[url] = {
+            'title': title[:120],
+            'url': url,
+            'source': str(candidate.get('source') or ''),
+            'publishedAt': str(candidate.get('publishedAt') or ''),
+            'reason': _related_reason(shared),
+            '_specific': sum(1 for entity in shared if entity.specific),
+            '_shared': len(shared),
+            '_tier': tier,
+            '_stamp': stamp.timestamp() if stamp else 0.0,
+        }
+    ordered = sorted(picked.values(),
+                     key=lambda e: (-e['_specific'], -e['_shared'], -e['_tier'],
+                                    -e['_stamp'], e['title']))
+    return [{key: value for key, value in entry.items() if not key.startswith('_')}
+            for entry in ordered[:limit]]
+
+
+def history_items(limit: int = DETAIL_RELATED_BATCHES) -> list[dict]:
+    """最近 limit 批 history 的全部条目（最新批次在前）；坏文件跳过、不报错。"""
+    root = history_dir()
+    if not root or not os.path.isdir(root):
+        return []
+    files = sorted((path for path in glob.glob(os.path.join(root, '*.json'))
+                    if os.path.basename(path) != 'index.json'), reverse=True)
+    out: list[dict] = []
+    read_batches = 0
+    for path in files:
+        if read_batches >= limit:
+            break
+        try:
+            with open(path, encoding='utf-8') as handle:
+                batch = json.load(handle)
+        except (OSError, json.JSONDecodeError, UnicodeDecodeError):
+            continue
+        read_batches += 1
+        for entry in (batch.get('items') if isinstance(batch, dict) else None) or []:
+            if isinstance(entry, dict):
+                out.append(entry)
+    return out
+
+
+def related_pool(items: list[dict], cfg: dict | None = None) -> list[dict]:
+    """延伸阅读候选池：本批条目 + 最近 30 批 history；当日 arXiv 已在本轮候选里。"""
+    seen: set[str] = set()
+    pool: list[dict] = []
+
+    def add(entry) -> None:
+        if not isinstance(entry, dict):
+            return
+        key = str(entry.get('id') or '') or str(entry.get('url') or '')
+        if not key or key in seen:
+            return
+        seen.add(key)
+        pool.append(entry)
+
+    for item in items:
+        add(item)
+    for entry in history_items(DETAIL_RELATED_BATCHES):
+        add(entry)
+    return pool
+
+
+def attach_related(items: list[dict], cfg: dict | None = None,
+                   pool: list[dict] | None = None) -> dict:
+    """给每条入选条目写 related（没有合格候选就不写这个字段，不凑数）。"""
+    spec = detail_config(cfg)
+    stats = {'candidates': 0, 'written': 0, 'links': 0}
+    if not spec['enabled'] or spec['related_max'] <= 0:
+        return stats
+    candidates = pool if pool is not None else related_pool(items, cfg)
+    stats['candidates'] = len(candidates)
+    for item in items:
+        related = build_related(item, candidates, cfg)
+        if related:
+            item['related'] = related
+            stats['written'] += 1
+            stats['links'] += len(related)
+    print(f"[related] 写入 {stats['written']} 条 / 关联 {stats['links']} / "
+          f"候选 {stats['candidates']} 条", file=sys.stderr)
+    return stats
+
+
+def generate_summaries(items: list[dict], cfg: dict | None = None, client: SummaryChannel | None = None,
+                       dry_run: bool = False) -> dict:
+    """给最终入选的条目补 aiSummary 与 aiDetail；失败只影响该条，返回统计给日志/测试用。
+
+    统计字段：enabled / limit / generated（本次真的调模型成功的条数）/
+    cached（命中缓存）/ failed（调用或校验失败）/ skipped（空正文、预算用尽）/
+    elapsed（秒）/ model；detail_* 与 fetch_* 是全文提炼那一层自己的计数。
+    """
+    spec = summary_config(cfg)
+    limit = min(len(items), spec['max_items']) if spec['max_items'] > 0 else len(items)
+    dspec = detail_config(cfg)
+    stats = {'enabled': spec['enabled'], 'limit': limit, 'generated': 0, 'cached': 0,
+             'failed': 0, 'skipped': 0, 'elapsed': 0.0, 'model': spec['model'],
+             'model_calls': 0, 'fetch_ok': 0, 'fetch_total': 0, 'detail_generated': 0,
+             'detail_cached': 0, 'detail_failed': 0}
+    if not spec['enabled']:
+        print('[summary] 未启用（interests.json summary.enabled=false）', file=sys.stderr)
+        return stats
+    if limit == 0:
+        print('[summary] 没有可摘要的条目（summary.max_items=0 或本轮 0 条）', file=sys.stderr)
+        return stats
+    if dry_run:
+        print(f'[summary] 将生成 {limit} 条摘要，dry-run 跳过（不调用模型）', file=sys.stderr)
+        if dspec['enabled']:
+            print(f'[detail] dry-run：{limit} 条将抓原文并提炼（跳过，不联网）', file=sys.stderr)
+        return stats
+
+    started = time.time()
+    cache = prune_summary_cache(_summary_cache_entries())
+    channel = client
+    model = spec['model']
+    try:
+        if channel is None:
+            channel = SummaryChannel()
+        model = _bridge_info(channel, spec['model'])
+    except SummaryError as exc:
+        print(f'[warn] [summary] 本轮跳过摘要：{exc}', file=sys.stderr)
+        stats['failed'] = limit
+        stats['elapsed'] = time.time() - started
+        return stats
+
+    for index, item in enumerate(items[:limit]):
+        if time.time() - started > SUMMARY_BUDGET:
+            stats['skipped'] += limit - index
+            print(f'[warn] [summary] 时间预算 {SUMMARY_BUDGET}s 用尽，剩余 {limit - index} 条跳过', file=sys.stderr)
+            break
+        title = str(item.get('title') or '')
+        text = str(item.get('summary') or '')
+        if not text.strip():
+            stats['skipped'] += 1
+            continue
+        body = None
+        if dspec['enabled']:
+            url = str(item.get('url') or '').strip()
+            if url:
+                stats['fetch_total'] += 1
+                body = fetch_article(url, max_chars=dspec['max_chars'],
+                                     timeout=dspec['fetch_timeout'])
+                if body:
+                    stats['fetch_ok'] += 1
+        basis = 'fullText' if body else 'summary'
+        key = summary_cache_key(title, text, spec['prompt_version'], body or '')
+        cached = cache.get(key)
+        if isinstance(cached, dict):
+            summary = validate_summary(cached.get('summary'))
+            if summary is not None:
+                item['aiSummary'] = ai_summary_payload(summary, str(cached.get('model') or model),
+                                                       str(cached.get('at') or now().isoformat()))
+                if dspec['enabled']:
+                    detail = validate_detail(cached.get('detail'), cfg, basis=basis)
+                    if detail is not None:
+                        item['aiDetail'] = detail
+                        stats['detail_cached'] += 1
+                    else:
+                        stats['detail_failed'] += 1
+                stats['cached'] += 1
+                continue
+        # 一次模型调用 → 本文件解析；失败时最多再调一次（第二次带修复指令）。
+        system = build_summary_system_prompt()
+        parsed = None
+        parse_rounds = 0
+        last_error = None
+        for _call_round in range(2):
+            user_text = _clip_prompt(build_summary_messages(title, text, body or '', repair=parse_rounds > 0))
             messages = [{'role': 'user', 'content': [{'type': 'text', 'text': user_text}]}]
             stats['model_calls'] += 1
             try:

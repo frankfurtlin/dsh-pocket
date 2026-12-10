@@ -62,7 +62,7 @@ SUMMARY = {
     'detail': DETAIL,
 }
 
-CFG = {'summary': {'enabled': True, 'prompt_version': 'summary-v3', 'max_items': 12, 'model': 'deepseek-v4.1-flash'}}
+CFG = {'summary': {'enabled': True, 'prompt_version': 'summary-v3-zh', 'max_items': 12, 'model': 'deepseek-v4.1-flash'}}
 
 
 def item(item_id: str, title: str = '标题', body: str = '正文内容') -> dict:
@@ -127,7 +127,7 @@ class SummaryTestCase(unittest.TestCase):
 class ConfigTest(SummaryTestCase):
     def test_defaults_and_overrides(self) -> None:
         self.assertEqual(digest.summary_config({}), {
-            'enabled': True, 'prompt_version': 'summary-v3', 'max_items': 12, 'model': 'deepseek-v4.1-flash',
+            'enabled': True, 'prompt_version': 'summary-v3-zh', 'max_items': 12, 'model': 'deepseek-v4.1-flash',
         })
         custom = digest.summary_config({'summary': {
             'enabled': False, 'prompt_version': 'summary-v3', 'max_items': 3, 'model': 'glm-5.3'}})
@@ -137,7 +137,7 @@ class ConfigTest(SummaryTestCase):
         config = digest.summary_config({'summary': {
             'enabled': 'yes', 'prompt_version': '   ', 'max_items': 'x', 'model': 7}})
         self.assertEqual(config, {
-            'enabled': True, 'prompt_version': 'summary-v3', 'max_items': 12, 'model': 'deepseek-v4.1-flash',
+            'enabled': True, 'prompt_version': 'summary-v3-zh', 'max_items': 12, 'model': 'deepseek-v4.1-flash',
         })
         self.assertEqual(digest.summary_config({'summary': 'nope'})['max_items'], 12)
         self.assertEqual(digest.summary_config({'summary': {'max_items': 0}})['max_items'], 0)
@@ -148,7 +148,7 @@ class ConfigTest(SummaryTestCase):
         block = config.get('summary')
         self.assertIsInstance(block, dict)
         self.assertIs(block.get('enabled'), True)
-        self.assertEqual(block.get('prompt_version'), 'summary-v3')
+        self.assertEqual(block.get('prompt_version'), 'summary-v3-zh')
         self.assertEqual(block.get('max_items'), 12)
         self.assertEqual(block.get('model'), 'deepseek-v4.1-flash')
 
@@ -386,6 +386,36 @@ class ParseTest(unittest.TestCase):
         repaired = digest.build_summary_messages('标题甲', '正文乙', repair=True)
         self.assertIn('上一次输出不合格', repaired)
         self.assertIn('500', repaired)
+
+    def test_over_long_prompt_is_clipped_to_the_bridge_limit(self) -> None:
+        message = digest.build_summary_messages('标题', '正文' * 10, '原文' * 20000)
+        self.assertGreater(len(message), digest.SUMMARY_INPUT_MAX)
+        clipped = digest._clip_prompt(message)
+        self.assertLessEqual(len(clipped), digest.SUMMARY_INPUT_MAX)
+        self.assertIn('原文过长', clipped)
+        self.assertEqual(digest._clip_prompt('短句'), '短句')
+
+    def test_an_english_answer_is_rejected_and_the_repair_asks_for_chinese(self) -> None:
+        base = {'points': ['First point that is long enough to look like a real sentence.',
+                           'Second point that is just as long as the first one here.',
+                           'Third point that completes the required three points.'],
+                'why': 'It matters because the agent benchmark decides what can be delegated.',
+                'detail': None}
+        with self.assertRaises(digest.SummaryPayloadError) as caught:
+            digest.parse_summary_answer(
+                json.dumps(dict(base, tldr='OpenAI releases GPT-6 with faster inference today.'),
+                           ensure_ascii=False),
+                CFG, basis='summary', strict=True)
+        self.assertEqual(caught.exception.field, 'tldr')
+        self.assertIn('简体中文', digest.build_summary_repair())
+        # 中文里夹着模型名不算英文。
+        mixed = dict(base, tldr='Claude Opus 4.5 发布，SWE-bench Verified 得分 80.9%。',
+                     points=['Claude Opus 4.5 在 SWE-bench 上得分 80.9%，比上一代高 4.2 个百分点。',
+                             '输入价格每百万 token 5 美元，输出每百万 token 25 美元。',
+                             '同日在 Claude Code 与 API 上线，支持 64 张图片输入。'],
+                     why='编码 agent 的基准分数决定一次能托付多长的任务。')
+        parsed = digest.parse_summary_answer(json.dumps(mixed, ensure_ascii=False), CFG, basis='summary', strict=True)
+        self.assertTrue(parsed['tldr'].startswith('Claude Opus 4.5'))
 
     def test_tldr_ceiling_is_500_and_lenient_mode_clips(self) -> None:
         points = ['第一条要点内容足够长可以用于测试解析逻辑是否正常。',

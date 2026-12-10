@@ -56,6 +56,12 @@ The Loader row may set every field; defaults are returned by `info`:
 | `provider` | `gw` |
 | `model` | `deepseek-v4.1-flash` |
 | `maxOutputTokens` | `4096` |
+
+> Thinking models (`deepseek-v4.1-flash`) count reasoning tokens against the same
+> ceiling. A 4096 default is enough for a short answer, not for a 700-1500 character
+> JSON: the call finishes as `pocket-llm/truncated` after burning the budget on
+> reasoning. Callers that want a long structured answer pass `maxOutputTokens`
+> explicitly (the digest pipeline uses 12000).
 | `timeoutMs` | `120000` |
 | `chunkTimeoutMs` | `90000` |
 | `maxConcurrent` | `3` |

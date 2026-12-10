@@ -63,23 +63,25 @@ class HistoryTest(unittest.TestCase):
         index = self.index()
         self.assertEqual([(b['id'], b['count']) for b in index['batches']], [('20261126-0945', 1)])
 
-    def test_batches_older_than_the_keep_window_are_removed_from_disk(self) -> None:
-        old = (datetime.now(TZ) - timedelta(days=digest.HISTORY_KEEP_DAYS + 5)).isoformat()
+    def test_history_is_kept_without_a_time_window(self) -> None:
+        # 2026-12-10：不再按 30 天删。一年前的批次也要还在索引和磁盘上。
+        old = (datetime.now(TZ) - timedelta(days=400)).isoformat()
         digest.write_history(self.base, payload('2026-11-26T09:45:00+08:00', ['fresh']))
         digest.write_history(self.base, payload(old, ['stale']))
+        old_id = old[:16].replace('-', '').replace('T', '-').replace(':', '')
         ids = [b['id'] for b in self.index()['batches']]
-        self.assertNotIn(old[:16].replace('-', '').replace('T', '-').replace(':', ''), ids)
-        files = os.listdir(os.path.join(self.base, 'history'))
-        self.assertNotIn(old[:16].replace('-', '').replace('T', '-').replace(':', '') + '.json', files)
+        self.assertIn(old_id, ids, '老的批次仍然在索引里')
+        self.assertIn(f'{old_id}.json', os.listdir(os.path.join(self.base, 'history')))
 
     def test_index_is_capped(self) -> None:
+        previous = digest.HISTORY_MAX_BATCHES
         digest.HISTORY_MAX_BATCHES = 3
         try:
             for hour in range(6):
                 digest.write_history(self.base, payload(f'2026-11-26T0{hour}:45:00+08:00', [f'i{hour}']))
             self.assertEqual(len(self.index()['batches']), 3)
         finally:
-            digest.HISTORY_MAX_BATCHES = 240
+            digest.HISTORY_MAX_BATCHES = previous
 
     def test_a_corrupt_index_is_rebuilt_instead_of_failing(self) -> None:
         os.makedirs(os.path.join(self.base, 'history'))

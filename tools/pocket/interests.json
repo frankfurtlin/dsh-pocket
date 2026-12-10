@@ -1,237 +1,237 @@
 {
- "_note": "兴趣推送的选材配置。由用户画像（/root/.agents/USER.md）推导，可直接改；改完下一次运行生效。",
- "max_items": 12,
- "_note_max_items": "兼容旧字段：真正生效的是 quotas.max_items（这里两边都写 12，改配额请改 quotas）。",
- "ai_window_hours": 30,
- "_note_arxiv_days": "arXiv 截断天数。2026-11-30 从 3 改到 7：API 的 submittedDate 走美东且周末不更新，3 天在周一必然为空；近 N 天为 0 时代码还会兜底放宽到 14 天取最多 2 条。",
- "arxiv_days": 7,
- "_note_summary": "AI 中文摘要（2026-12-02 第七批：summary-v3）：提示词、JSON 解析与字数预算都在 digest.py，模型调用走主机 pocketLlm 通用桥（一次调用同时产出 aiSummary 与 aiDetail），App 端按 items[].aiSummary / items[].aiDetail 渲染，字段缺失时回退。enabled=false 整块关掉（不调用模型、不花钱）；prompt_version 进缓存键，改它等于让旧缓存全部失效；max_items 只给最终入选的前 N 条生成（0 = 不限）；model 会写进 aiSummary.model，必须与 profile 里 pocket-llm 那一行的 model 一致（当前 deepseek-v4.1-flash）。",
- "summary": {
-  "enabled": true,
-  "prompt_version": "summary-v3",
+  "_note": "兴趣推送的选材配置。由用户画像（/root/.agents/USER.md）推导，可直接改；改完下一次运行生效。",
   "max_items": 12,
-  "model": "deepseek-v4.1-flash"
- },
- "_note_detail": "全文提炼与延伸阅读（2026-12-01 第六批）。enabled=false 整块关掉（不抓原文、不写 aiDetail/related，只保留 v1 行为）；max_chars 抓回原文的字数上限（超出按行块截断）；fetch_timeout 单次抓取 socket 超时（秒）；sections_min/max 决定 aiDetail.sections 的段数（每段 h ≤ 8 字、p 120-300 字、总字数 700-1500，不合格整条不写）；related_max 是延伸阅读条数上限（0 = 不写 related），候选只来自本批 + 最近 30 批 history + 当日 arXiv，档位低于原文的一律不要，凑不够宁缺毋滥。抓不到原文时 detail 的 basis=summary，模型只基于 280 字摘要写 3 段。",
- "detail": {
-  "enabled": true,
-  "max_chars": 20000,
-  "fetch_timeout": 6,
-  "sections_min": 3,
-  "sections_max": 6,
-  "related_max": 3
- },
- "_note_rank_weights": "R3 排序权重：相关性 / 源权重 / 新鲜度三项各自除以本批最大值归一到 0..1，再按这里的权重求和。三项不必加起来等于 1（默认是 1.0），但通常保持 1 更好读；坏值逐项回退代码默认 0.55 / 0.20 / 0.25。相关性权重通常最该动，源权重 0.20 已经不足以让 official 单独顶掉相关性差距。",
- "rank_weights": {
-  "relevance": 0.55,
-  "source": 0.2,
-  "freshness": 0.25
- },
- "_note_negative": "R3 负向词：全局 negative_keywords 对所有条目生效；topic 自己的 negative_keywords 只对该 topic 命中的条目生效。两层同词各扣一次（叠加）。命中一个词扣 negative_penalty，最终相关性下限 0（扣到 0 = 当条不推）。词是大小写不敏感的子串/词边界匹配，与正向关键词同一套规则。",
- "_note_negative_penalty": "2026-12-01 从 0.15 调到 2.5：R3 的 IDF 把相关性抬到 5-61 量级，0.15 只相当于典型条目的 0.5%，负向词几乎只能影响临界名次。2.5 对典型条目（相关性 8-25）是 -10%~-30%，单次命中不再能忽略，但仍在「减分」而不是「一刀切」的量级；要一次命中就扣到 0，需要相关性 < 2.5（本机 30 天历史里最低相关性约 3.7，没有出现过）。调到多少是 tradeoff：调大更狠地压促销/招聘/融资，调小更宽容；单次命中扣分 = negative_penalty × 命中词数，多命中线性累计。",
- "negative_penalty": 2.5,
- "negative_keywords": [
-  "促销",
-  "抽奖",
-  "报名",
-  "直播预告",
-  "sponsored",
-  "广告"
- ],
- "source_weights": {
-  "_note": "按源质量给的分档倍数；没列到的走 default。调质量只改这里的倍数，不用动代码。",
-  "default": 1.0,
-  "official": 1.4,
-  "paper": 1.2,
-  "media": 1.0,
-  "social": 0.8
- },
- "source_kinds": {
-  "_note": "具体 source 值 → 分档名（official / paper / media / social）。精确匹配优先；未列到的再看 source_kind_prefixes，最后走 source_weights.default。新源在这里加一行即可，source 值必须和抓取结果里的原文一致。",
-  "OpenAI：官网动态（RSS · 排除企业/客户案例）": "official",
-  "Anthropic：Research（发表成果 · 网页）": "official",
-  "Claude：Blog（网页）": "official",
-  "Claude 应用发布说明": "official",
-  "MiniMax：Blog（网页）": "official",
-  "Google AI：DEV 作者专属（RSS）": "official",
-  "OpenClaw：Blog（网页）": "official",
-  "Pydantic AI 官方文章": "official",
-  "Fireworks AI（网页）": "official",
-  "Figma AI / Agent / Make": "official",
-  "Goodfire Research（网页）": "official",
-  "METR：Blog（网页）": "official",
-  "Calif：Research（AI 漏洞研究）": "official",
-  "蚂蚁 inclusionAI：HuggingFace 新模型": "official",
-  "每日市场报告": "official",
-  "arXiv": "paper",
-  "TechCrunch：AI（RSS）": "media",
-  "Hacker News：AI 热帖": "media",
-  "Ars Technica：AI（RSS）": "media",
-  "IT之家·人工智能": "media",
-  "ChinaTalk（RSS）": "media",
-  "Pragmatic Engineer（RSS）": "media",
-  "X：Addy Osmani (@addyosmani)": "social",
-  "X：Ado Kukic（Anthropic 开发者关系，Claude Code） (@adocomplete)": "social",
-  "X：Anthropic (@AnthropicAI)": "social",
-  "X：Claude (@claudeai)": "social",
-  "X：Elon Musk (@elonmusk, xAI)": "social",
-  "X：Greg Brockman (@gdb)": "social",
-  "X：OpenClaw (@openclaw)": "social",
-  "X：Philipp Schmid（Google DeepMind 开发者体验） (@_philschmid)": "social",
-  "X：Rohan Paul (@rohanpaul_ai)": "social",
-  "X：Tibo (@thsottiaux)": "social",
-  "X：卡兹克 (@Khazix0918)": "social",
-  "X：面壁智能 OpenBMB (@OpenBMB)": "social",
-  "公众号：MiniMax（稀宇科技）": "social",
-  "公众号：数字生命卡兹克": "social",
-  "Ed Zitron 长文 / Where’s Your Ed At（RSS）": "social"
- },
- "source_kind_prefixes": {
-  "_note": "按前缀兜底：新出现的 X 账号 / 公众号自动归到 social，不必逐个列；单源上限也按这些前缀归组（X： 整个频道算一个源）。",
-  "X：": "social",
-  "公众号：": "social"
- },
- "_note_quotas": "R4 配额。0 表示该上限不生效（不限）。缺任何一项都走代码内置默认，写坏了只丢那一项。reserved 的键可以是源名也可以是 section 名。arxiv_relevance_discount 只乘进 rank 的相关性项，items[].score 仍是原始相关性。",
- "quotas": {
-  "_note_dedup": "两个比例阈值是去重的「严档 / 宽档」。严档 dedup_ratio_social 用于英文标题、论文↔论文、跨账号社交↔社交（英文实词集只有 7-12 个，0.5 就是 4 个通用词；跨账号社交 0.62 那对是同一话题的不同帖子，误合并代价高）。宽档 dedup_ratio_other 用于中文里同源或跨源的非社交组合（中文 2-gram 通常 15-30 个，0.32 已是 5 个以上具体 gram；真同事件对实测落在 0.33-0.40）。交集下限恒为 3。",
-  "news": 8,
-  "arxiv": 4,
-  "max_items": 12,
-  "per_source_max": 2,
-  "per_topic_max": 4,
-  "reserved": {
-   "每日市场报告": 1
+  "_note_max_items": "兼容旧字段：真正生效的是 quotas.max_items（这里两边都写 12，改配额请改 quotas）。",
+  "ai_window_hours": 30,
+  "_note_arxiv_days": "arXiv 截断天数。2026-11-30 从 3 改到 7：API 的 submittedDate 走美东且周末不更新，3 天在周一必然为空；近 N 天为 0 时代码还会兜底放宽到 14 天取最多 2 条。",
+  "arxiv_days": 7,
+  "_note_summary": "AI 中文摘要（2026-12-02 第七批：summary-v3）：提示词、JSON 解析与字数预算都在 digest.py，模型调用走主机 pocketLlm 通用桥（一次调用同时产出 aiSummary 与 aiDetail），App 端按 items[].aiSummary / items[].aiDetail 渲染，字段缺失时回退。enabled=false 整块关掉（不调用模型、不花钱）；prompt_version 进缓存键，改它等于让旧缓存全部失效；max_items 只给最终入选的前 N 条生成（0 = 不限）；model 会写进 aiSummary.model，必须与 profile 里 pocket-llm 那一行的 model 一致（当前 deepseek-v4.1-flash）。",
+  "summary": {
+    "enabled": true,
+    "prompt_version": "summary-v3-zh",
+    "max_items": 12,
+    "model": "deepseek-v4.1-flash"
   },
-  "arxiv_relevance_discount": 0.85,
-  "dedup_ratio_social": 0.65,
-  "dedup_ratio_other": 0.32
- },
- "topics": [
-  {
-   "id": "dsh",
-   "label": "DSH / agent 基建",
-   "weight": 3,
-   "keywords": [
-    "dsh",
-    "deepseek harness",
-    "cordis",
-    "agent",
-    "mcp",
-    "tool use",
-    "coding agent"
-   ]
+  "_note_detail": "全文提炼与延伸阅读（2026-12-01 第六批）。enabled=false 整块关掉（不抓原文、不写 aiDetail/related，只保留 v1 行为）；max_chars 抓回原文的字数上限（超出按行块截断）；fetch_timeout 单次抓取 socket 超时（秒）；sections_min/max 决定 aiDetail.sections 的段数（每段 h ≤ 8 字、p 120-300 字、总字数 700-1500，不合格整条不写）；related_max 是延伸阅读条数上限（0 = 不写 related），候选只来自本批 + 最近 30 批 history + 当日 arXiv，档位低于原文的一律不要，凑不够宁缺毋滥。抓不到原文时 detail 的 basis=summary，模型只基于 280 字摘要写 3 段。",
+  "detail": {
+    "enabled": true,
+    "max_chars": 20000,
+    "fetch_timeout": 6,
+    "sections_min": 3,
+    "sections_max": 6,
+    "related_max": 3
   },
-  {
-   "id": "ai-eng",
-   "label": "AI 工程",
-   "weight": 2,
-   "keywords": [
-    "llm",
-    "model",
-    "openai",
-    "anthropic",
-    "gemini",
-    "claude",
-    "gpt",
-    "release",
-    "inference",
-    "模型"
-   ],
-   "negative_keywords": [
-    "融资",
-    "funding",
-    "招聘",
-    "hiring",
-    "webinar"
-   ]
+  "_note_rank_weights": "R3 排序权重：相关性 / 源权重 / 新鲜度三项各自除以本批最大值归一到 0..1，再按这里的权重求和。三项不必加起来等于 1（默认是 1.0），但通常保持 1 更好读；坏值逐项回退代码默认 0.55 / 0.20 / 0.25。相关性权重通常最该动，源权重 0.20 已经不足以让 official 单独顶掉相关性差距。",
+  "rank_weights": {
+    "relevance": 0.55,
+    "source": 0.2,
+    "freshness": 0.25
   },
-  {
-   "id": "frontend",
-   "label": "前端体验",
-   "weight": 2,
-   "keywords": [
-    "ui",
-    "frontend",
-    "flutter",
-    "react",
-    "design",
-    "css"
-   ]
+  "_note_negative": "R3 负向词：全局 negative_keywords 对所有条目生效；topic 自己的 negative_keywords 只对该 topic 命中的条目生效。两层同词各扣一次（叠加）。命中一个词扣 negative_penalty，最终相关性下限 0（扣到 0 = 当条不推）。词是大小写不敏感的子串/词边界匹配，与正向关键词同一套规则。",
+  "_note_negative_penalty": "2026-12-01 从 0.15 调到 2.5：R3 的 IDF 把相关性抬到 5-61 量级，0.15 只相当于典型条目的 0.5%，负向词几乎只能影响临界名次。2.5 对典型条目（相关性 8-25）是 -10%~-30%，单次命中不再能忽略，但仍在「减分」而不是「一刀切」的量级；要一次命中就扣到 0，需要相关性 < 2.5（本机 30 天历史里最低相关性约 3.7，没有出现过）。调到多少是 tradeoff：调大更狠地压促销/招聘/融资，调小更宽容；单次命中扣分 = negative_penalty × 命中词数，多命中线性累计。",
+  "negative_penalty": 2.5,
+  "negative_keywords": [
+    "促销",
+    "抽奖",
+    "报名",
+    "直播预告",
+    "sponsored",
+    "广告"
+  ],
+  "source_weights": {
+    "_note": "按源质量给的分档倍数；没列到的走 default。调质量只改这里的倍数，不用动代码。",
+    "default": 1.0,
+    "official": 1.4,
+    "paper": 1.2,
+    "media": 1.0,
+    "social": 0.8
   },
-  {
-   "id": "market",
-   "label": "A 股与资源品",
-   "weight": 2,
-   "keywords": [
-    "a股",
-    "上证",
-    "有色",
-    "黄金",
-    "稀土",
-    "铜",
-    "铝",
-    "锂",
-    "行情",
-    "财报",
-    "央行"
-   ]
+  "source_kinds": {
+    "_note": "具体 source 值 → 分档名（official / paper / media / social）。精确匹配优先；未列到的再看 source_kind_prefixes，最后走 source_weights.default。新源在这里加一行即可，source 值必须和抓取结果里的原文一致。",
+    "OpenAI：官网动态（RSS · 排除企业/客户案例）": "official",
+    "Anthropic：Research（发表成果 · 网页）": "official",
+    "Claude：Blog（网页）": "official",
+    "Claude 应用发布说明": "official",
+    "MiniMax：Blog（网页）": "official",
+    "Google AI：DEV 作者专属（RSS）": "official",
+    "OpenClaw：Blog（网页）": "official",
+    "Pydantic AI 官方文章": "official",
+    "Fireworks AI（网页）": "official",
+    "Figma AI / Agent / Make": "official",
+    "Goodfire Research（网页）": "official",
+    "METR：Blog（网页）": "official",
+    "Calif：Research（AI 漏洞研究）": "official",
+    "蚂蚁 inclusionAI：HuggingFace 新模型": "official",
+    "每日市场报告": "official",
+    "arXiv": "paper",
+    "TechCrunch：AI（RSS）": "media",
+    "Hacker News：AI 热帖": "media",
+    "Ars Technica：AI（RSS）": "media",
+    "IT之家·人工智能": "media",
+    "ChinaTalk（RSS）": "media",
+    "Pragmatic Engineer（RSS）": "media",
+    "X：Addy Osmani (@addyosmani)": "social",
+    "X：Ado Kukic（Anthropic 开发者关系，Claude Code） (@adocomplete)": "social",
+    "X：Anthropic (@AnthropicAI)": "social",
+    "X：Claude (@claudeai)": "social",
+    "X：Elon Musk (@elonmusk, xAI)": "social",
+    "X：Greg Brockman (@gdb)": "social",
+    "X：OpenClaw (@openclaw)": "social",
+    "X：Philipp Schmid（Google DeepMind 开发者体验） (@_philschmid)": "social",
+    "X：Rohan Paul (@rohanpaul_ai)": "social",
+    "X：Tibo (@thsottiaux)": "social",
+    "X：卡兹克 (@Khazix0918)": "social",
+    "X：面壁智能 OpenBMB (@OpenBMB)": "social",
+    "公众号：MiniMax（稀宇科技）": "social",
+    "公众号：数字生命卡兹克": "social",
+    "Ed Zitron 长文 / Where’s Your Ed At（RSS）": "social"
   },
-  {
-   "id": "oss",
-   "label": "开源与工具",
-   "weight": 1,
-   "keywords": [
-    "open source",
-    "github",
-    "cli",
-    "tool",
-    "self-host",
-    "homelab",
-    "开源"
-   ]
+  "source_kind_prefixes": {
+    "_note": "按前缀兜底：新出现的 X 账号 / 公众号自动归到 social，不必逐个列；单源上限也按这些前缀归组（X： 整个频道算一个源）。",
+    "X：": "social",
+    "公众号：": "social"
   },
-  {
-   "label": "大模型评测与基准",
-   "weight": 2,
-   "keywords": [
-    "benchmark",
-    "评测",
-    "榜单",
-    "leaderboard",
-    "eval",
-    "swe-bench",
-    "mmlu",
-    "arena"
-   ]
+  "_note_quotas": "R4 配额。0 表示该上限不生效（不限）。缺任何一项都走代码内置默认，写坏了只丢那一项。reserved 的键可以是源名也可以是 section 名。arxiv_relevance_discount 只乘进 rank 的相关性项，items[].score 仍是原始相关性。",
+  "quotas": {
+    "_note_dedup": "两个比例阈值是去重的「严档 / 宽档」。严档 dedup_ratio_social 用于英文标题、论文↔论文、跨账号社交↔社交（英文实词集只有 7-12 个，0.5 就是 4 个通用词；跨账号社交 0.62 那对是同一话题的不同帖子，误合并代价高）。宽档 dedup_ratio_other 用于中文里同源或跨源的非社交组合（中文 2-gram 通常 15-30 个，0.32 已是 5 个以上具体 gram；真同事件对实测落在 0.33-0.40）。交集下限恒为 3。",
+    "news": 8,
+    "arxiv": 4,
+    "max_items": 12,
+    "per_source_max": 2,
+    "per_topic_max": 4,
+    "reserved": {
+      "每日市场报告": 1
+    },
+    "arxiv_relevance_discount": 0.85,
+    "dedup_ratio_social": 0.65,
+    "dedup_ratio_other": 0.32
   },
-  {
-   "label": "端侧与硬件",
-   "weight": 2,
-   "keywords": [
-    "on-device",
-    "端侧",
-    "npu",
-    "芯片",
-    "local model",
-    "quantization",
-    "手机",
-    "嵌入式",
-    "edge ai"
-   ]
-  },
-  {
-   "label": "安全与合规",
-   "weight": 2,
-   "keywords": [
-    "security",
-    "cve",
-    "漏洞",
-    "合规",
-    "隐私",
-    "data protection",
-    "supply chain",
-    "审计"
-   ]
-  }
- ]
+  "topics": [
+    {
+      "id": "dsh",
+      "label": "DSH / agent 基建",
+      "weight": 3,
+      "keywords": [
+        "dsh",
+        "deepseek harness",
+        "cordis",
+        "agent",
+        "mcp",
+        "tool use",
+        "coding agent"
+      ]
+    },
+    {
+      "id": "ai-eng",
+      "label": "AI 工程",
+      "weight": 2,
+      "keywords": [
+        "llm",
+        "model",
+        "openai",
+        "anthropic",
+        "gemini",
+        "claude",
+        "gpt",
+        "release",
+        "inference",
+        "模型"
+      ],
+      "negative_keywords": [
+        "融资",
+        "funding",
+        "招聘",
+        "hiring",
+        "webinar"
+      ]
+    },
+    {
+      "id": "frontend",
+      "label": "前端体验",
+      "weight": 2,
+      "keywords": [
+        "ui",
+        "frontend",
+        "flutter",
+        "react",
+        "design",
+        "css"
+      ]
+    },
+    {
+      "id": "market",
+      "label": "A 股与资源品",
+      "weight": 2,
+      "keywords": [
+        "a股",
+        "上证",
+        "有色",
+        "黄金",
+        "稀土",
+        "铜",
+        "铝",
+        "锂",
+        "行情",
+        "财报",
+        "央行"
+      ]
+    },
+    {
+      "id": "oss",
+      "label": "开源与工具",
+      "weight": 1,
+      "keywords": [
+        "open source",
+        "github",
+        "cli",
+        "tool",
+        "self-host",
+        "homelab",
+        "开源"
+      ]
+    },
+    {
+      "label": "大模型评测与基准",
+      "weight": 2,
+      "keywords": [
+        "benchmark",
+        "评测",
+        "榜单",
+        "leaderboard",
+        "eval",
+        "swe-bench",
+        "mmlu",
+        "arena"
+      ]
+    },
+    {
+      "label": "端侧与硬件",
+      "weight": 2,
+      "keywords": [
+        "on-device",
+        "端侧",
+        "npu",
+        "芯片",
+        "local model",
+        "quantization",
+        "手机",
+        "嵌入式",
+        "edge ai"
+      ]
+    },
+    {
+      "label": "安全与合规",
+      "weight": 2,
+      "keywords": [
+        "security",
+        "cve",
+        "漏洞",
+        "合规",
+        "隐私",
+        "data protection",
+        "supply chain",
+        "审计"
+      ]
+    }
+  ]
 }

@@ -160,6 +160,21 @@ test('complete: a provider error finish becomes model-failed', async () => {
   assert.equal(info.stats.lastError.code, CODES.MODEL_FAILED)
 })
 
+test('complete: a reasoning block around the answer is skipped, not fatal', async () => {
+  const answer = [
+    { type: 'block-start', blockType: 'reasoning' },
+    { type: 'reasoning-delta', text: '先想一想' },
+    { type: 'block-end', block: { type: 'reasoning', text: '先想一想' } },
+    { type: 'block-start', blockType: 'text' },
+    ...TEXT_ANSWER,
+    { type: 'block-end', block: { type: 'text', text: ' 结论文字 ' } },
+  ]
+  const service = new PocketLlmService(llmContext(scriptedLlm(() => answer)), normalizeConfig(undefined), { version: 'test' })
+  const result = await service.complete(undefined, [{ role: 'user', content: 'x' }])
+  assert.equal(result.text, '结论文字', 'reasoning never leaks into the answer')
+  assert.equal(result.finish, 'stop')
+})
+
 test('complete: truncation, empty output and non-text blocks are distinct failures', async () => {
   const cases = [
     [[{ type: 'finish', reason: { kind: 'max-tokens' } }], CODES.TRUNCATED],
