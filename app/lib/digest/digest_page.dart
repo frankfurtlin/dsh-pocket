@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../l10n/l10n.dart';
@@ -6,6 +8,8 @@ import '../ui/shell/page_frame.dart' show AppPage, GlassIconButton;
 import '../ui/theme/app_icons.dart';
 import '../ui/theme/theme.dart';
 import 'digest_api.dart';
+import 'digest_read_state.dart';
+import 'digest_reader_page.dart';
 import 'digest_tile.dart';
 
 /// 「消息」tab：按你的兴趣方向挑出来的内容。
@@ -43,6 +47,14 @@ class _DigestPageState extends State<DigestPage> {
   DigestSnapshot _snapshot = DigestSnapshot.empty;
   final List<DigestItem> _items = [];
   final Set<String> _seen = {};
+
+  /// 每批在 [_items] 里的那一段（最新一批在前）。列表在批次之间画一条日期 + 未读数
+  /// 的分隔，这样「这一批」和「上一批」不混在一起。
+  final List<_FeedBatch> _feed = [];
+
+  /// 已经读过（打开过阅读器）的条目 id，[DigestReadStore] 持久化。
+  final Set<String> _read = {};
+  static const _readStore = DigestReadStore();
 
   /// 比当前这一批更旧的批次（最新在前），按需一批一批取。
   List<DigestBatch> _batches = const [];
@@ -85,9 +97,13 @@ class _DigestPageState extends State<DigestPage> {
     try {
       final snapshot = await DigestApi.load();
       final index = await _readIndex();
+      final read = await _readStore.load();
       if (!mounted) return;
       setState(() {
         _snapshot = snapshot;
+        _read
+          ..clear()
+          ..addAll(read);
         _resetFeed(snapshot, index);
         _loading = false;
         _error = null;
@@ -121,6 +137,9 @@ class _DigestPageState extends State<DigestPage> {
     _seen
       ..clear()
       ..addAll(snapshot.items.map((item) => item.id));
+    _feed
+      ..clear()
+      ..add(_FeedBatch(id: current, at: snapshot.generatedAt, start: 0, count: snapshot.items.length));
     _batches = [
       for (final batch in index.batches)
         if (batch.id != current) batch,
@@ -143,9 +162,14 @@ class _DigestPageState extends State<DigestPage> {
       final items = await DigestApi.batchItems(batch.id);
       if (!mounted) return;
       setState(() {
+        final start = _items.length;
         _next += 1;
         for (final item in items) {
           if (_seen.add(item.id)) _items.add(item);
+        }
+        // 全是重复条目时这一批没有新内容，不画一个空的分界。
+        if (_items.length > start) {
+          _feed.add(_FeedBatch(id: batch.id, at: batch.at, start: start, count: _items.length - start));
         }
         _exhausted = _next >= _batches.length;
       });
@@ -275,7 +299,7 @@ class _DigestPageState extends State<DigestPage> {
             SliverPadding(
               padding: const EdgeInsets.symmetric(horizontal: AppSpace.gutter),
               sliver: SliverList.builder(
-                itemCount: 1 + _items.length + 1,
+                itemCount: 1 + _rows.length + 1,
                 itemBuilder: (context, index) {
                   if (index == 0) {
                     // 左右留白由上面那层 SliverPadding 给；这里再给就是双份，
@@ -288,11 +312,101 @@ class _DigestPageState extends State<DigestPage> {
                       subtitle: Text(l10n.digestPushSubtitle),
                     );
                   }
-                  if (index <= _items.length) return DigestTile(item: _items[index - 1]);
+                  if (index <= _rows.length) {
+                    final row = _rows[index - 1];
+                    return row is _FeedBatch
+                        ? _batchHeader(context, row)
+                        : DigestTile(item: row as DigestItem, read: _read.contains(row.id), onOpen: _open);
+                  }
                   return _footer(context);
                 },
               ),
             ),
+        ],
+      ),
+    );
+  }
+
+  /// 每条批次切成「批次头 + 它的条目」，[build] 按下标懒构建。
+  List<Object> get _rows => [
+    for (final batch in _feed) ...[
+      batch,
+      for (var i = batch.start; i < batch.start + batch.count; i++) _items[i],
+    ],
+  ];
+
+  /// 读过没有：打开阅读器就算读过，先更新界面再异步落盘。
+  void _open(DigestItem item) {
+    if (!_read.contains(item.id)) {
+      setState(() => _read.add(item.id));
+      unawaited(_readStore.mark(item.id, _read));
+    }
+    unawaited(
+      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => DigestReaderPage(item: item))),
+    );
+  }
+
+  int _unreadIn(_FeedBatch batch) {
+    var unread = 0;
+    for (var i = batch.start; i < batch.start + batch.count; i++) {
+      if (!_read.contains(_items[i].id)) unread++;
+    }
+    return unread;
+  }
+
+  /// 批次之间的一条分界：左边是这一批什么时候推的，右边还有几条没读。
+  /// 最新一批多一个「最新一批 · 」；读完了显示「已读」，和未读的不是一个颜色。
+  Widget _batchHeader(BuildContext context, _FeedBatch batch) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final colours = DshColors.of(context);
+    final unread = _unreadIn(batch);
+    final local = batch.localTime;
+    var label = batch.at;
+    if (local != null) {
+      final now = DateTime.now();
+      final today = DateTime(now.year, now.month, now.day);
+      final day = DateTime(local.year, local.month, local.day);
+      final diff = today.difference(day).inDays;
+      final l10nOf = MaterialLocalizations.of(context);
+      final time = l10nOf.formatTimeOfDay(
+        TimeOfDay.fromDateTime(local),
+        alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
+      );
+      label = switch (diff) {
+        0 => '${l10n.digestToday} $time',
+        1 => '${l10n.digestYesterday} $time',
+        _ => '${l10nOf.formatShortDate(local)} $time',
+      };
+    }
+    if (identical(batch, _feed.first)) label = '${l10n.digestLatestBatch} · $label';
+    final badge = unread > 0 ? l10n.digestBatchUnread(unread) : l10n.digestBatchAllRead;
+    return Padding(
+      key: ValueKey('digest-batch-${batch.id}'),
+      padding: EdgeInsets.only(top: identical(batch, _feed.first) ? 8 : 24, bottom: 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  label,
+                  style: theme.textTheme.labelLarge?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                ),
+              ),
+              Text(
+                badge,
+                key: ValueKey('digest-batch-unread-${batch.id}'),
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: unread > 0 ? theme.colorScheme.primary : colours.textTertiary,
+                  fontWeight: unread > 0 ? FontWeight.w600 : FontWeight.w500,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Divider(height: 1, thickness: 1, color: theme.colorScheme.outlineVariant.withValues(alpha: 0.55)),
         ],
       ),
     );
@@ -361,4 +475,21 @@ class _DigestPageState extends State<DigestPage> {
     // 还有下一批没取：留一条底边，滑到这里时预取已经开始。
     return const SizedBox(height: 24);
   }
+}
+
+
+/// 一批推送在 [_DigestPageState._items] 里占的那一段：最新一批在最前面。
+class _FeedBatch {
+  const _FeedBatch({required this.id, required this.at, required this.start, required this.count});
+
+  final String id;
+
+  /// `generatedAt` 原文（ISO 8601）。
+  final String at;
+
+  /// 这一批第一条在 [_DigestPageState._items] 的下标，和条数。
+  final int start;
+  final int count;
+
+  DateTime? get localTime => DateTime.tryParse(at)?.toLocal();
 }

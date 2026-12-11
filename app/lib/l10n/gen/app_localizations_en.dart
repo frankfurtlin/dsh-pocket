@@ -5647,6 +5647,29 @@ class L10nEn extends L10n {
       'Couldn\'t load older items — check the network and retry';
 
   @override
+  String digestBatchUnread(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count unread',
+      one: '1 unread',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get digestBatchAllRead => 'Read';
+
+  @override
+  String get digestToday => 'Today';
+
+  @override
+  String get digestYesterday => 'Yesterday';
+
+  @override
+  String get digestLatestBatch => 'Latest';
+
+  @override
   String get engineNewChatDefaultsLast => 'New chat defaults (last choice)';
 
   @override

@@ -23,9 +23,13 @@ import 'digest_api.dart';
 import 'digest_reader_page.dart';
 
 class DigestTile extends StatelessWidget {
-  const DigestTile({super.key, required this.item, this.onOpen});
+  const DigestTile({super.key, required this.item, this.onOpen, this.read = false});
 
   final DigestItem item;
+
+  /// 读过没有（[DigestPage] 打开过阅读器就算读过）：未读时标题前有一个小圆点，
+  /// 读过的标题降一档颜色。是否已读只影响这一处，不删不改内容。
+  final bool read;
 
   /// 点开这一条的去处。默认在 App 内打开（[DigestReaderPage]）；测试或别处想
   /// 换一个去处就传这个（收到的仍是本条内容）。没有 url 的条目永远不回调。
@@ -57,7 +61,36 @@ class DigestTile extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               // 原文标题是「这是什么」的锚点，摘要说的都是它。
-              Text(item.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: theme.textTheme.titleSmall),
+              // 未读：标题前一个 7px 的圆点（正文色系里唯一的强调色）；读过：标题
+              // 降为次要色，一眼能和未读分开，但不至于像禁用。
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (!read)
+                    Padding(
+                      key: ValueKey('digest-unread-${item.id}'),
+                      padding: const EdgeInsets.only(top: 7, right: 8),
+                      child: Container(
+                        width: 7,
+                        height: 7,
+                        decoration: BoxDecoration(
+                          color: theme.colorScheme.primary,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                    ),
+                  Expanded(
+                    child: Text(
+                      item.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        color: read ? theme.colorScheme.onSurfaceVariant : null,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
               if (summary == null || summary.isEmpty)
                 ..._original(theme)
               else

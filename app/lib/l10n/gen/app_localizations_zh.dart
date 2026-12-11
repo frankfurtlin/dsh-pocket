@@ -5084,6 +5084,23 @@ class L10nZh extends L10n {
   String get digestLoadMoreFailed => '拉不到更早的推送，检查网络后再试';
 
   @override
+  String digestBatchUnread(int count) {
+    return '$count 条未读';
+  }
+
+  @override
+  String get digestBatchAllRead => '已读';
+
+  @override
+  String get digestToday => '今天';
+
+  @override
+  String get digestYesterday => '昨天';
+
+  @override
+  String get digestLatestBatch => '最新一批';
+
+  @override
   String get engineNewChatDefaultsLast => '新对话默认（上次选择）';
 
   @override

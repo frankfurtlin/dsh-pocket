@@ -107,19 +107,22 @@ void main() {
   testWidgets('the switch row starts on the same column as the item cards', (tester) async {
     // 这一页是根内容，AppPage 在手机宽度上不给左右内边距；留白归这一页自己
     // （AppSpace.gutter）。开关行和卡片必须从同一条竖线开始，否则开关行就贴着
-    // 屏幕边（真机反馈）。
+    // 屏幕边（真机反馈）。未读圆点在卡片内部占 15px，所以比的是卡片的左边缘，
+    // 不是标题文字；标题自己再缩进 15，那是圆点的位置。
     await pumpPage(tester);
 
     final row = tester.getTopLeft(
       find.descendant(of: find.byType(SwitchListTile), matching: find.text(lookupL10n(AppLocale.zhCN).digestPushTitle)),
     );
-    final card = tester.getTopLeft(
+    final card = tester.getTopLeft(find.byType(DigestTile).first);
+    final title = tester.getTopLeft(
       find.descendant(of: find.byType(DigestTile), matching: find.text('缓存里的这一条')),
     );
 
     expect(row.dx, card.dx, reason: '开关行和卡片要同一条竖线');
     expect(row.dx, AppSpace.gutter, reason: '左右内边距就是项目的页面栅格');
     expect(card.dx, AppSpace.gutter);
+    expect(title.dx, greaterThan(card.dx), reason: '未读时标题给圆点让出位置');
   });
 
   testWidgets('refresh brings the new items and leaves the switch alone', (tester) async {

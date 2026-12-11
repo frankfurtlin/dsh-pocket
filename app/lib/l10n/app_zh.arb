@@ -3117,6 +3117,18 @@
   "digestNoAiSummary": "这一条还没有 AI 摘要",
   "digestEndOfHistory": "已经是全部历史了",
   "digestLoadMoreFailed": "拉不到更早的推送，检查网络后再试",
+  "digestBatchUnread": "{count} 条未读",
+  "@digestBatchUnread": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "digestBatchAllRead": "已读",
+  "digestToday": "今天",
+  "digestYesterday": "昨天",
+  "digestLatestBatch": "最新一批",
   "engineNewChatDefaultsLast": "新对话默认（上次选择）",
   "engineNewChatDefaultsFixed": "新对话默认（固定）",
   "engineNewChatUseLast": "沿用上次",

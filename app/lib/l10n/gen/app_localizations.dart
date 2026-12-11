@@ -9329,6 +9329,36 @@ abstract class L10n {
   /// **'拉不到更早的推送，检查网络后再试'**
   String get digestLoadMoreFailed;
 
+  /// No description provided for @digestBatchUnread.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 条未读'**
+  String digestBatchUnread(int count);
+
+  /// No description provided for @digestBatchAllRead.
+  ///
+  /// In zh, this message translates to:
+  /// **'已读'**
+  String get digestBatchAllRead;
+
+  /// No description provided for @digestToday.
+  ///
+  /// In zh, this message translates to:
+  /// **'今天'**
+  String get digestToday;
+
+  /// No description provided for @digestYesterday.
+  ///
+  /// In zh, this message translates to:
+  /// **'昨天'**
+  String get digestYesterday;
+
+  /// No description provided for @digestLatestBatch.
+  ///
+  /// In zh, this message translates to:
+  /// **'最新一批'**
+  String get digestLatestBatch;
+
   /// No description provided for @engineNewChatDefaultsLast.
   ///
   /// In zh, this message translates to:

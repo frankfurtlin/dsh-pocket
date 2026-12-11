@@ -61,3 +61,20 @@ adb 等于手机完全控制权：验完 `adb disconnect`，并关掉无线调�
 - integration 测试依赖真实网络与公开 feed，CI 上偶发超时会红，重跑一次即可；
 - 模拟器是 x86_64，arm64 的 JNI / 原生库行为仍要靠真机确认；
 - golden 基线里的中文是方块（Ahem 字体），永远不要从基线读文案。
+
+## 本机跑测试：绕开 DSH 的 3 GB cgroup
+
+`flutter test` 的前端编译器峰值约 2 GB，而 DSH 服务（`deepseek-harness.service`）
+被限制在 3 GB `memory.max` 里；在 DSH 会话里直接跑会被 OOM 杀掉，表现为
+`The Dart compiler exited unexpectedly`，或者编译卡十几分钟没输出。
+
+把测试放到 `system.slice` 的临时 scope 里跑（不改服务配置，退出即回收）：
+
+```bash
+systemd-run --scope --quiet --unit=dsh-test-$(date +%s) -p MemoryMax=5G --collect \
+  bash -lc 'cd /root/workspace/dsh-pocket/app && source /root/toolchain/env.sh && \
+            flutter test --no-pub --concurrency=1'
+```
+
+`systemd-run --scope` 里的 `/proc/self/cgroup` 是 `system.slice/dsh-test-….scope`，
+可用内存回到整机；整套 184 项约 50 秒。golden 重生成同理加 `--update-goldens`。

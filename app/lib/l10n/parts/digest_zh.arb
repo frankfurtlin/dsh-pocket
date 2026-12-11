@@ -31,5 +31,17 @@
     }
   },
   "digestEndOfHistory": "已经是全部历史了",
-  "digestLoadMoreFailed": "拉不到更早的推送，检查网络后再试"
+  "digestLoadMoreFailed": "拉不到更早的推送，检查网络后再试",
+  "digestBatchUnread": "{count} 条未读",
+  "digestBatchAllRead": "已读",
+  "digestToday": "今天",
+  "digestYesterday": "昨天",
+  "digestLatestBatch": "最新一批",
+  "@digestBatchUnread": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

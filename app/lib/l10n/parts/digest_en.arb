@@ -17,5 +17,17 @@
   "digestReadOriginal": "Read the original",
   "digestNoAiSummary": "No AI summary for this item yet",
   "digestEndOfHistory": "That's the whole history",
-  "digestLoadMoreFailed": "Couldn't load older items — check the network and retry"
+  "digestLoadMoreFailed": "Couldn't load older items — check the network and retry",
+  "digestBatchUnread": "{count, plural, =1{1 unread} other{{count} unread}}",
+  "digestBatchAllRead": "Read",
+  "digestToday": "Today",
+  "digestYesterday": "Yesterday",
+  "digestLatestBatch": "Latest",
+  "@digestBatchUnread": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

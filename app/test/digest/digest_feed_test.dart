@@ -10,6 +10,7 @@ import 'dart:convert';
 
 import 'package:dsh_app/digest/digest_api.dart';
 import 'package:dsh_app/digest/digest_page.dart';
+import 'package:dsh_app/digest/digest_reader_page.dart';
 import 'package:dsh_app/digest/digest_tile.dart';
 import 'package:dsh_app/l10n/l10n.dart';
 import 'package:dsh_app/ui/theme/theme.dart';
@@ -113,14 +114,41 @@ void main() {
     expect(find.text('最新的一条 0'), findsOneWidget);
     expect(find.text('更早的一条'), findsNothing, reason: '首屏只有最新一批');
     expect(find.byType(DigestTile), findsWidgets);
+    // 批次之间的分界：最新一批有自己的头和未读数（30 条都没读）。
+    expect(find.byKey(const ValueKey('digest-batch-20261210-0618')), findsOneWidget);
+    expect(find.byKey(const ValueKey('digest-batch-unread-20261210-0618')), findsOneWidget);
+    expect(find.text(zh.digestBatchUnread(30)), findsOneWidget);
+    // 未读圆点：这一条还没打开过。
+    expect(find.byKey(const ValueKey('digest-unread-new-0')), findsOneWidget);
 
     await scrollToBottom(tester);
 
     expect(find.text('更早的一条'), findsOneWidget);
     expect(find.text('最老的一条'), findsOneWidget);
     expect(find.text(zh.digestEndOfHistory), findsOneWidget);
+    // 每一批都有自己的日期头；更早的两批也各有一条。
+    expect(find.byKey(const ValueKey('digest-batch-20261209-1800')), findsOneWidget);
+    expect(find.byKey(const ValueKey('digest-batch-20261209-1200')), findsOneWidget);
     // 当前这一批不会被历史那一份重复接一遍。
     expect(find.text('最新的一条 0'), findsNothing, reason: '滑到底后顶部那批已经滚出屏幕');
+  });
+
+  testWidgets('opening an item marks it read and the unread count drops', (tester) async {
+    await pumpPage(tester);
+
+    expect(find.byKey(const ValueKey('digest-unread-new-0')), findsOneWidget);
+    expect(find.text(zh.digestBatchUnread(30)), findsOneWidget);
+
+    await tester.tap(find.text('最新的一条 0'));
+    await tester.pumpAndSettle();
+    // 阅读器打开了（摘要页），返回后那一条是已读。
+    expect(find.byType(DigestReaderPage), findsOneWidget);
+    tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('digest-unread-new-0')), findsNothing);
+    expect(find.text(zh.digestBatchUnread(29)), findsOneWidget);
+    expect(find.text(zh.digestBatchUnread(30)), findsNothing);
   });
 
   testWidgets('a failed batch leaves what is on screen and offers a retry', (tester) async {
