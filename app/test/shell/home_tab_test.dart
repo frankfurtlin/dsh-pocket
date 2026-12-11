@@ -340,17 +340,22 @@ void main() {
     expect(Navigator.of(tester.element(find.byType(HomeShell))).canPop(), isFalse);
   });
 
-  testWidgets('the keyboard takes the bar away, and gives it back', (tester) async {
+  testWidgets('the keyboard leaves the bar where it is', (tester) async {
     await _pumpShell(tester);
-    expect(find.byKey(HomeTabBar.barKey), findsOneWidget);
+    final bar = find.byKey(HomeTabBar.barKey);
+    expect(bar, findsOneWidget);
+    final restingTop = tester.getTopLeft(bar).dy;
 
-    // The Scaffold doesn't resize for the keyboard; the bar makes room itself.
+    // The Scaffold doesn't resize for the keyboard: the bar stays put under it,
+    // so the page does not move when the keyboard comes or goes.
     tester.view.viewInsets = const FakeViewPadding(bottom: 300 * _dpr);
     await tester.pumpAndSettle();
-    expect(find.byKey(HomeTabBar.barKey), findsNothing);
+    expect(bar, findsOneWidget);
+    expect(tester.getTopLeft(bar).dy, restingTop);
 
     tester.view.resetViewInsets();
     await tester.pumpAndSettle();
-    expect(find.byKey(HomeTabBar.barKey), findsOneWidget);
+    expect(bar, findsOneWidget);
+    expect(tester.getTopLeft(bar).dy, restingTop);
   });
 }

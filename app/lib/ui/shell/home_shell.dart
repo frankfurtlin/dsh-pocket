@@ -343,11 +343,19 @@ class _HomeShellState extends ConsumerState<HomeShell> with TickerProviderStateM
       });
     }
     // The level-1 tab on show. A wide window keeps its navigation on the rail
-    // (or the sidebar's identity bar), so the bar is a narrow-window thing;
-    // with the keyboard up the conversation needs the room under it, so the
-    // bar gives way rather than the composer (the Scaffold doesn't resize).
+    // (or the sidebar's identity bar), so the bar is a narrow-window thing.
+    //
+    // It stays mounted while the keyboard is up: this Scaffold does not resize
+    // for the keyboard, so the bar is simply covered by it. Hiding and bringing
+    // the bar back made the page under it move by the bar's height twice per
+    // keyboard (2026-12-11 用户: 弹出来导致视觉跳跃); keeping it put means the
+    // keyboard slides over a still page, as WeChat / Telegram / Discord do.
     final tab = ref.watch(homeTabProvider);
-    final barShown = !layout.isExpanded && MediaQuery.viewInsetsOf(context).bottom == 0;
+    final barShown = !layout.isExpanded;
+    // The bar stays mounted under the keyboard, but the page above it gives up the
+    // bar's strip while the keyboard is up: the composer then sits on the keyboard
+    // (not a bar-height above it). The keyboard's own slide covers the change.
+    final keyboardUp = MediaQuery.viewInsetsOf(context).bottom > 0;
     final content = switch (tab) {
       HomeTab.chats => widget.chatBuilder?.call(_onMenu) ?? ChatScreen(onOpenDrawer: _onMenu, backdrop: false),
       // 消息 = 兴趣推送: a root page of its own, like the chat and the settings hub.
@@ -430,7 +438,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with TickerProviderStateM
                             // The bar floats over the page: its strip stays the
                             // page's. The chat composer pays the system inset
                             // itself, so the two land exactly together.
-                            padding: EdgeInsets.only(bottom: barShown ? HomeTabBar.barHeight : 0),
+                            padding: EdgeInsets.only(bottom: barShown && !keyboardUp ? HomeTabBar.barHeight : 0),
                             child: RawGestureDetector(
                               // translucent: join the hit chain without swallowing taps
                               // meant for the page on show; wraps the whole column so
@@ -474,7 +482,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with TickerProviderStateM
                         child: ExcludeSemantics(
                           // Behind an open side the bar is covered, as the page
                           // under it is; a tap closes the side instead.
-                          excluding: _open || _quickPanelOpen,
+                          excluding: _open || _quickPanelOpen || keyboardUp,
                           child: const HomeTabBar(),
                         ),
                       ),
