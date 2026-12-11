@@ -352,10 +352,12 @@ class _HomeShellState extends ConsumerState<HomeShell> with TickerProviderStateM
     // keyboard slides over a still page, as WeChat / Telegram / Discord do.
     final tab = ref.watch(homeTabProvider);
     final barShown = !layout.isExpanded;
-    // The bar stays mounted under the keyboard, but the page above it gives up the
-    // bar's strip while the keyboard is up: the composer then sits on the keyboard
-    // (not a bar-height above it). The keyboard's own slide covers the change.
-    final keyboardUp = MediaQuery.viewInsetsOf(context).bottom > 0;
+    // The bar stays mounted under the keyboard, and the page above it gives up the
+    // bar's strip *in step with the keyboard*: the composer rides the keyboard down
+    // and stops exactly on the bar, instead of dropping to the screen bottom first
+    // and being pushed back up by the bar (2026-12-11 用户: 弹到最底下又被挤上来).
+    final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
+    final keyboardUp = keyboardInset > 0;
     final content = switch (tab) {
       HomeTab.chats => widget.chatBuilder?.call(_onMenu) ?? ChatScreen(onOpenDrawer: _onMenu, backdrop: false),
       // 消息 = 兴趣推送: a root page of its own, like the chat and the settings hub.
@@ -438,7 +440,11 @@ class _HomeShellState extends ConsumerState<HomeShell> with TickerProviderStateM
                             // The bar floats over the page: its strip stays the
                             // page's. The chat composer pays the system inset
                             // itself, so the two land exactly together.
-                            padding: EdgeInsets.only(bottom: barShown && !keyboardUp ? HomeTabBar.barHeight : 0),
+                            padding: EdgeInsets.only(
+                              bottom: barShown
+                                  ? (HomeTabBar.barHeight - keyboardInset).clamp(0.0, HomeTabBar.barHeight)
+                                  : 0,
+                            ),
                             child: RawGestureDetector(
                               // translucent: join the hit chain without swallowing taps
                               // meant for the page on show; wraps the whole column so

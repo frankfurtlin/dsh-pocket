@@ -68,23 +68,14 @@ object ThemeAccent {
         if (prefs.contains(KEY)) prefs.getLong(KEY, 0L).toInt() else DEFAULT
     }.getOrDefault(DEFAULT)
 
-    /**
-     * The live activity's colour: the same accent, lightened towards white.
-     *
-     * HyperOS 3 draws the 超级岛 with this notification colour as its fill, and its own text in a
-     * dark ink: the app's accent (#4B67B4) made the island a dark-blue block whose text could not
-     * be read (2026-12-11, Xiaomi). A pale tint keeps that ink readable while still being the
-     * app's colour; the chat notifications keep the full accent.
-     */
-    fun liveColor(context: Context): Int = blendTowardsWhite(notificationColor(context), 0.72f)
+    /** DeepSeek's brand blue: notification icons and the live activity use it (2026-12-11 用户). */
+    const val DEEPSEEK_BLUE = 0xFF4D6BFE.toInt()
 
-    /** [color] mixed [t] towards white (0 keeps it, 1 is white). Pure, for the unit test. */
-    internal fun blendTowardsWhite(color: Int, t: Float): Int {
-        val k = t.coerceIn(0f, 1f)
-        fun channel(shift: Int): Int {
-            val v = (color shr shift) and 0xFF
-            return (v + (255 - v) * k).toInt().coerceIn(0, 255)
-        }
-        return (color.toLong() and 0xFF000000L.toLong()).toInt() or (channel(16) shl 16) or (channel(8) shl 8) or channel(0)
-    }
+    /**
+     * The live activity's colour. HyperOS paints the status-bar chip / island icon with this as
+     * its fill and picks a contrasting ink for the text; a pale fill made it pick dark ink, which
+     * the always-dark island card then swallowed (2026-12-11, Xiaomi 14 Ultra / HyperOS 4.0.2).
+     * Brand blue is dark enough for the system to pick light ink.
+     */
+    fun liveColor(context: Context): Int = DEEPSEEK_BLUE
 }
