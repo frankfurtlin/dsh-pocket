@@ -5,6 +5,11 @@ analyzer:
     - build/**
     - android/**
     - ios/**
+    # `flutter gen-l10n` emits GlobalMaterialLocalizations / GlobalCupertinoLocalizations
+    # imports from flutter_localizations, which Flutter 3.50 deprecates in favour of
+    # material_ui / cupertino_ui. The file is generated, never edited by hand (AGENTS.md),
+    # so it is excluded instead of being patched after every generation.
+    - lib/l10n/gen/**
 
 formatter:
   page_width: 120

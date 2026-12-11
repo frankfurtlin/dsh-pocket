@@ -35,7 +35,6 @@ class Composer extends StatefulWidget {
   const Composer({
     super.key,
     this.footer,
-    this.keyboardInset = 0,
     required this.controller,
     required this.connected,
     required this.running,
@@ -142,7 +141,6 @@ class Composer extends StatefulWidget {
 
   /// The keyboard's height, from a page that still knows it: how [footer] tells the
   /// keyboard going down from the field losing focus.
-  final double keyboardInset;
 
   /// Editor lines for a page whose [pageContext] still carries the keyboard
   /// inset: six, or as many as fit in two fifths of the height above the
@@ -175,6 +173,7 @@ class _ComposerState extends State<Composer> with SingleTickerProviderStateMixin
 
   void _draftChanged() {
     _draftEmpty.value = widget.controller.text.trim().isEmpty;
+    _syncOpen();
   }
 
   // One value for everything that moves when the composer opens: the corners, the text's
@@ -182,16 +181,14 @@ class _ComposerState extends State<Composer> with SingleTickerProviderStateMixin
   late final AnimationController _openController = AnimationController(vsync: this, duration: AppMotion.collapse);
   late final Animation<double> _open = CurvedAnimation(parent: _openController, curve: AppMotion.collapseCurve);
 
-  /// The keyboard went down with the field still focused.
-  bool _keyboardDown = false;
-  double _keyboardPeak = 0;
-
   void _syncOpen() {
     if (!mounted || widget.footer == null) return;
     // A page or sheet over it (the model sheet) takes the focus and the keyboard for a
     // moment: they come back with it, and the composer waits as it is.
     if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
-    final open = (widget.focusNode?.hasFocus ?? false) && !_keyboardDown;
+    // 布局只看「有没有内容 / 有没有焦点」，不看键盘：收起键盘时输入框格局不动，
+    // 草稿里的文字也不会因为宽度变化重新折行跳一下（2026-12-11 用户反馈）。
+    final open = (widget.focusNode?.hasFocus ?? false) || widget.controller.text.trim().isNotEmpty;
     _openController.duration = AppMotion.of(context, AppMotion.collapse);
     if (open && _openController.status != AnimationStatus.forward && !_openController.isCompleted) {
       unawaited(_openController.forward());
@@ -200,24 +197,7 @@ class _ComposerState extends State<Composer> with SingleTickerProviderStateMixin
     }
   }
 
-  void _focusChanged() {
-    if (widget.focusNode?.hasFocus ?? false) _keyboardDown = false;
-    _syncOpen();
-  }
-
-  void _keyboardMoved(double before) {
-    final inset = widget.keyboardInset;
-    if (inset == before || !(ModalRoute.of(context)?.isCurrent ?? true)) return;
-    if (inset > before) {
-      _keyboardDown = false;
-      if (inset > _keyboardPeak) _keyboardPeak = inset;
-    } else if (inset < _keyboardPeak * 0.5) {
-      // Most of the way down, so not the keyboard just changing height.
-      _keyboardDown = true;
-      _keyboardPeak = 0;
-    }
-    _syncOpen();
-  }
+  void _focusChanged() => _syncOpen();
 
   @override
   void didChangeDependencies() {
@@ -311,7 +291,6 @@ class _ComposerState extends State<Composer> with SingleTickerProviderStateMixin
       oldWidget.focusNode?.removeListener(_focusChanged);
       widget.focusNode?.addListener(_focusChanged);
     }
-    if (oldWidget.keyboardInset != widget.keyboardInset) _keyboardMoved(oldWidget.keyboardInset);
     if ((oldWidget.footer == null) != (widget.footer == null)) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _syncOpen());
     }
