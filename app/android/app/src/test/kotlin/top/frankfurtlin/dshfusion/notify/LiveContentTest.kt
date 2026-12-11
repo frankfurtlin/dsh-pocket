@@ -90,6 +90,9 @@ class LiveContentTest {
         val base = v2["baseInfo"] as Map<*, *>
         assertEquals("修一下登录页", base["title"])
         assertEquals("运行：git push", base["content"])
+        // The island card is dark: without a colour HyperOS inks the title dark and it reads
+        // as nothing. Dark surfaces get white, light ones ink.
+        assertEquals("#FFFFFF", base["colorTitle"])
     }
 
     @Test fun xiaomiFocusTemplateStaysWithinItsCap() {
