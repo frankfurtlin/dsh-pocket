@@ -198,7 +198,7 @@ object LiveActivity {
     private fun post(ctx: Context, c: LiveContent) {
         val nm = nm(ctx)
         ensureChannel(ctx, nm)
-        val color = ThemeAccent.notificationColor(ctx)
+        val color = ThemeAccent.liveColor(ctx)
         val picture = c.packId?.let { portraitOf(ctx, it, c.mood) }
         val builder = Notification.Builder(ctx, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_dsh)
