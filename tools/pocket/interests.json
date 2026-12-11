@@ -109,7 +109,11 @@
     },
     "arxiv_relevance_discount": 0.7,
     "dedup_ratio_social": 0.65,
-    "dedup_ratio_other": 0.32
+    "dedup_ratio_other": 0.32,
+    "hard_source_max": {
+      "GitHub Trending": 3,
+      "Product Hunt": 3
+    }
   },
   "topics": [
     {

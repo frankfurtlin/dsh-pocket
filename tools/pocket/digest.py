@@ -250,6 +250,7 @@ DEFAULT_QUOTAS = {
     'per_topic_max': 4,               # 同一主题（tags[0]）最多几条
     'reserved': {'每日市场报告': 1, 'GitHub Trending': 1, 'Product Hunt': 1},
     'arxiv_relevance_discount': 0.7,   # rank 里的相关性乘数（只对 arXiv）
+    'hard_source_max': {'GitHub Trending': 3, 'Product Hunt': 3},  # 第二轮也生效的单源硬上限
     'dedup_ratio_social': 0.65,       # 严档比例阈值
     'dedup_ratio_other': 0.32,        # 宽档比例阈值
 }
@@ -396,6 +397,18 @@ def quotas(cfg: dict | None = None) -> dict:
         out['reserved'] = cleaned
     elif reserved is not None:
         _warn_once(f'quotas.reserved 类型不对（{type(reserved).__name__}），用默认')
+    hard = raw.get('hard_source_max')
+    if isinstance(hard, dict):
+        cleaned = {}
+        for key, value in hard.items():
+            if not isinstance(key, str) or not key.strip() or key.startswith('_'):
+                continue
+            cap = _as_int(value, 0, 0)
+            if cap > 0:
+                cleaned[key.strip()] = cap
+        out['hard_source_max'] = cleaned
+    elif hard is not None:
+        _warn_once(f'quotas.hard_source_max 类型不对（{type(hard).__name__}），用空表')
     return out
 
 
@@ -1219,13 +1232,32 @@ def _parse_github_trending(page: str, cfg: dict, now_dt: datetime | None = None)
     return out
 
 
+GITHUB_CACHE = os.path.join(STATE_DIR, 'github-trending.html')
+GITHUB_CACHE_HOURS = 12
+
+
 def from_github_trending(cfg: dict) -> list[dict]:
-    # GitHub 从这台机器偶尔读超时（实测 20s 会抛）；重试一次并放宽超时，
-    # 再失败才当这一路没有内容——不能因为一次超时就让当天榜单整批缺席。
+    # GitHub 从这台机器偶尔读超时（实测 20s/30s 都会抛）；重试两次，仍失败就用
+    # 12 小时内的上一份页面兜底——不能因为一次超时就让当天榜单整批缺席。
     for timeout in (30, 45):
         raw = fetch('https://github.com/trending?since=daily', timeout=timeout)
         if raw:
+            try:
+                os.makedirs(STATE_DIR, exist_ok=True)
+                with open(GITHUB_CACHE, 'wb') as handle:
+                    handle.write(raw)
+                os.chmod(GITHUB_CACHE, 0o600)
+            except OSError:
+                pass
             return _parse_github_trending(raw.decode('utf-8', 'replace'), cfg)
+    try:
+        if time.time() - os.path.getmtime(GITHUB_CACHE) <= GITHUB_CACHE_HOURS * 3600:
+            with open(GITHUB_CACHE, 'rb') as handle:
+                page = handle.read().decode('utf-8', 'replace')
+            print('[warn] GitHub Trending 抓取失败，用 12 小时内的缓存页面', file=sys.stderr)
+            return _parse_github_trending(page, cfg)
+    except OSError:
+        pass
     return []
 
 
@@ -1835,6 +1867,7 @@ def select_by_quota(fresh: list[dict], cfg: dict) -> tuple[list[dict], dict]:
     max_items = max(1, int(q['max_items']))
     news_limit, arxiv_limit = int(q['news']), int(q['arxiv'])
     source_limit, topic_limit = int(q['per_source_max']), int(q['per_topic_max'])
+    hard_limits = q.get('hard_source_max') or {}
     picked: list[dict] = []
     news_count = arxiv_count = 0
     per_source: dict[str, int] = {}
@@ -1848,6 +1881,9 @@ def select_by_quota(fresh: list[dict], cfg: dict) -> tuple[list[dict], dict]:
         if not arxiv and news_limit and news_count >= news_limit:
             continue
         bucket = _source_bucket(item, cfg)
+        hard = int(hard_limits.get(str(item.get('source') or ''), hard_limits.get(bucket, 0)) or 0)
+        if not arxiv and hard and per_source.get(bucket, 0) >= hard:
+            continue
         if not arxiv and source_limit and per_source.get(bucket, 0) >= source_limit:
             continue
         topic = _primary_topic(item)
@@ -1886,6 +1922,11 @@ def select_by_quota(fresh: list[dict], cfg: dict) -> tuple[list[dict], dict]:
         else:
             if news_count >= news_room:
                 continue
+            bucket = _source_bucket(item, cfg)
+            hard = int(hard_limits.get(str(item.get('source') or ''), hard_limits.get(bucket, 0)) or 0)
+            if hard and per_source.get(bucket, 0) >= hard:
+                continue
+            per_source[bucket] = per_source.get(bucket, 0) + 1
             news_count += 1
         picked.append(item)
         chosen.add(id(item))
@@ -1969,7 +2010,12 @@ def publish_decision(items: list[dict], state: dict, now_dt: datetime | None = N
     """发不发这一批；只读 items 与 state，不修改任何东西（便于单测）。"""
     if not items:
         return False, '本轮无候选'
-    best = max(float(it.get('score') or 0) for it in items)
+    # GitHub Trending / Product Hunt 是「今天什么在涨」的环境榜单，分数天然高，
+    # 不能因为它们每小时都有高分条目就每小时发一次；它们只按条数/超时发。
+    ambient = {'GitHub Trending', 'Product Hunt', 'Hacker News'}
+    scores = [float(it.get('score') or 0) for it in items
+              if str(it.get('source') or '') not in ambient]
+    best = max(scores) if scores else 0.0
     if best >= PUBLISH_BREAKING_SCORE:
         return True, f'高分条目（{best:.1f} ≥ {PUBLISH_BREAKING_SCORE:.1f}）'
     if len(items) >= PUBLISH_MIN_ITEMS:

@@ -124,6 +124,27 @@ class ExtraSourcesTest(unittest.TestCase):
         item = {'id': 'x', '_text': 'secret', 'title': 't'}
         self.assertNotIn('_text', digest.slim_item(item))
 
+    def test_ambient_sources_do_not_trigger_the_breaking_rule(self):
+        # 榜单类源分数天然高，不能因此每小时发一次。
+        state = {'last_publish': (AT - timedelta(hours=1)).isoformat()}
+        items = [{'source': 'GitHub Trending', 'score': 51.0}]
+        ok, why = digest.publish_decision(items, state, AT)
+        self.assertFalse(ok, why)
+        items = [{'source': 'Hacker News', 'score': 44.0}]
+        ok, why = digest.publish_decision(items, state, AT)
+        self.assertFalse(ok, why)
+
+    def test_hard_source_cap_applies_to_the_second_round_too(self):
+        ranked = [{'id': f'ph{i}', 'title': f'ph{i}', 'source': 'Product Hunt',
+                   'rank': 10.0 - i, 'score': 5.0, 'tags': []} for i in range(6)]
+        ranked += [{'id': f'm{i}', 'title': f'm{i}', 'source': f'媒体{i}',
+                    'rank': 5.0 - i / 10, 'score': 4.0, 'tags': []} for i in range(8)]
+        cfg = {'quotas': {'max_items': 12, 'news': 12, 'arxiv': 0,
+                          'per_source_max': 2, 'per_topic_max': 100,
+                          'hard_source_max': {'Product Hunt': 3}}}
+        picked, _ = digest.select_by_quota(ranked, cfg)
+        self.assertEqual(sum(1 for it in picked if it['source'] == 'Product Hunt'), 3)
+
 
 if __name__ == '__main__':
     unittest.main()
