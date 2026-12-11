@@ -118,9 +118,11 @@ items[].score 是最终相关性（保留 1 位小数，便于人工核对）；
 from __future__ import annotations
 
 import argparse
+import email.utils
 import glob
 import gzip
 import hashlib
+import html
 import json
 import math
 import os
@@ -241,13 +243,13 @@ _SENTENCE_END = '。！？.!?'
 
 # R4 配额默认值。interests.json 的 quotas 逐项覆盖；0 表示该上限不生效（不限）。
 DEFAULT_QUOTAS = {
-    'news': 8,                        # 非论文条目上限（第一轮）
-    'arxiv': 4,                       # 论文条目上限（第一轮）
+    'news': 10,                       # 非论文条目上限（第一轮；2026-12-12 扩容给新源）
+    'arxiv': 2,                       # 论文条目上限（第一轮；用户反馈 arXiv 权重太大）
     'max_items': 12,                  # 总条数，两轮都受它约束
     'per_source_max': 2,              # 同一 source / 同一前缀频道最多几条
     'per_topic_max': 4,               # 同一主题（tags[0]）最多几条
-    'reserved': {'每日市场报告': 1},   # section 或源名 → 至少几条
-    'arxiv_relevance_discount': 0.85,  # rank 里的相关性乘数（只对 arXiv）
+    'reserved': {'每日市场报告': 1, 'GitHub Trending': 1, 'Product Hunt': 1},
+    'arxiv_relevance_discount': 0.7,   # rank 里的相关性乘数（只对 arXiv）
     'dedup_ratio_social': 0.65,       # 严档比例阈值
     'dedup_ratio_other': 0.32,        # 宽档比例阈值
 }
@@ -1088,6 +1090,163 @@ def from_arxiv(cfg: dict) -> list[dict]:
     return kept
 
 
+# ── 来源 2b：GitHub Trending / Product Hunt / Hacker News（2026-12-12 第八批）──
+# 用户：只推技术文档太窄，arXiv 权重也太大了；把「今天什么在涨」「今天出了什么产品」
+# 也当成内容。三个源都按公开页面/公开 RSS 抓，失败跳过，不拖垮整批。
+def _strip_tags(text: str) -> str:
+    """去 HTML 标签并压空白；用于 RSS 的 description/content 字段。"""
+    return ' '.join(html.unescape(re.sub(r'<[^>]+>', ' ', text or '')).split())
+
+
+def _iso_stamp(raw: str) -> str:
+    """RSS 的 RFC 822 / Atom 的 ISO 都归一成 ISO；解析不了就原样返回（下游按无时间处理）。"""
+    text = (raw or '').strip()
+    if not text:
+        return ''
+    try:
+        when = datetime.fromisoformat(text.replace('Z', '+00:00'))
+    except ValueError:
+        try:
+            when = email.utils.parsedate_to_datetime(text)
+        except (TypeError, ValueError):
+            return text
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=timezone.utc)
+    return when.isoformat()
+
+
+def _feed_entry(title: str, url: str, published: str, summary: str,
+                source: str, prefix: str, cfg: dict, now_dt: datetime | None = None) -> dict | None:
+    """把一条 RSS/Atom 条目变成候选；不相关（score=0）或没有链接的丢掉。"""
+    title = ' '.join((title or '').split())
+    if not title or not url:
+        return None
+    summary = clip_summary(_strip_tags(summary))
+    s, tags = score(f'{title} {summary}', cfg, title=title)
+    if not s:
+        return None
+    return {
+        'id': f'{prefix}:{url}',
+        'title': title,
+        'summary': summary,
+        'source': source,
+        'url': url,
+        'publishedAt': _iso_stamp(published) or (now_dt or now()).isoformat(),
+        'tags': tags,
+        'score': s,
+        '_text': f'{title} {summary}',
+    }
+
+
+def _parse_feed(raw: bytes, source: str, prefix: str, cfg: dict,
+                now_dt: datetime | None = None) -> list[dict]:
+    """解析 RSS 2.0 或 Atom 的公开订阅；结构不认识就返回空列表。"""
+    try:
+        root = ET.fromstring(raw)
+    except ET.ParseError:
+        return []
+    a = '{http://www.w3.org/2005/Atom}'
+    out: list[dict] = []
+    if root.tag == a + 'feed':
+        for entry in root.findall(a + 'entry'):
+            link = ''
+            for cand in entry.findall(a + 'link'):
+                if cand.get('rel', 'alternate') == 'alternate' and cand.get('href'):
+                    link = cand.get('href') or ''
+                    break
+            item = _feed_entry(
+                entry.findtext(a + 'title', '') or '',
+                link,
+                (entry.findtext(a + 'published', '') or entry.findtext(a + 'updated', '') or ''),
+                (entry.findtext(a + 'content', '') or entry.findtext(a + 'summary', '') or ''),
+                source, prefix, cfg, now_dt,
+            )
+            if item:
+                out.append(item)
+    else:
+        for entry in root.iter('item'):
+            item = _feed_entry(
+                entry.findtext('title', '') or '',
+                entry.findtext('link', '') or '',
+                entry.findtext('pubDate', '') or '',
+                (entry.findtext('description', '') or entry.findtext('content:encoded', '') or ''),
+                source, prefix, cfg, now_dt,
+            )
+            if item:
+                out.append(item)
+    return out
+
+
+def _parse_github_trending(page: str, cfg: dict, now_dt: datetime | None = None) -> list[dict]:
+    """GitHub Trending 每日榜：仓库名 + 描述 + 今日新增 star。页面结构变了就少推，不报错。"""
+    out: list[dict] = []
+    stamp = (now_dt or now()).isoformat()
+    for article in re.findall(r'<article class="Box-row".*?</article>', page, re.S):
+        link = title = ''
+        for m in re.finditer(r'href="/([^/"]+)/([^"]+)"', article):
+            owner, repo = m.group(1), m.group(2)
+            if owner in ('sponsors', 'login') or repo in ('stargazers', 'forks'):
+                continue
+            link = f'https://github.com/{owner}/{repo}'
+            title = f'{owner}/{repo}'
+            break
+        if not link:
+            continue
+        desc = ''
+        pm = re.search(r'<p[^>]*class="[^"]*col-9[^"]*"[^>]*>(.*?)</p>', article, re.S)
+        if pm:
+            desc = _strip_tags(pm.group(1))
+        stars = ''
+        sm = re.search(r'([\d,]+)\s+stars today', article)
+        if sm:
+            stars = sm.group(1)
+        summary = desc + (f'（今日 +{stars} stars）' if stars else '')
+        s, tags = score(f'{title} {summary}', cfg, title=title)
+        if not s:
+            continue
+        out.append({
+            'id': f'gh-trending:{title}',
+            'title': title,
+            'summary': clip_summary(summary),
+            'source': 'GitHub Trending',
+            'url': link,
+            'publishedAt': stamp,
+            'tags': tags,
+            'score': s,
+            '_text': f'{title} {summary}',
+        })
+    print(f'[info] GitHub Trending 解析 {len(out)} 条', file=sys.stderr)
+    return out
+
+
+def from_github_trending(cfg: dict) -> list[dict]:
+    # GitHub 从这台机器偶尔读超时（实测 20s 会抛）；重试一次并放宽超时，
+    # 再失败才当这一路没有内容——不能因为一次超时就让当天榜单整批缺席。
+    for timeout in (30, 45):
+        raw = fetch('https://github.com/trending?since=daily', timeout=timeout)
+        if raw:
+            return _parse_github_trending(raw.decode('utf-8', 'replace'), cfg)
+    return []
+
+
+def from_producthunt(cfg: dict) -> list[dict]:
+    raw = fetch('https://www.producthunt.com/feed', timeout=20)
+    if not raw:
+        return []
+    out = _parse_feed(raw, 'Product Hunt', 'producthunt', cfg)
+    print(f'[info] Product Hunt 解析 {len(out)} 条', file=sys.stderr)
+    return out
+
+
+def from_hackernews(cfg: dict) -> list[dict]:
+    raw = fetch('https://hnrss.org/frontpage', timeout=20)
+    if not raw:
+        return []
+    out = _parse_feed(raw, 'Hacker News', 'hn', cfg)
+    print(f'[info] Hacker News 解析 {len(out)} 条', file=sys.stderr)
+    return out
+
+
 # ── 来源 3：既有日报管线（只指过去，不重算行情）──────────────────────────────
 def _market_roots() -> list[str]:
     """市场报告根目录：POCKET_MARKET_REPORTS（冒号分隔）优先，否则用默认四个。"""
@@ -1781,7 +1940,68 @@ def pick_fresh(unique: list[dict], state: dict, cfg: dict) -> list[dict]:
     return picked
 
 
-INGESTORS = (('AI HOT', from_aihot), ('arXiv', from_arxiv), ('市场报告', from_market))
+# ── 第八批：内容驱动的推送节奏（2026-12-12）──────────────────────────────────
+# 用户：固定每 6 小时一次太死板。改成每小时跑一次、按内容决定发不发：
+#   - 本轮有高分条目（≥ PUBLISH_BREAKING_SCORE）→ 立刻发；
+#   - 攒够 PUBLISH_MIN_ITEMS 条 → 发；
+#   - 距上次发布 ≥ PUBLISH_MAX_GAP_HOURS 且至少 1 条 → 发（最长间隔兜底）；
+#   - 其余情况把候选存进 state['pending']，下一轮和新内容一起排队。
+# 于是间隔在 1–4 小时之间随内容波动，而不是钉死在 6 小时。
+PUBLISH_MIN_ITEMS = 3
+PUBLISH_BREAKING_SCORE = 8.0
+PUBLISH_MAX_GAP_HOURS = 4.0
+PENDING_MAX = 30
+
+
+def _item_hours_since(last: str | None, now_dt: datetime | None = None) -> float | None:
+    if not last:
+        return None
+    try:
+        when = datetime.fromisoformat(str(last).replace('Z', '+00:00'))
+    except ValueError:
+        return None
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=timezone.utc)
+    return ((now_dt or now()) - when).total_seconds() / 3600
+
+
+def publish_decision(items: list[dict], state: dict, now_dt: datetime | None = None) -> tuple[bool, str]:
+    """发不发这一批；只读 items 与 state，不修改任何东西（便于单测）。"""
+    if not items:
+        return False, '本轮无候选'
+    best = max(float(it.get('score') or 0) for it in items)
+    if best >= PUBLISH_BREAKING_SCORE:
+        return True, f'高分条目（{best:.1f} ≥ {PUBLISH_BREAKING_SCORE:.1f}）'
+    if len(items) >= PUBLISH_MIN_ITEMS:
+        return True, f'攒够 {len(items)} 条'
+    gap = _item_hours_since(state.get('last_publish'), now_dt)
+    if gap is None:
+        return True, '第一次推送'
+    if gap >= PUBLISH_MAX_GAP_HOURS:
+        return True, f'距上次 {gap:.1f}h ≥ {PUBLISH_MAX_GAP_HOURS:.0f}h'
+    return False, f'再等一等（{len(items)} 条，距上次 {gap:.1f}h）'
+
+
+def slim_item(item: dict) -> dict:
+    """落进 state['pending'] 的版本：去掉只给本轮排序用的临时字段，保留 App 渲染所需。"""
+    drop = {k for k in item if str(k).startswith('_')}
+    return {k: v for k, v in item.items() if k not in drop}
+
+
+def merge_pending(pending: list[dict], fresh: list[dict], max_items: int) -> list[dict]:
+    """旧 pending 与本轮候选按 id 合并（本轮版本优先），按 rank 排序后截断。"""
+    merged: dict[str, dict] = {}
+    for item in list(pending) + list(fresh):
+        if not isinstance(item, dict) or not item.get('id'):
+            continue
+        merged[str(item['id'])] = item
+    ordered = sorted(merged.values(), key=_sort_key)
+    return ordered[:max_items]
+
+
+INGESTORS = (('AI HOT', from_aihot), ('GitHub Trending', from_github_trending),
+              ('Product Hunt', from_producthunt), ('Hacker News', from_hackernews),
+              ('arXiv', from_arxiv), ('市场报告', from_market))
 
 
 def collect_items(cfg: dict, ingestors=None) -> tuple[list[dict], list[dict]]:
@@ -3299,6 +3519,25 @@ def main(argv: list[str] | None = None) -> int:
               f"已在 {hit['same_as']} 推过）", file=sys.stderr)
     picked = pick_fresh(unique, state, cfg)
 
+    # 第八批：内容驱动的节奏。state['pending'] 存上一轮没发出去的候选，
+    # 本轮按「高分 / 攒够 / 超时」决定发不发；不发就继续排队。
+    pending = [it for it in (state.get('pending') or []) if isinstance(it, dict)]
+    max_items = int(cfg['quotas']['max_items'])
+    combined = merge_pending(pending, picked, max_items)
+    go, why = publish_decision(combined, state)
+    if not args.dry_run:
+        if not go:
+            state['pending'] = [slim_item(it) for it in combined][:PENDING_MAX]
+            save_state(state)
+            print(f'[hold] {why}；累计 {len(combined)} 条待发', file=sys.stderr)
+            return 0
+        picked = combined
+        state.pop('pending', None)
+        print(f'[publish] {why}', file=sys.stderr)
+    else:
+        picked = combined
+        print(f'[dry-run] 推送决策：{"发" if go else "等"}（{why}）')
+
     if args.dry_run:
         generate_summaries(picked, cfg, dry_run=True)
         _print_sources(sources)
@@ -3365,6 +3604,7 @@ def main(argv: list[str] | None = None) -> int:
     _write_atomic(target, payload)
     index_path = write_history(os.path.dirname(target), payload)
     stamped = payload['generatedAt']
+    state['last_publish'] = stamped
     for it in picked:
         state[it['id']] = stamped
     add_hashes(state, picked, stamped)
@@ -4550,6 +4790,25 @@ def main(argv: list[str] | None = None) -> int:
               f"已在 {hit['same_as']} 推过）", file=sys.stderr)
     picked = pick_fresh(unique, state, cfg)
 
+    # 第八批：内容驱动的节奏。state['pending'] 存上一轮没发出去的候选，
+    # 本轮按「高分 / 攒够 / 超时」决定发不发；不发就继续排队。
+    pending = [it for it in (state.get('pending') or []) if isinstance(it, dict)]
+    max_items = int(cfg['quotas']['max_items'])
+    combined = merge_pending(pending, picked, max_items)
+    go, why = publish_decision(combined, state)
+    if not args.dry_run:
+        if not go:
+            state['pending'] = [slim_item(it) for it in combined][:PENDING_MAX]
+            save_state(state)
+            print(f'[hold] {why}；累计 {len(combined)} 条待发', file=sys.stderr)
+            return 0
+        picked = combined
+        state.pop('pending', None)
+        print(f'[publish] {why}', file=sys.stderr)
+    else:
+        picked = combined
+        print(f'[dry-run] 推送决策：{"发" if go else "等"}（{why}）')
+
     if args.dry_run:
         generate_summaries(picked, cfg, dry_run=True)
         _print_sources(sources)
@@ -4616,6 +4875,7 @@ def main(argv: list[str] | None = None) -> int:
     _write_atomic(target, payload)
     index_path = write_history(os.path.dirname(target), payload)
     stamped = payload['generatedAt']
+    state['last_publish'] = stamped
     for it in picked:
         state[it['id']] = stamped
     add_hashes(state, picked, stamped)

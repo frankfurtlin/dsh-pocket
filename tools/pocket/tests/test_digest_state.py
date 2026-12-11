@@ -105,7 +105,7 @@ class StateTest(unittest.TestCase):
         ranked = [item(f'p{i}', source='arXiv') for i in range(5)]
         ranked += [item(f'n{i}', source='AI HOT') for i in range(9)]
         picked = digest.pick_fresh(ranked, {}, {'max_items': 20})
-        self.assertEqual(sum(1 for i in picked if i['source'] == 'arXiv'), 4)
+        self.assertEqual(sum(1 for i in picked if i['source'] == 'arXiv'), 2)
         self.assertEqual(sum(1 for i in picked if i['source'] != 'arXiv'), 9)
 
     def test_first_round_caps_hold_when_the_pool_is_big_enough(self) -> None:

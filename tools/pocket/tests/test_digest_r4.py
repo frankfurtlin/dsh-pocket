@@ -85,13 +85,13 @@ def count_by(items: list[dict], key) -> dict:
 class QuotaConfigTest(unittest.TestCase):
     def test_defaults_apply_when_the_config_has_no_quotas(self) -> None:
         q = digest.quotas({})
-        self.assertEqual(q['news'], 8)
-        self.assertEqual(q['arxiv'], 4)
+        self.assertEqual(q['news'], 10)
+        self.assertEqual(q['arxiv'], 2)
         self.assertEqual(q['max_items'], 12)
         self.assertEqual(q['per_source_max'], 2)
         self.assertEqual(q['per_topic_max'], 4)
-        self.assertEqual(q['reserved'], {'每日市场报告': 1})
-        self.assertAlmostEqual(q['arxiv_relevance_discount'], 0.85)
+        self.assertEqual(q['reserved'], {'每日市场报告': 1, 'GitHub Trending': 1, 'Product Hunt': 1})
+        self.assertAlmostEqual(q['arxiv_relevance_discount'], 0.7)
         self.assertAlmostEqual(q['dedup_ratio_social'], 0.65)
         self.assertAlmostEqual(q['dedup_ratio_other'], 0.32)
 
@@ -101,17 +101,17 @@ class QuotaConfigTest(unittest.TestCase):
             cfg = json.load(handle)
         self.assertIn('quotas', cfg)
         q = digest.quotas(cfg)
-        self.assertEqual((q['news'], q['arxiv'], q['max_items']), (8, 4, 12))
+        self.assertEqual((q['news'], q['arxiv'], q['max_items']), (10, 2, 12))
         self.assertEqual((q['per_source_max'], q['per_topic_max']), (2, 4))
-        self.assertEqual(q['reserved'], {'每日市场报告': 1})
-        self.assertAlmostEqual(q['arxiv_relevance_discount'], 0.85)
+        self.assertEqual(q['reserved'], {'每日市场报告': 1, 'GitHub Trending': 1, 'Product Hunt': 1})
+        self.assertAlmostEqual(q['arxiv_relevance_discount'], 0.7)
         self.assertAlmostEqual(q['dedup_ratio_social'], 0.65)
         self.assertAlmostEqual(q['dedup_ratio_other'], 0.32)
 
     def test_a_partly_broken_config_keeps_its_good_fields(self) -> None:
         # 逐项回退：news 写坏了不能连累 per_topic_max 也跟着失效。
         q = digest.quotas({'quotas': {'news': 'many', 'per_topic_max': 3}})
-        self.assertEqual(q['news'], 8)
+        self.assertEqual(q['news'], 10)
         self.assertEqual(q['per_topic_max'], 3)
 
     def test_bad_types_fall_back_instead_of_crashing(self) -> None:
@@ -121,10 +121,10 @@ class QuotaConfigTest(unittest.TestCase):
         (q, err) = capture_stderr(digest.quotas, cfg)
         self.assertEqual(q['max_items'], 12)
         self.assertEqual(q['per_source_max'], 2)
-        self.assertEqual(q['news'], 8)
-        self.assertAlmostEqual(q['arxiv_relevance_discount'], 0.85)
+        self.assertEqual(q['news'], 10)
+        self.assertAlmostEqual(q['arxiv_relevance_discount'], 0.7)
         self.assertAlmostEqual(q['dedup_ratio_other'], 0.32)
-        self.assertEqual(q['reserved'], {'每日市场报告': 1})
+        self.assertEqual(q['reserved'], {'每日市场报告': 1, 'GitHub Trending': 1, 'Product Hunt': 1})
         self.assertIn('reserved', err)
 
     def test_zero_is_a_valid_value_meaning_unlimited(self) -> None:
@@ -164,13 +164,13 @@ class SourceCapTest(unittest.TestCase):
         self.assertEqual(x_count, 2)
 
     def test_arxiv_uses_its_own_quota_and_not_the_per_source_cap(self) -> None:
-        # 论文配额 4 必须能装满；如果 per_source_max=2 也算在 arXiv 头上就只有 2 篇。
+        # 论文配额 2 必须能装满；如果 per_source_max=2 也算在 arXiv 头上就只有 2 篇（配额本身）。
         ranked = [item(f'paper{i}', source='arXiv') for i in range(8)]
         ranked += [item(f'news{i}', source=f'媒体{i}') for i in range(8)]
         picked, stats = digest.select_by_quota(ranked, quota_cfg(max_items=6, per_topic_max=100))
         self.assertEqual(stats['round1'], 6)
         papers = sum(1 for it in picked if it['source'] == 'arXiv')
-        self.assertEqual(papers, 4)
+        self.assertEqual(papers, 2)
 
 
 class TopicCapTest(unittest.TestCase):
@@ -276,27 +276,27 @@ class TwoRoundTest(unittest.TestCase):
         self.assertLessEqual(stats['round1'] + stats['round2'], 7)
 
     def test_second_round_does_not_expand_the_arxiv_quota(self) -> None:
-        # 回归：放开了论文配额的话，arXiv 富余的那几天会从 4 篇涨到 8 篇（实测过）。
+        # 回归：放开了论文配额的话，arXiv 富余的那几天会从 2 篇涨到 10 篇（实测过）。
         ranked = [item(f'paper{i}', source='arXiv') for i in range(10)]
         ranked += [item(f'news{i}', source=f'媒体{i}') for i in range(10)]
         picked, stats = digest.select_by_quota(ranked, quota_cfg(max_items=12, per_topic_max=100))
-        self.assertEqual(sum(1 for it in picked if it['source'] == 'arXiv'), 4)
+        self.assertEqual(sum(1 for it in picked if it['source'] == 'arXiv'), 2)
         self.assertEqual(len(picked), 12)
 
     def test_news_absorbs_the_slots_arxiv_left_empty(self) -> None:
-        # arXiv 一条都没有时不该只剩 8 条新闻。
+        # arXiv 一条都没有时不该只剩 10 条新闻。
         ranked = [item(f'news{i}', source=f'媒体{i}') for i in range(20)]
         picked, stats = digest.select_by_quota(ranked, quota_cfg(max_items=12, per_topic_max=100))
-        self.assertEqual(stats['round1'], 8)
-        self.assertEqual(stats['round2'], 4)
+        self.assertEqual(stats['round1'], 10)
+        self.assertEqual(stats['round2'], 2)
         self.assertEqual(len(picked), 12)
 
     def test_log_reports_both_rounds(self) -> None:
         ranked = [item(f'news{i}', source=f'媒体{i}') for i in range(20)]
         picked, stats = digest.select_by_quota(ranked, quota_cfg(max_items=12, per_topic_max=100))
         _, err = capture_stderr(digest._log_quota, stats, picked, CFG)
-        self.assertIn('第一轮 8 条', err)
-        self.assertIn('第二轮 +4 条', err)
+        self.assertIn('第一轮 10 条', err)
+        self.assertIn('第二轮 +2 条', err)
         self.assertIn('共 12 条', err)
         self.assertIn('源分布', err)
         self.assertIn('方向分布', err)

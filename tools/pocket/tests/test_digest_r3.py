@@ -125,8 +125,8 @@ class NormalizationTest(unittest.TestCase):
                  item('news', source='媒体', hours_ago=1, score=5)]
         digest.rank_items(batch, CFG, AT)
         paper, news = batch
-        # 20/20 归一到 1.0 后再乘 0.85；如果先打折再归一，这里会变成 1.0，折扣就没了。
-        self.assertAlmostEqual(paper['rankParts']['relevance'], 0.85)
+        # 20/20 归一到 1.0 后再乘 0.7；如果先打折再归一，这里会变成 1.0，折扣就没了。
+        self.assertAlmostEqual(paper['rankParts']['relevance'], 0.7)
         self.assertAlmostEqual(news['rankParts']['relevance'], round(5 / 20, 4))
         self.assertEqual(paper['score'], 20)                 # score 仍是原始相关性
 

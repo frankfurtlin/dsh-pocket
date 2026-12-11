@@ -84,7 +84,10 @@
     "X：面壁智能 OpenBMB (@OpenBMB)": "social",
     "公众号：MiniMax（稀宇科技）": "social",
     "公众号：数字生命卡兹克": "social",
-    "Ed Zitron 长文 / Where’s Your Ed At（RSS）": "social"
+    "Ed Zitron 长文 / Where’s Your Ed At（RSS）": "social",
+    "GitHub Trending": "media",
+    "Product Hunt": "media",
+    "Hacker News": "media"
   },
   "source_kind_prefixes": {
     "_note": "按前缀兜底：新出现的 X 账号 / 公众号自动归到 social，不必逐个列；单源上限也按这些前缀归组（X： 整个频道算一个源）。",
@@ -94,15 +97,17 @@
   "_note_quotas": "R4 配额。0 表示该上限不生效（不限）。缺任何一项都走代码内置默认，写坏了只丢那一项。reserved 的键可以是源名也可以是 section 名。arxiv_relevance_discount 只乘进 rank 的相关性项，items[].score 仍是原始相关性。",
   "quotas": {
     "_note_dedup": "两个比例阈值是去重的「严档 / 宽档」。严档 dedup_ratio_social 用于英文标题、论文↔论文、跨账号社交↔社交（英文实词集只有 7-12 个，0.5 就是 4 个通用词；跨账号社交 0.62 那对是同一话题的不同帖子，误合并代价高）。宽档 dedup_ratio_other 用于中文里同源或跨源的非社交组合（中文 2-gram 通常 15-30 个，0.32 已是 5 个以上具体 gram；真同事件对实测落在 0.33-0.40）。交集下限恒为 3。",
-    "news": 8,
-    "arxiv": 4,
+    "news": 10,
+    "arxiv": 2,
     "max_items": 12,
     "per_source_max": 2,
     "per_topic_max": 4,
     "reserved": {
-      "每日市场报告": 1
+      "每日市场报告": 1,
+      "GitHub Trending": 1,
+      "Product Hunt": 1
     },
-    "arxiv_relevance_discount": 0.85,
+    "arxiv_relevance_discount": 0.7,
     "dedup_ratio_social": 0.65,
     "dedup_ratio_other": 0.32
   },
@@ -187,7 +192,11 @@
         "tool",
         "self-host",
         "homelab",
-        "开源"
+        "开源",
+        "trending",
+        "github trending",
+        "stars",
+        "repo"
       ]
     },
     {
@@ -231,6 +240,29 @@
         "data protection",
         "supply chain",
         "审计"
+      ]
+    },
+    {
+      "id": "products",
+      "label": "产品与新发布",
+      "weight": 2,
+      "keywords": [
+        "product hunt",
+        "launch",
+        "show hn",
+        "indie",
+        "新发布",
+        "上线",
+        "产品",
+        "新产品",
+        "app",
+        "saas"
+      ],
+      "negative_keywords": [
+        "融资",
+        "funding",
+        "招聘",
+        "hiring"
       ]
     }
   ]
