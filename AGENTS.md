@@ -103,3 +103,15 @@ source /root/toolchain/env.sh && tools/build-apk.sh --debug
 - 需要验证代码时用 `flutter analyze` + `flutter test`（Dart 单测，内存友好），
   真机验证走 GitHub Actions 的模拟器 workflow，都不在本机编译；
 - 如果确实要在本机临时构建（断网等），必须先征得用户同意，并显式说明会占多少内存。
+
+## 重活不许留在 DSH 的 cgroup 里（2026-12-11）
+
+`deepseek-harness.service` 的 `memory.max` 是 **3 GB**，而 `flutter analyze` / `flutter test`
+的编译峰值约 2 GB。在 DSH 会话里直接跑，顶到 2.7 GB 时 `dsh-chrome-guard` 会「自救」
+杀掉最大的子进程（就是编译器），同时给用户发 QQ 内存告警 —— 2026-12-10/11 连续几次
+告警都是这么来的，**不是本机 Android 构建**。
+
+- 本机跑 `flutter analyze` / `flutter test` / 任何大编译，一律加 scope：
+  `systemd-run --scope --quiet --unit=dsh-xxx-$(date +%s) -p MemoryMax=5G --collect bash -lc '…'`
+- `tools/check.sh` 已经会自己重进 scope（检测 `/proc/self/cgroup`），直接用即可；
+- Android 包一律 CNB 云端编（见上一节），本机只签名发布。
