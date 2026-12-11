@@ -1,7 +1,7 @@
 // The side panel with a conversation open: 信息 and 插件, the shortcuts at its foot.
 // Everything else about a conversation is on the page behind its title.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 

@@ -5,7 +5,7 @@
 // (联网搜索 has its own row in 设置 › 能力; the web app's preferences moved to
 // 设置 › 界面 and the log upload to 隐私与分享.)
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/l10n.dart';

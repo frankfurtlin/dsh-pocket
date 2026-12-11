@@ -1,7 +1,7 @@
 // Formulas in replies, drawn by gpt_markdown's own maths engine
 // (val_latex_flutter) with chat typography, and a quiet fallback.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:gpt_markdown/gpt_markdown.dart';
 import 'package:val_latex_flutter/val_latex_flutter.dart';

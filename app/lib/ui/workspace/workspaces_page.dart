@@ -3,7 +3,7 @@
 // folder and how many conversations it holds. A row opens the workspace's
 // sheet (rename, pin, group, new conversation there, remove); 「＋」 adds one.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/l10n.dart';

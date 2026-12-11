@@ -2,7 +2,7 @@
 // panel's destinations, a link's actions, a share code's ways out), the round
 // check of the checklists, the profile tile.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../common/pressable.dart';
 import '../theme/app_icons.dart';

@@ -26,10 +26,10 @@ import 'package:path_provider/path_provider.dart';
 /// 一张图片的磁盘缓存：按 URL 的 sha256 命名，按字节与条数上限淘汰。
 class ImageDiskCache {
   ImageDiskCache({
-    required Future<Directory> Function() directory,
+    required this._directory,
     this.maxBytes = 96 * 1024 * 1024,
     this.maxFiles = 600,
-  }) : _directory = directory;
+  });
 
   final Future<Directory> Function() _directory;
 

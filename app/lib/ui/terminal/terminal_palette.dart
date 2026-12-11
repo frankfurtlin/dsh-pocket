@@ -2,7 +2,7 @@
 // and the status row. Dark in both app themes, like the engine page's log card;
 // tinted by the current palette.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:xterm/xterm.dart' show TerminalTheme;
 
 import '../theme/theme.dart';

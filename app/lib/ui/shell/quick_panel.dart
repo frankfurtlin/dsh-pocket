@@ -3,7 +3,7 @@
 // opens them the way the drawer does; what each page requires stays with the
 // page. Which ones and in what order: 设置 › 界面 (quick_panel_items_sheet.dart).
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/l10n.dart';

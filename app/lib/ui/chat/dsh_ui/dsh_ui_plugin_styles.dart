@@ -1,7 +1,7 @@
 // Rendering for the bounded view-v2 style vocabulary. V1 never enters here.
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/l10n.dart';
 import '../../theme/app_icons.dart';

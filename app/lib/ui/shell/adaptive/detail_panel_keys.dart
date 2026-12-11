@@ -4,7 +4,7 @@
 // header's corner key once it is folded (DSH Web's expand button lives in
 // the conversation header's corner the same way).
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../l10n/l10n.dart';

@@ -4,7 +4,7 @@
 // 「管理工作区」. Picking one filters the drawer and new conversations start
 // there (official sidebar: `dsh-client-ui-workspace`).
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/l10n.dart';

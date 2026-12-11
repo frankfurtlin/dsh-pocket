@@ -15,7 +15,7 @@
 // 卡片只负责同一条目内部的间距。这样开关行和卡片文字在同一条竖线上，卡片被
 // 点开的水波纹也不会顶到屏幕边。
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../l10n/l10n.dart';
 import '../ui/theme/theme.dart';

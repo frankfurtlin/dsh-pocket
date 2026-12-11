@@ -1,7 +1,7 @@
 // Soft edges on a sheet's scrolling body: an edge fades only while there is
 // more to scroll past it, so content at rest is never dimmed.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class ScrollEdgeFade extends StatefulWidget {
   const ScrollEdgeFade({super.key, required this.child});

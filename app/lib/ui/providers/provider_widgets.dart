@@ -1,7 +1,7 @@
 // Pieces shared by the 模型渠道 pages: how a provider's state reads, its
 // glyph, and the form's field anatomy.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/l10n.dart';
 import '../../state/providers_state.dart';

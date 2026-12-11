@@ -1,7 +1,7 @@
 // A one-field dialog (rename, new folder, new group, type a path) that owns
 // its controller, so the field survives the dialog's exit animation.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/l10n.dart';
 import '../common/app_dialog.dart';

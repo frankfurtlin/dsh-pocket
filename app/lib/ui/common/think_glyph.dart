@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // See THIRD_PARTY_NOTICES.md.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// 思考的图标:官方 Web 的"原子"(两道交叉轨道 + 中心点),与官方界面一致。
 ///

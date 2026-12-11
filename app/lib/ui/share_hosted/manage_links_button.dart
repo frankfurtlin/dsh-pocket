@@ -1,7 +1,7 @@
 // 「我的分享链接」 at the foot of the share panel's link page (re-exported by
 // ui/replay/conversation_out.dart for the panel).
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/l10n.dart';
 import '../theme/theme.dart';

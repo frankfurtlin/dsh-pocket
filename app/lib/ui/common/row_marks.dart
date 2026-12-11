@@ -4,7 +4,7 @@
 // ends on the row's 16dp right edge — where a chevron's ink, a switch track, a
 // value or a status dot ends.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';

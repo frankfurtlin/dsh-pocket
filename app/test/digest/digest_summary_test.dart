@@ -14,7 +14,7 @@ import 'package:dsh_app/digest/digest_reader_page.dart';
 import 'package:dsh_app/digest/digest_tile.dart';
 import 'package:dsh_app/l10n/l10n.dart';
 import 'package:dsh_app/ui/theme/theme.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// 主机给的那份摘要：一句话结论 + 四个要点 + 为什么重要。
@@ -58,7 +58,7 @@ Widget _app(Widget home) => MaterialApp(
   theme: buildLightTheme(),
   locale: AppLocale.zhCN,
   supportedLocales: AppLocale.supported,
-  localizationsDelegates: L10n.localizationsDelegates,
+  localizationsDelegates: appLocalizationsDelegates,
   home: home,
 );
 

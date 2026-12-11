@@ -2,7 +2,7 @@
 // service row is written back, how a service reads in one line, what the
 // catalogue's state means to the page, and the inline save failure.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/l10n.dart';
 import '../../../state/engine_settings_state.dart';

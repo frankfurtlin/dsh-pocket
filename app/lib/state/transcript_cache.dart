@@ -85,11 +85,11 @@ class CachedTranscript {
 /// 按会话存在 `<support>/transcripts/<sessionId>.json`。
 class TranscriptCache {
   TranscriptCache({
-    required Future<Directory> Function() directory,
+    required this._directory,
     this.maxBytes = 512 * 1024,
     this.maxEvents = 400,
     this.maxSessions = 12,
-  }) : _directory = directory;
+  });
 
   final Future<Directory> Function() _directory;
 

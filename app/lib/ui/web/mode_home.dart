@@ -7,7 +7,7 @@
 // 侧边栏曾经在「新对话」左边放一枚切换键（WebModeKey）；2026-12-10 用户要求去掉，
 // 现在切界面只走 设置 → 界面 / 抽屉底部那个入口。
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/sessions_state.dart';

@@ -3,7 +3,7 @@
 // icon, a photo's own thumbnail on this phone, or the extension as a monogram
 // for code and text.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/artifacts.dart';

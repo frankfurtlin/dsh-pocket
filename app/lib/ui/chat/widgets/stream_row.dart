@@ -2,7 +2,7 @@
 // tool groups, the folded turn, slash commands, notices), so they line up on
 // the same two columns as the answer text.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../common/bleed.dart';
 import '../../theme/app_icons.dart';

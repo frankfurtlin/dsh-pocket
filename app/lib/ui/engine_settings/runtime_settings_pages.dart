@@ -2,7 +2,7 @@
 // the shell executor's limits (`bash-sandbox`, or `pwsh-sandbox` on Windows
 // hosts), with the copy of `dsh-client-ui-settings-agent-loop` / `-shell`.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/l10n.dart';
 import 'namespace_copy.dart';

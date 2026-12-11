@@ -8,7 +8,7 @@
 // shorter value is a Backspace, extra text is typing, and the value is put back
 // after every change.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 /// Opens the soft keyboard while [focusNode] has focus and [enabled], and

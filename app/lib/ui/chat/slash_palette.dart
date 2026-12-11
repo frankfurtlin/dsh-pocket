@@ -1,7 +1,7 @@
 // The slash palette: the same catalog as DSH Web's "/" menu, Chinese faces
 // for the first-party commands, prefix-first filtering.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/l10n.dart';
 import '../../state/commands_state.dart';

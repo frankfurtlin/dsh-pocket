@@ -1,6 +1,6 @@
 // Portions derived from Libraries.dev Gooey (https://github.com/Jakubantalik/Libraries.dev), MIT, Copyright (c) 2026 Jakub Antalik. See THIRD_PARTY_NOTICES.md.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// One `box-shadow` layer drawn on the merged liquid silhouette (shadow.ts
 /// `ShadowLayer`), so it follows every merge and split. [inset] layers paint

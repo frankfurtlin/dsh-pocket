@@ -16,7 +16,7 @@ import 'package:dsh_app/ui/settings/index/spots.dart';
 import 'package:dsh_app/ui/settings/search/settings_search.dart';
 import 'package:dsh_app/ui/settings/system_access_page.dart';
 import 'package:dsh_app/ui/theme/theme.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -82,7 +82,7 @@ Future<void> _pump(
         theme: buildLightTheme(),
         locale: locale,
         supportedLocales: AppLocale.supported,
-        localizationsDelegates: L10n.localizationsDelegates,
+        localizationsDelegates: appLocalizationsDelegates,
         home: home,
       ),
     ),

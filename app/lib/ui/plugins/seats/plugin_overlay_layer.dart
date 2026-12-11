@@ -1,5 +1,5 @@
 // Web overlays belong to the chat surface, below native drawers and routes.
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../plugins/seams/seams.dart';

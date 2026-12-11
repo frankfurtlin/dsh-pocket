@@ -2,7 +2,7 @@
 // (`dsh-session-log-export`: the session header's "下载 Session 日志" and
 // `/export`): the conversation tree as a ZIP, shared or saved to Downloads.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/l10n.dart';

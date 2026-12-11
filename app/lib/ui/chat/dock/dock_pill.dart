@@ -1,7 +1,7 @@
 // The shared make-up of the bars docked above the composer (todo, goal),
 // sized to stack with the activity strip.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../common/expand_reveal.dart';
 import '../../pets/pet_perch.dart';

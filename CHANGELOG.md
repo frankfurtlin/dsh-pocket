@@ -2,6 +2,16 @@
 
 格式：`版本 · 日期`，只记用户能感知的变化。
 
+## 1.7.7 · 2026-12-11
+
+- 内部：跟进 Flutter 3.50 的包拆分 —— `flutter/material.dart` 与 `flutter/cupertino.dart`
+  已弃用，全仓库（446 个文件 + 测试）改用 `package:material_ui/material_ui.dart` 与
+  `package:cupertino_ui/cupertino_ui.dart`；`MaterialApp` 的本地化代理也换成 material_ui
+  的一套（flutter_localizations 的旧代理不再满足新的 Material 组件）
+- 顺手清掉 Riverpod 3.5 的 `ref.exists` 弃用（21 处 → `provider.exists`）和两处多余 import；
+  `flutter analyze` 现在 **No issues found**（生成的 `lib/l10n/gen/**` 排除在分析外）
+- 无界面变化
+
 ## 1.7.6 · 2026-12-11
 
 - 兴趣推送有了**已读 / 未读**：打开过阅读器的条目不再有未读圆点、标题降一档颜色；

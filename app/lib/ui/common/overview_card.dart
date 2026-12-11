@@ -1,7 +1,7 @@
 // The overview card at the top of hub pages (settings, phone control): the one
 // thing on the page that matters most, at a glance.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';

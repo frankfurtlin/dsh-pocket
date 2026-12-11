@@ -1,7 +1,7 @@
 // The dark terminal well and its copy/share actions: log views and job output
 // use it (手机本地引擎已删除后，它只服务于特性页里的任务输出).
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 

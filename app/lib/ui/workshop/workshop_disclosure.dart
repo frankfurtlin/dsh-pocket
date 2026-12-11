@@ -11,7 +11,7 @@
 // One view, two places: the publish page shows it as a step of its own, the
 // other pages raise it as a sheet ([showWorkshopDisclosureSheet]).
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/l10n.dart';
 import '../../state/workshop_auth_state.dart';

@@ -1,7 +1,7 @@
 // The one row anatomy of the list pages (automation, background jobs, skills,
 // the phone app list and action log).
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/l10n.dart';
 import '../settings/index/spot_anchor.dart' show anchorSpot;

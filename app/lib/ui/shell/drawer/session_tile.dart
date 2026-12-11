@@ -1,6 +1,6 @@
 // The drawer's conversation row and section label.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/l10n.dart';
 import '../../../state/session_attention_state.dart';

@@ -3,7 +3,7 @@
 // plugin, before Android's own microphone permission; 「不允许」 is remembered, and
 // the plugin's 「听你开口」 switch changes it later.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../l10n/l10n.dart';

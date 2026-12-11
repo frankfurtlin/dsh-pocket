@@ -1,7 +1,7 @@
 // A folder in the drawer list: its header row and the
 // members it reveals.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/l10n.dart';
 import '../../../state/drawer_view_state.dart';

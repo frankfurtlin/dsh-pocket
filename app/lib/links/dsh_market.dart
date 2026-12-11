@@ -4,7 +4,7 @@
 //
 // Change [dshMarketOrigin] (or pass `--dart-define=DSH_MARKET_ORIGIN=…`) to point it elsewhere.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:url_launcher/url_launcher.dart';

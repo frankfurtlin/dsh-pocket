@@ -2,7 +2,7 @@
 // otherwise the plugin's configuration page (lib/ui/plugins/config/), which
 // draws every field its Config declares.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/l10n.dart';
 import '../../state/engine_settings_state.dart' show SettingsNamespaceView;

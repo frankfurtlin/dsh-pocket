@@ -3,7 +3,7 @@
 // of its own ([PasteReader]), so a read can come back with nothing for several
 // reasons, and can outlive what it was for.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 

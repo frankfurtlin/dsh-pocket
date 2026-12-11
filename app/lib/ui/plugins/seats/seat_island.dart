@@ -4,7 +4,7 @@
 // the gesture bar, and a conversation a plugin asks for, opened natively.
 
 import 'package:dsh_client/dsh_client.dart' show BridgeInventory, ClientSlotOccupant;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../plugins/seams/seams.dart';

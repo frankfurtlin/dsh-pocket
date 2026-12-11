@@ -13,7 +13,7 @@
 import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -137,7 +137,7 @@ class _NativeInvokeGuard {
   _NativeInvokeGuard(this.ref, this.package, this.client, this.target, this.stillCurrent)
     : host = ref.read(activeHostProvider) {
     final key = target;
-    if (key != null && ref.exists(nativeSurfaceProvider(key))) {
+    if (key != null && ref.read(nativeSurfaceProvider(key).exists)) {
       surface = ref.read(nativeSurfaceProvider(key).notifier);
       generation = surface!.generation;
     }
@@ -163,7 +163,7 @@ class _NativeInvokeGuard {
     }
     final key = target;
     if (key == null) return true;
-    if (surface == null || !ref.exists(nativeSurfaceProvider(key))) return false;
+    if (surface == null || !ref.read(nativeSurfaceProvider(key).exists)) return false;
     if (!identical(surface, ref.read(nativeSurfaceProvider(key).notifier)) || surface!.generation != generation) {
       return false;
     }
@@ -683,7 +683,7 @@ NativeSurfaceController? _dataEffect(
     final panel = plugin.panels.where((p) => p.id == named).firstOrNull;
     key = panel == null ? null : nativePanelKey(panel, target?.scope ?? DshGoScope.none);
   }
-  if (key == null || !ref.exists(nativeSurfaceProvider(key))) return null;
+  if (key == null || !ref.read(nativeSurfaceProvider(key).exists)) return null;
   final surface = ref.read(nativeSurfaceProvider(key).notifier);
   switch (effect) {
     case PatchEffect(:final data):
@@ -818,6 +818,7 @@ Future<void> openNativePage(BuildContext context, WidgetRef ref, String id, {Str
       await navigator.push(MaterialPageRoute<void>(builder: (_) => const SettingsScreen()));
       return;
   }
+  if (!context.mounted) return;
   // A level-1 tab (兴趣推送 → 消息) shows in place, as the same id's deep link does.
   if (homeTabForLink(page) case final tab?) {
     showHomeTab(context, tab);

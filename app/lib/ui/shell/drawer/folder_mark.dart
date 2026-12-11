@@ -1,7 +1,7 @@
 // The glyph that marks a drawer folder: the plain
 // folder, a folder in one of the identity hues, or an emoji.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../state/drawer_view_state.dart';
 import '../../theme/app_icons.dart';

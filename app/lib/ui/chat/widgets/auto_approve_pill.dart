@@ -1,6 +1,6 @@
 // The visible switch for per-conversation auto-approve.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/l10n.dart';
 import '../../theme/app_icons.dart';

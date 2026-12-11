@@ -2,7 +2,7 @@
 // control, conversation details), plus the shared empty / press / entrance
 // components they all use.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../theme/theme.dart';
 

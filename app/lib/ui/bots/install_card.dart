@@ -1,7 +1,7 @@
 // Explains the required mobile capability and offers the authenticated Web UI
 // when the host has no usable mobile API. Missing plugins can also be installed.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 

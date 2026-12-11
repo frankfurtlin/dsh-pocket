@@ -8,7 +8,7 @@
 // 16 all round. A glass card around it would show the surface as a second
 // box inside the first.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../theme/theme.dart';
 import '../media/media_viewer.dart' show openGalleryPictures;

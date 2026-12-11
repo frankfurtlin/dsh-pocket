@@ -5,7 +5,7 @@
 import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart' show CordisPlugin;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../state/cordis_state.dart';

@@ -2,7 +2,7 @@
 // rest is one tap away on the full page (output_page.dart). Laying out a
 // megabyte of text as one paragraph is what froze the list.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/l10n.dart';
 import '../../common/overscroll_forwarder.dart';

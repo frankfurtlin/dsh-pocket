@@ -1,7 +1,7 @@
 // The status pill (dot + one word) for hub and detail pages, and a status dot
 // whose colour glides when the state changes.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../theme/theme.dart';
 import 'status_dot.dart';

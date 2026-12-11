@@ -8,7 +8,7 @@
 | 项 | 值 |
 |---|---|
 | 最新发布 | **1.7.2+39**（2026-12-04），39,235,999 B，arm64，`top.frankfurtlin.dshfusion` |
-| 开发中 | **1.7.6+43**：兴趣推送已读/未读 + 批次日期分界；1.7.5 修复装完桌面无图标；1.7.4 噜噜图标、去掉换图标与网页版按钮；1.7.3 消息页一条流、历史全留 + COS 归档、中文摘要修复 |
+| 开发中 | **1.7.7+44**：Flutter 3.50 的 material_ui / cupertino_ui 迁移（无界面变化）、analyze 归零；1.7.6 兴趣推送已读/未读 + 批次日期分界；1.7.5 修复装完桌面无图标；1.7.4 噜噜图标、去掉换图标与网页版按钮；1.7.3 消息页一条流、历史全留 + COS 归档、中文摘要修复 |
 | 手机桥 | 26 个 op（含无障碍 8 项），`dsh-pocket-bridge.service` 常开；`/healthz` 的 `phones` 才是真的有手机连着 |
 | 推送数据 | `tools/pocket/digest.py` 每 6 小时；`history/` 不按天删；`archive_history.py` 每 6 小时归档 COS `pocket/digest/<secret>/` |
 | 摘要 / 全文提炼 | 主机插件 `tools/pocket/llm-bridge/`（`pocketLlm`，gw / deepseek-v4.1-flash）；reasoning 块忽略，prompt ≤ 18000 字 |

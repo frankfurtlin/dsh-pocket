@@ -6,9 +6,9 @@
 /// 密码（密码进安全存储，配置里不留）。
 ///
 /// 协议（2026-11-25 在本机网关上核对过）：
-///   GET  <base>gateway/login          → Set-Cookie: dsh_csrf.token.sig（表单里也有同值）
-///   POST <base>gateway/login          → 表单 username/password/csrf，302 + Set-Cookie:
-///                                       dsh_gateway_token=<jwt>; Path=/; HttpOnly;
+///   GET  `<base>`gateway/login          → Set-Cookie: dsh_csrf.token.sig（表单里也有同值）
+///   POST `<base>`gateway/login          → 表单 username/password/csrf，302 + Set-Cookie:
+///                                       dsh_gateway_token=`<jwt>`; Path=/; HttpOnly;
 ///                                       SameSite=Lax; Max-Age=43200
 ///   之后每个 /api/* 请求与 WebSocket 升级都带 `Cookie: dsh_gateway_token=<jwt>`。
 library;

@@ -2,7 +2,7 @@
 // files, delivered files), so they read as one family
 // (docs/design/page-design.md §4: card radius 20, no rules between rows, 4-grid).
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../theme/app_icons.dart';
 import '../../theme/theme.dart';

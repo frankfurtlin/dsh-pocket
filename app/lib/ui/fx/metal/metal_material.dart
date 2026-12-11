@@ -2,7 +2,7 @@
 
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// 原作的三套配色（metal-fx v2 `presets.ts`）：同一种银色材质，靠颜色加深（color-burn）
 /// 的色调和红蓝色散区分。不传预设时用 [MetalMaterial.themed]（跟主题的石墨银）。

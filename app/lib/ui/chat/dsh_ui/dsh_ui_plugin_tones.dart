@@ -1,7 +1,7 @@
 // Opaque control colours for view-v2, derived from each node's own surface.
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'dsh_ui_model.dart';
 

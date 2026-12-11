@@ -1,7 +1,7 @@
 // The user's guard against an endlessly relaying group. Null means the server
 // default, never unlimited; the API must preserve that explicit null.
 import 'package:dsh_client/dsh_client.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/l10n.dart';

@@ -2,7 +2,7 @@
 // title pill, the progress strip, 全部功能), whatever form the window gives
 // it.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../state/adaptive_layout_state.dart';

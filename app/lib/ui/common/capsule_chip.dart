@@ -1,7 +1,7 @@
 // The quiet filter capsule used where a filter has too
 // many options for a SegmentedPill (plugin categories, phone brands).
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// 筛选胶囊:未选是很淡的底,选中是墨色实心(筛选不是主操作,不用品牌色)。
 /// 放在横向滚动的一行里,彼此间距 8。

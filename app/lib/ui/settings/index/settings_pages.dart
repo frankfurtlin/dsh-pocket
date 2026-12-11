@@ -2,7 +2,7 @@
 // (`dshgo://open/<id>`) opens: a page by one of its link ids, or the page a
 // row is on.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../digest/digest_page.dart';
 

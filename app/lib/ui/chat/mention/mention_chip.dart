@@ -2,7 +2,7 @@
 // conversation icon + label), shared by the composer and the sent bubble, and
 // the bubble's text with chips in it.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/l10n.dart';
 import '../../theme/app_icons.dart';

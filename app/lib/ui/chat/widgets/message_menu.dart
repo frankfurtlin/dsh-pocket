@@ -5,7 +5,7 @@
 // forks; the source stays as it is). Pictures in messages get the same sheet
 // with the picture as the preview.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import '../../../l10n/l10n.dart';

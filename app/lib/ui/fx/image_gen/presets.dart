@@ -3,7 +3,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// 生图占位的三个预设（原库的 `preset`）：决定马赛克跑哪种效果。
 enum ImageGenerationPreset {

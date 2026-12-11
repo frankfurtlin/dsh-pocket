@@ -2,7 +2,7 @@
 // bar, then the goal bar, stacked over the activity strip in the composer
 // column (on the chat page, cards of one deck: dock_stack.dart).
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../state/chat_state.dart';

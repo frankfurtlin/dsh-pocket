@@ -3,7 +3,7 @@
 // (移到文件夹 · 置顶 · 归档 · 删除) in place of the identity bar, at the same heights
 // so nothing below or above moves.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../l10n/l10n.dart';

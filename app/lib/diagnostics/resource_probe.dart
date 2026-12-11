@@ -163,10 +163,10 @@ class FrameStats {
 /// 取样器：只在关键节点取，前台时每分钟一次；后台不挂定时器。
 class ResourceProbe {
   ResourceProbe({
-    required Future<Map<String, Object?>?> Function() read,
+    required this._read,
     this.tick = const Duration(minutes: 1),
     this.maxSamples = 40,
-  }) : _read = read;
+  });
 
   final Future<Map<String, Object?>?> Function() _read;
 

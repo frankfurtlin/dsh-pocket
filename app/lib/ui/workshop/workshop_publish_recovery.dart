@@ -8,7 +8,7 @@
 // then exist twice. The state layer reads the record first and hands out an
 // offer; the page asks about that offer and returns the very same object.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/l10n.dart';
 import '../../state/workshop_preferences.dart';

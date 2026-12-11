@@ -20,7 +20,7 @@ import 'package:dsh_app/ui/settings/settings_screen.dart';
 import 'package:dsh_app/ui/shell/home_shell.dart';
 import 'package:dsh_app/ui/shell/home_tab_bar.dart';
 import 'package:dsh_app/ui/theme/theme.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -81,7 +81,7 @@ Future<void> _pumpShell(WidgetTester tester, {Size logical = _phone, bool drawer
         theme: buildLightTheme(),
         locale: AppLocale.zhCN,
         supportedLocales: AppLocale.supported,
-        localizationsDelegates: L10n.localizationsDelegates,
+        localizationsDelegates: appLocalizationsDelegates,
         home: HomeShell(chatBuilder: (_) => const _ChatStub(), initiallyOpen: drawerOpen),
       ),
     ),

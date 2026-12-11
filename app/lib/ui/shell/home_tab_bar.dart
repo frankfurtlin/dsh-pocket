@@ -13,7 +13,7 @@
 // wears the accent (the same colour the header's lit keys use) on a tinted
 // stadium; the others are the ordinary secondary ink.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/l10n.dart';

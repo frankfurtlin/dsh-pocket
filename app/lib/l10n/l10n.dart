@@ -9,10 +9,23 @@
 
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show GlobalMaterialLocalizations;
 
 import 'gen/app_localizations.dart';
 
 export 'gen/app_localizations.dart';
+
+/// Delegates for a `MaterialApp`: our strings plus material_ui's Material /
+/// Cupertino / Widgets delegates.
+///
+/// The generated `appLocalizationsDelegates` comes from flutter_localizations,
+/// whose delegates provide the deprecated flutter/material types — after the
+/// Flutter 3.50 material_ui migration they no longer satisfy material widgets
+/// ("No MaterialLocalizations found"), so pages use this list instead.
+final appLocalizationsDelegates = <LocalizationsDelegate<dynamic>>[
+  L10n.delegate,
+  ...GlobalMaterialLocalizations.delegates,
+];
 
 /// Some things are called something else on iOS: 「文件」, not 「下载」.
 bool get wordsForIos => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;

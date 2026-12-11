@@ -2,7 +2,7 @@
 // with the chat's own materials (chrome glass for the header and the composer, the person's
 // bubble, a tool's card, reply text in its three colours). A tap anywhere, or back, closes it.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import '../../l10n/l10n.dart';

@@ -10,7 +10,7 @@ import 'package:dsh_remote/dsh_remote.dart'
         RemoteHostSession,
         RemoteRpcException,
         RemoteTunnelCarrier;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_android/webview_flutter_android.dart';

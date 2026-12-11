@@ -1,7 +1,7 @@
 // The measurements, colors and small motions the dsh-ui components share
 // (docs/design/page-design.md §4–§5).
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../theme/theme.dart';
 import 'dsh_ui_plugin_styles.dart';

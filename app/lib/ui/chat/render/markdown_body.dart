@@ -5,7 +5,7 @@
 import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart' show DshRemoteException;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gpt_markdown/gpt_markdown.dart';
 import 'package:url_launcher/url_launcher.dart';

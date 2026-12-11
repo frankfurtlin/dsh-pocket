@@ -4,7 +4,7 @@
 // problems with their paths. Plugins without a native part get nothing here.
 
 import 'package:dsh_client/dsh_client.dart' show DshGoPanel, PluginBundle;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../l10n/l10n.dart';

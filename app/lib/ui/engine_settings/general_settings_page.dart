@@ -5,7 +5,7 @@
 // 网页版 groups — and the session log upload (`session-log-deepseek`), which
 // the engine itself honours. Language is left out: the app has its own.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/l10n.dart';
 import 'namespace_copy.dart';

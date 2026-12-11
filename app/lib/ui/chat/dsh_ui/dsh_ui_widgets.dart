@@ -1,7 +1,7 @@
 // The Flutter components of a dsh-ui view. The catalog names live in
 // `dsh_ui_model.dart`.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/l10n.dart';
 import '../../common/pressable.dart';

@@ -550,7 +550,7 @@ class ChatAlertsController extends Notifier<ChatAlert?> {
         if (attached()) _cancelPhonePrompt(host: host);
       },
       skipApproval: (sessionId) =>
-          attached() && scope.exists(chatProvider(sessionId)) && scope.read(chatProvider(sessionId)).autoApprove,
+          attached() && scope.read(chatProvider(sessionId).exists) && scope.read(chatProvider(sessionId)).autoApprove,
       announceDelay: timing.announce,
       reconcileDelay: timing.reconcile,
     );

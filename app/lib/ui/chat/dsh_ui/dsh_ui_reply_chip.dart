@@ -1,7 +1,7 @@
 // How a dsh-ui answer (`[dsh-ui reply] …`) reads in the conversation: a small
 // right-aligned tag instead of the raw reply text.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../theme/app_icons.dart';
 import '../../theme/theme.dart';

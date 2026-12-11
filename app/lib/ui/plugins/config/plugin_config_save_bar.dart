@@ -10,7 +10,7 @@
 // buttons; 已生效 stays a moment on its own; a failure says so in red and
 // offers 重试 beside 放弃 — or 恢复原设置 when the Host could not undo it.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/l10n.dart';
 import '../../../state/plugin_config/plugin_config_state.dart';

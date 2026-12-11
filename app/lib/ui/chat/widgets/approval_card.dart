@@ -5,7 +5,7 @@
 // monospace command, right-aligned buttons).
 
 import 'package:dsh_client/dsh_client.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import '../../../l10n/host_text.dart';

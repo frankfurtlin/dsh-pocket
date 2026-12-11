@@ -2,7 +2,7 @@
 // (docs/design/plugin-market.md §5, §6): the section tag, the risk tag, the
 // checks' flags in plain words, and the screenshots.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/l10n.dart';
 import '../../state/plugins_state.dart';

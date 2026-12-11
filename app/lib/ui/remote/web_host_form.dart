@@ -4,7 +4,7 @@
 // 和 SSH 表单的区别是有意的：没有端口、没有私钥、没有主机指纹、没有「实例管理」——
 // 那些是给「自己有服务器」的人准备的；这里只有三样东西。
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/l10n.dart';

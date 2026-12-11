@@ -6,7 +6,7 @@
 // takes the rights tick back, because the picture is part of what is sent.
 // The form's text is not touched by it.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/l10n.dart';

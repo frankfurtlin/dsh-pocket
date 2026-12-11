@@ -2,7 +2,7 @@
 // and how it works (Agent 预设). 手机本地引擎已删除（2026-11-26）：前两项原本
 // 住在本机引擎的 AGENTS.md 里，现在没有本机运行环境可写，只剩 Agent 预设。
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/l10n.dart';

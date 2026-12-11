@@ -1,7 +1,7 @@
 // Every file a session delivered or generated, on the 对话详情 「文件」 tab and its own
 // page (the chat shows them turn by turn).
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/l10n.dart';

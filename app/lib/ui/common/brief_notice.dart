@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// How long a one-line confirmation (「已复制」「已保存」) stays up, enter and
 /// exit animation not counted. Longer text gets a little more, up to

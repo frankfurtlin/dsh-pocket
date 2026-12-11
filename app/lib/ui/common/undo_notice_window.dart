@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// One undo notice per messenger, shared by archive and plugin removal.
 /// Reserving an intent changes nothing; a rejected request keeps the current

@@ -3,7 +3,7 @@
 // docs/design/plugin-ui-v3.md §3.3). One fills the page under its name;
 // several are a list, each opening a page of its own.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../l10n/l10n.dart';

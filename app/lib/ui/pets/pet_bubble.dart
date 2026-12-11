@@ -4,7 +4,7 @@
 // pet is on screen, so it carries the banner's accessibility: a live region,
 // focusable, tappable.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import '../../pets/pet_state.dart';

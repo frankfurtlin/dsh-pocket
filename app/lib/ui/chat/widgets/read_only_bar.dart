@@ -1,7 +1,7 @@
 // What sits where the composer would in a conversation that can't take
 // messages (a one-shot subagent: DSH Web shows it read-only).
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/l10n.dart';
 import '../../theme/app_icons.dart';

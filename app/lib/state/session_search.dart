@@ -714,7 +714,7 @@ final _remoteProjectionCache = Expando<Map<String, _CachedRemoteProjection>>('re
 /// Host's `SessionProjections` (手机本地引擎已删除：不再读本机
 /// `session_projcache` 文件).
 Future<({List<ContentHit> items, bool hasMore})?> _searchHostUserCorpus(Ref ref, DshClient client, String query) async {
-  if (!ref.exists(sessionsProvider)) return null;
+  if (!ref.read(sessionsProvider.exists)) return null;
   final sessionsAsync = ref.read(sessionsProvider);
   if (!sessionsAsync.hasValue) return null;
   final sessions = sessionsAsync.value;

@@ -8,7 +8,7 @@
 // task, and [HeaderTrailingSlot] adds the agents capsule before the model chip
 // (a child has no model chip: its model belongs to its parent's routing).
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/l10n.dart';

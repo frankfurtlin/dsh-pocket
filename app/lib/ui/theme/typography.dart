@@ -3,7 +3,7 @@
 // See THIRD_PARTY_NOTICES.md.
 
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// 字体规范:**系统无衬线负责一切文字,等宽只给代码**。
 ///

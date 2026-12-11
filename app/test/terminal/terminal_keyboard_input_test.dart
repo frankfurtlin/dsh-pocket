@@ -14,7 +14,7 @@ import 'package:dsh_app/ui/terminal/terminal_keyboard.dart';
 import 'package:dsh_app/ui/terminal/terminal_page.dart';
 import 'package:dsh_app/ui/theme/theme.dart';
 import 'package:dsh_client/dsh_client.dart' show TerminalEnvironment, TerminalInfo, TerminalShell;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -45,7 +45,7 @@ Future<void> _pumpPage(WidgetTester tester) async {
         theme: buildLightTheme(),
         locale: AppLocale.zhCN,
         supportedLocales: AppLocale.supported,
-        localizationsDelegates: L10n.localizationsDelegates,
+        localizationsDelegates: appLocalizationsDelegates,
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context).copyWith(textScaler: TextScaler.noScaling),
           child: child!,

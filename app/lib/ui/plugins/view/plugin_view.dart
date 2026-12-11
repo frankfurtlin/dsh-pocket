@@ -2,7 +2,7 @@
 // §9). A plugin view is drawn by the dsh-ui renderer with the plugin profile;
 // this file is what the slots (tool cards, panels, the composer strip) use.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/l10n.dart';
 import '../../../plugins/native/native_icons.dart' show nativeIcon;

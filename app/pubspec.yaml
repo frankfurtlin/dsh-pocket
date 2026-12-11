@@ -20,7 +20,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # dsh-go: only the version name is kept here. `+1` is a placeholder: the
 # versionCode is the build minute, stamped by tooling/build-apk.sh (see
 # docs/release.md「构建号」). Don't bump it by hand.
-version: 1.7.6+43
+version: 1.7.7+44
 
 environment:
   sdk: ^3.13.4
@@ -36,6 +36,9 @@ dependencies:
     sdk: flutter
   flutter_localizations:
     sdk: flutter
+  # Flutter 3.50 起 material / cupertino 从 SDK 迁到独立包（flutter/material.dart 已弃用）。
+  material_ui: ^1.11.1
+  cupertino_ui: ^1.1.7
   # gen-l10n output (lib/l10n/gen) imports it; version pinned by flutter_localizations.
   intl: any
 
@@ -91,6 +94,8 @@ dependencies:
 dev_dependencies:
   flutter_test:
     sdk: flutter
+  # 测试直接实现 WebViewPlatform 的桩（digest reader 的网页打开路径）。
+  webview_flutter_platform_interface: ^2.15.1
   # 「消息」页在真机/模拟器上的 UI 冒烟（integration_test/）：
   # 字体、滚动、WebView、返回键这些只有跑在 Android 运行时上才看得见。
   integration_test:

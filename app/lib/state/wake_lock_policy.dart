@@ -26,9 +26,7 @@ import 'notify_state.dart' show appForegroundProvider;
 
 /// 记录「哪些会话在跑」，把前台状态与它合起来决定持不持锁。
 class WakeLockPolicy {
-  WakeLockPolicy({required bool Function() readForeground, required Future<void> Function(bool) invoke})
-    : _readForeground = readForeground,
-      _invoke = invoke;
+  WakeLockPolicy({required this._readForeground, required this._invoke});
 
   final bool Function() _readForeground;
   final Future<void> Function(bool) _invoke;

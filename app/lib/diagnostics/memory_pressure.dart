@@ -13,7 +13,7 @@
 /// 不写盘、不上报、不影响任何正在跑的东西。
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'perf_trace.dart';

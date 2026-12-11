@@ -2,7 +2,7 @@
 // avatars, the state chip, and the lineage tree used by the conversation
 // details' 子代理 tab and the header's lineage sheet.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/l10n.dart';
 import '../../state/agents_state.dart';

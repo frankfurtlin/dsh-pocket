@@ -11,7 +11,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:dsh_client/dsh_client.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -559,7 +559,7 @@ class SharePanelModel extends ChangeNotifier {
     final sessionId = _sessionId!;
     final state = chat;
     final notifier = _ref.read(chatProvider(sessionId).notifier);
-    final listed = _ref.exists(sessionsProvider) ? _ref.read(sessionsProvider).value : null;
+    final listed = _ref.read(sessionsProvider.exists) ? _ref.read(sessionsProvider).value : null;
     final title =
         state.title ??
         listed?.where((s) => s.sessionId == sessionId).firstOrNull?.projections.title ??
