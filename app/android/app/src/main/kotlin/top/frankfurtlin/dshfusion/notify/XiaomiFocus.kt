@@ -41,18 +41,18 @@ object XiaomiFocus {
      * The template for [c]: the pet (or the app icon) and the chip's word in the island, the title
      * and the line in the card. Long titles and lines are cut to stay within [PARAM_MAX_BYTES].
      */
-    fun param(c: LiveContent, dark: Boolean = true): String {
+    fun param(c: LiveContent): String {
         val word = (c.chip ?: c.title).take(ISLAND_CHARS)
         var title = c.title
         var text = c.text
         while (true) {
-            val json = Json.write(template(c, word, title, text, dark))
+            val json = Json.write(template(c, word, title, text))
             if (json.toByteArray(Charsets.UTF_8).size <= PARAM_MAX_BYTES || (title.length <= 8 && text.isEmpty())) return json
             if (text.isNotEmpty()) text = text.take(text.length / 2) else title = title.take(title.length / 2)
         }
     }
 
-    private fun template(c: LiveContent, word: String, title: String, text: String, dark: Boolean): Map<String, Any?> {
+    private fun template(c: LiveContent, word: String, title: String, text: String): Map<String, Any?> {
         val pic = mapOf("type" to 1, "pic" to PIC_ICON)
         return mapOf(
             "param_v2" to mapOf(
@@ -73,13 +73,19 @@ object XiaomiFocus {
                     ),
                     "smallIslandArea" to mapOf("picInfo" to pic),
                 ),
-                // 岛/卡片是深色的，标题不给颜色时 HyperOS 用一档深色墨，压在深色卡上读不出来
-                // （2026-12-11 用户截图）。标题色跟着系统明暗走：深色底用白，浅色底用墨色。
+                // HyperOS 的配色约定是「浅色变体 + Dark 变体」，由系统按夜间模式取用；
+                // 只给 colorTitle 时深色下没有 colorTitleDark，系统退回自己的对比度启发式，
+                // 结果是一档深色墨压在深色岛上（2026-12-11 小米 14 Ultra / HyperOS 4.0.2
+                // 实测：展开的岛卡背景只能是深色，官方 FAQ pId=2146）。两套都给：
+                // 浅色通知栏用墨色，深色/岛用白色。colorContent 同理。
                 "baseInfo" to mapOf(
                     "type" to 2,
                     "title" to title,
                     "content" to text,
-                    "colorTitle" to if (dark) "#FFFFFF" else "#1B1B1F",
+                    "colorTitle" to "#1B1B1F",
+                    "colorTitleDark" to "#FFFFFF",
+                    "colorContent" to "#3A3F4B",
+                    "colorContentDark" to "#E6E9F2",
                 ),
             ),
         )
@@ -88,12 +94,9 @@ object XiaomiFocus {
     /** Adds the focus template to [builder] when SystemUI takes it from this app. Call off the main thread. */
     fun apply(context: Context, builder: Notification.Builder, c: LiveContent, picture: Icon) {
         if (!allowed(context)) return
-        val dark = context.resources.configuration.uiMode and
-            android.content.res.Configuration.UI_MODE_NIGHT_MASK ==
-            android.content.res.Configuration.UI_MODE_NIGHT_YES
         builder.addExtras(
             Bundle().apply {
-                putString(EXTRA_PARAM, param(c, dark))
+                putString(EXTRA_PARAM, param(c))
                 putBundle(EXTRA_PICS, Bundle().apply { putParcelable(PIC_ICON, picture) })
             },
         )

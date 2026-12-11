@@ -2,6 +2,14 @@
 
 格式：`版本 · 日期`，只记用户能感知的变化。
 
+## 1.7.11 · 2026-12-11
+
+- 小米超级岛文字：按 HyperOS 的「浅色 + Dark 两套颜色」约定补全焦点模板 —— 之前只给
+  `colorTitle`，深色下没有 `colorTitleDark`，系统退回自己的对比度启发式，结果深色墨压
+  在始终深色的展开岛卡上（官方 FAQ：摘要态展开卡片背景只能是深色）。现在 `colorTitle`
+  墨色 / `colorTitleDark` 白色，并补 `colorContent` / `colorContentDark`
+- 参考：HyperIsland-ToolKit 的颜色约定文档、HyperIsland 模块的「文本反色适配」
+
 ## 1.7.10 · 2026-12-11
 
 - 修复：**相册 / 拍照 / 文件选完不进输入框** —— 系统选择器把 App 切到后台，回来时
