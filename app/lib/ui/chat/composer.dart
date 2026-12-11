@@ -416,21 +416,28 @@ class _ComposerState extends State<Composer> with SingleTickerProviderStateMixin
                 ),
               ),
             );
-            final sendKey = _SendButton(
-              mode: mode,
-              busy: keyBusy,
-              quiet: (showStop && waiting && !widget.stopping) || emptySend,
-              sendLabel: emptySend ? widget.emptySendLabel : null,
-              enabled: enabled,
-              onLongPress: mode != _KeyMode.send || !enabled ? null : widget.onSendOptions,
-              onTap: () {
-                switch (mode) {
-                  case _KeyMode.stopRun:
-                    _stop();
-                  case _KeyMode.send:
-                    _send();
-                }
-              },
+            // 发送键也算输入框的 tap region：键盘开着时点它，TextField 的
+            // onTapOutside 不会先收焦点、把键盘收起来。否则按下后布局跟着键盘下移，
+            // 抬起时手指已经不在键上，这次点击被取消 —— 要按两次才发得出去
+            // （2026-12-11 用户：键盘开着时第一下不生效）。
+            final sendKey = TextFieldTapRegion(
+              groupId: widget.groupId,
+              child: _SendButton(
+                mode: mode,
+                busy: keyBusy,
+                quiet: (showStop && waiting && !widget.stopping) || emptySend,
+                sendLabel: emptySend ? widget.emptySendLabel : null,
+                enabled: enabled,
+                onLongPress: mode != _KeyMode.send || !enabled ? null : widget.onSendOptions,
+                onTap: () {
+                  switch (mode) {
+                    case _KeyMode.stopRun:
+                      _stop();
+                    case _KeyMode.send:
+                      _send();
+                  }
+                },
+              ),
             );
             final footer = widget.footer;
             final row = footer == null

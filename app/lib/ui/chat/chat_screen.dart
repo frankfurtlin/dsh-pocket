@@ -957,25 +957,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
 
   Future<void> _attach() async {
     final room = maxAttachments - _drafts.length;
-    final client = ref.read(activeConnectionProvider).value?.client;
-    // A draft or connection that changes away and back still retires this pick.
-    final scope = _draftScope;
-    final generation = client?.mux.generation;
-    final readyNumber = client?.mux.lastReadyGenerationNumber;
-    var hostRetired = false;
-    bool ownsDraft() =>
-        mounted &&
-        !hostRetired &&
-        identical(_draftScope, scope) &&
-        identical(ref.read(activeConnectionProvider).value?.client, client) &&
-        identical(client?.mux.generation, generation) &&
-        client?.mux.lastReadyGenerationNumber == readyNumber;
-    // A derived connection can coalesce A -> B -> A before its next read.
-    // Observe the selected Host directly for this picker attempt only.
-    final hostChanges = ref.listenManual(activeHostProvider, (previous, next) {
-      if (previous != next) hostRetired = true;
-    });
-    try {
+    // 附件是本地草稿：系统相册/相机/文件选择器会把 App 切到后台，回来时连接往往已经重连
+    // 换代，_draftScope 也跟着被重置（initState 的 client 监听）。按它判就永远丢弃选中的
+    // 附件（2026-12-11 用户：选完不加进输入框）。只有切到别的对话才算这次选择过期。
+    final draftKey = _draftKey;
+    bool ownsDraft() => mounted && _draftKey == draftKey;
+    {
       final choice = await showPlusPanel(
         context,
         files: canStageFiles(ref.read(activeConnectionProvider).value, ref.read(activeHostProvider)),
@@ -1022,8 +1009,6 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
       }
       if (!ownsDraft()) return;
       _addDrafts(picked.attachments, problem: picked.problem);
-    } finally {
-      hostChanges.close();
     }
   }
 
