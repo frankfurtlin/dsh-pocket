@@ -216,19 +216,13 @@ object LiveActivity {
         val since = c.sinceMs
         if (since != null && !c.ending) builder.setWhen(since).setShowWhen(true).setUsesChronometer(true) else builder.setShowWhen(false)
         picture?.let(builder::setLargeIcon)
+        // 不用 ProgressStyle：HyperOS 4 会把带进度的实时活动画成一张自己的大卡片，
+        // 而那张卡的文字颜色跟系统主题脱节（深色卡上深色字，2026-12-11 用户截图；
+        // 社区也报 HyperOS 4 的浮层通知有白字白底一类配色 bug）。普通样式 + 计时器
+        // 已经能表达「在跑」，让系统按它自己的通知配色画，至少不会出现读不出来的字。
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
-            builder.setStyle(
-                if (c.busy) {
-                    Notification.ProgressStyle()
-                        .setProgressSegments(listOf(Notification.ProgressStyle.Segment(1).setColor(color)))
-                        .setProgressIndeterminate(true)
-                } else {
-                    Notification.BigTextStyle().bigText(c.text)
-                },
-            )
+            builder.setStyle(Notification.BigTextStyle().bigText(c.text))
             c.chipWords?.let(builder::setShortCriticalText)
-        } else if (c.busy) {
-            builder.setProgress(0, 0, true)
         } else {
             builder.setStyle(Notification.BigTextStyle().bigText(c.text))
         }
