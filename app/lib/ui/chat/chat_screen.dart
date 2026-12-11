@@ -655,14 +655,25 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     }
 
     final sessionId = await _ensureSession(isCurrent: ownsDraft);
-    if (sessionId == null || !ownsDraft() || _draftKey != sessionId) return;
+    if (sessionId == null) return;
+    // 新会话是在 _ensureSession 里选中的：选中会让草稿作用域换代（连接/选择监听），
+    // 原来的 ownsDraft() 守卫于是把这次发送整个丢掉——第一次点像没反应，第二次
+    // 才发出去（2026-12-11 用户，新对话第一条消息）。还停在这份草稿上就说明是这次
+    // 发送：同一个对话、同一段文字、同一批附件。
+    bool stillOurs() =>
+        mounted &&
+        _draftKey == sessionId &&
+        _input.text.trim() == typed &&
+        identical(_drafts, drafts) &&
+        ref.read(composerQuoteProvider)[sessionId] == quote;
+    if (!stillOurs()) return;
     final chat = ref.read(chatProvider(sessionId).notifier);
     if (!ref.read(chatProvider(sessionId)).controlReady) {
       if (mode == SendMode.interrupt) return;
       // session/create can finish before its first follow snapshot. Keep
       // the draft visible while waiting; a timeout must not eat the message.
       final wait = Object();
-      bool current() => identical(_syncWait, wait) && _draftKey == sessionId && ownsDraft();
+      bool current() => identical(_syncWait, wait) && stillOurs();
       setState(() => _syncWait = wait);
       try {
         final ready = await chat.waitForSync(isCurrent: current);
@@ -679,13 +690,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     }
     // Creation/model application can also await while the composer is edited,
     // even when the session's baseline is already available on return.
-    if (!ownsDraft() ||
-        _draftKey != sessionId ||
-        _input.text.trim() != typed ||
-        !identical(_drafts, drafts) ||
-        ref.read(composerQuoteProvider)[sessionId] != quote) {
-      return;
-    }
+    if (!stillOurs()) return;
     setState(() => _drafts = const []);
     // A new message: the reply being read aloud is old news.
     ref.read(readAloudProvider.notifier).stop();
