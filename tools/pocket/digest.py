@@ -152,7 +152,7 @@ TZ = timezone(timedelta(hours=8))
 # 跨批次去重状态：{id: 首次推送时间 ISO}。放在缓存目录，不进公网可读的 PUBLISH_ROOT。
 STATE_DIR = os.environ.get('POCKET_STATE_DIR', os.path.join(HOME, '.cache', 'pocket-digest'))
 STATE_FILE = os.path.join(STATE_DIR, 'state.json')
-STATE_KEEP_DAYS = 7          # 同一个 id 多少天内算「推过了」
+STATE_KEEP_DAYS = 365        # 同一个 id 一年内算「推过了」；用户：历史推过的不再推
 
 # AI 中文摘要（2026-12-02 第七批）：模型调用走主机 pocketLlm 通用桥；提示词、
 # JSON 解析、缓存与校验都在本文件，写进 items[].aiSummary / items[].aiDetail。
@@ -248,9 +248,9 @@ DEFAULT_QUOTAS = {
     'max_items': 12,                  # 总条数，两轮都受它约束
     'per_source_max': 2,              # 同一 source / 同一前缀频道最多几条
     'per_topic_max': 4,               # 同一主题（tags[0]）最多几条
-    'reserved': {'每日市场报告': 1, 'GitHub Trending': 1, 'Product Hunt': 1},
+    'reserved': {'每日市场报告': 1, 'GitHub Trending': 2, 'Product Hunt': 1},
     'arxiv_relevance_discount': 0.7,   # rank 里的相关性乘数（只对 arXiv）
-    'hard_source_max': {'GitHub Trending': 3, 'Product Hunt': 3},  # 第二轮也生效的单源硬上限
+    'hard_source_max': {'GitHub Trending': 4, 'Product Hunt': 3},  # 第二轮也生效的单源硬上限
     'dedup_ratio_social': 0.65,       # 严档比例阈值
     'dedup_ratio_other': 0.32,        # 宽档比例阈值
 }
@@ -1365,7 +1365,7 @@ def _clean_hashes(raw) -> list[dict]:
 def load_state() -> dict:
     """读 STATE_FILE；缺失/损坏一律按「空状态」继续，绝不让整条流水线停。
 
-    返回 {id: 首次推送时间 ISO, 'hash': [{h, t, id}]}：id 用于「7 天内推过就不再推」，
+    返回 {id: 首次推送时间 ISO, 'hash': [{h, t, id}]}：id 用于「STATE_KEEP_DAYS 内推过就不再推」，
     'hash' 是最近 SIMHASH_KEEP 条内容的 64 位 simhash，供跨批次识别「同事件换了 id」。
     任何一条读不懂就整份丢弃——宁可多推一次，也不要因为半个坏文件把「推过」记错。
     """
@@ -1612,7 +1612,7 @@ def dedup_titles(items: list[dict], cfg: dict | None = None) -> tuple[list[dict]
 
 
 def cross_batch_hashes(candidates: list[dict], state: dict) -> tuple[list[dict], list[dict]]:
-    """用 state 里的 simhash 剔掉「7 天内推过的同一事件（换了新 id）」。
+    """用 state 里的 simhash 剔掉「保留期内推过的同一事件（换了新 id）」。
 
     同一 id 不在比较范围：那由 pick_fresh 按「推过」处理，再报一次只会刷屏。
     返回 (留下的候选, 命中记录)。命中只丢候选、不并进 alsoIn——被保留的那条在

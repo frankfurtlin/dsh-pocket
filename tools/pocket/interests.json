@@ -104,14 +104,14 @@
     "per_topic_max": 4,
     "reserved": {
       "每日市场报告": 1,
-      "GitHub Trending": 1,
+      "GitHub Trending": 2,
       "Product Hunt": 1
     },
     "arxiv_relevance_discount": 0.7,
     "dedup_ratio_social": 0.65,
     "dedup_ratio_other": 0.32,
     "hard_source_max": {
-      "GitHub Trending": 3,
+      "GitHub Trending": 4,
       "Product Hunt": 3
     }
   },
@@ -188,7 +188,7 @@
     {
       "id": "oss",
       "label": "开源与工具",
-      "weight": 1,
+      "weight": 2,
       "keywords": [
         "open source",
         "github",

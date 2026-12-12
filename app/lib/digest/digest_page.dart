@@ -316,7 +316,12 @@ class _DigestPageState extends State<DigestPage> {
                     final row = _rows[index - 1];
                     return row is _FeedBatch
                         ? _batchHeader(context, row)
-                        : DigestTile(item: row as DigestItem, read: _read.contains(row.id), onOpen: _open);
+                        : DigestTile(
+                            item: row as DigestItem,
+                            read: _read.contains(row.id),
+                            onOpen: _open,
+                            onSeen: _markSeen,
+                          );
                   }
                   return _footer(context);
                 },
@@ -336,11 +341,15 @@ class _DigestPageState extends State<DigestPage> {
   ];
 
   /// 读过没有：打开阅读器就算读过，先更新界面再异步落盘。
+  /// 手指按下就算读过：点开阅读器只是读的一种方式，不需要读原文。
+  void _markSeen(DigestItem item) {
+    if (_read.contains(item.id)) return;
+    setState(() => _read.add(item.id));
+    unawaited(_readStore.mark(item.id, _read));
+  }
+
   void _open(DigestItem item) {
-    if (!_read.contains(item.id)) {
-      setState(() => _read.add(item.id));
-      unawaited(_readStore.mark(item.id, _read));
-    }
+    _markSeen(item);
     unawaited(
       Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => DigestReaderPage(item: item))),
     );

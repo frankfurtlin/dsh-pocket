@@ -23,7 +23,7 @@ import 'digest_api.dart';
 import 'digest_reader_page.dart';
 
 class DigestTile extends StatelessWidget {
-  const DigestTile({super.key, required this.item, this.onOpen, this.read = false});
+  const DigestTile({super.key, required this.item, this.onOpen, this.onSeen, this.read = false});
 
   final DigestItem item;
 
@@ -34,6 +34,9 @@ class DigestTile extends StatelessWidget {
   /// 点开这一条的去处。默认在 App 内打开（[DigestReaderPage]）；测试或别处想
   /// 换一个去处就传这个（收到的仍是本条内容）。没有 url 的条目永远不回调。
   final void Function(DigestItem item)? onOpen;
+
+  /// 手指按下就算「看过」：不等阅读器起来、更不用读原文。列表页用它清未读点。
+  final void Function(DigestItem item)? onSeen;
 
   /// 卡片上最多摆几条要点。多出来的在阅读器的摘要卡里看全。
   static const maxPoints = 3;
@@ -54,6 +57,7 @@ class DigestTile extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: AppSpace.md),
       child: InkWell(
         borderRadius: BorderRadius.circular(AppShape.md),
+        onTapDown: item.url.isEmpty ? null : (_) => onSeen?.call(item),
         onTap: item.url.isEmpty ? null : () => _open(context),
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: AppSpace.md),
