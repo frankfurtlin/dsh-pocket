@@ -87,7 +87,13 @@
     "Ed Zitron 长文 / Where’s Your Ed At（RSS）": "social",
     "GitHub Trending": "media",
     "Product Hunt": "media",
-    "Hacker News": "media"
+    "Hacker News": "media",
+    "TechCrunch · AI": "media",
+    "MIT Technology Review": "media",
+    "Ars Technica": "media",
+    "OpenAI News": "official",
+    "量子位": "media",
+    "少数派": "media"
   },
   "source_kind_prefixes": {
     "_note": "按前缀兜底：新出现的 X 账号 / 公众号自动归到 social，不必逐个列；单源上限也按这些前缀归组（X： 整个频道算一个源）。",
@@ -275,5 +281,43 @@
     "mmr_lambda": 0.65,
     "duplicate_threshold": 0.85,
     "max_swaps": 2
-  }
+  },
+  "feeds": [
+    {
+      "name": "TechCrunch · AI",
+      "url": "https://techcrunch.com/category/artificial-intelligence/feed/",
+      "base": 6,
+      "topic": "AI 工程"
+    },
+    {
+      "name": "MIT Technology Review",
+      "url": "https://www.technologyreview.com/feed/",
+      "base": 6,
+      "topic": "AI 工程"
+    },
+    {
+      "name": "Ars Technica",
+      "url": "https://feeds.arstechnica.com/arstechnica/technology-lab",
+      "base": 5,
+      "topic": "开源与工具"
+    },
+    {
+      "name": "OpenAI News",
+      "url": "https://openai.com/news/rss.xml",
+      "base": 8,
+      "topic": "AI 工程"
+    },
+    {
+      "name": "量子位",
+      "url": "https://www.qbitai.com/feed",
+      "base": 6,
+      "topic": "AI 工程"
+    },
+    {
+      "name": "少数派",
+      "url": "https://sspai.com/feed",
+      "base": 5,
+      "topic": "产品与新发布"
+    }
+  ]
 }

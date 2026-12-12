@@ -1129,15 +1129,19 @@ def _iso_stamp(raw: str) -> str:
 
 
 def _feed_entry(title: str, url: str, published: str, summary: str,
-                source: str, prefix: str, cfg: dict, now_dt: datetime | None = None) -> dict | None:
+                source: str, prefix: str, cfg: dict, now_dt: datetime | None = None,
+                base: int = 0, default_tags: tuple[str, ...] = ()) -> dict | None:
     """把一条 RSS/Atom 条目变成候选；不相关（score=0）或没有链接的丢掉。"""
     title = ' '.join((title or '').split())
     if not title or not url:
         return None
     summary = clip_summary(_strip_tags(summary))
     s, tags = score(f'{title} {summary}', cfg, title=title)
+    s += base
     if not s:
         return None
+    if not tags and default_tags:
+        tags = list(default_tags)
     return {
         'id': f'{prefix}:{url}',
         'title': title,
@@ -1152,7 +1156,8 @@ def _feed_entry(title: str, url: str, published: str, summary: str,
 
 
 def _parse_feed(raw: bytes, source: str, prefix: str, cfg: dict,
-                now_dt: datetime | None = None) -> list[dict]:
+                now_dt: datetime | None = None, base: int = 0,
+                default_tags: tuple[str, ...] = ()) -> list[dict]:
     """解析 RSS 2.0 或 Atom 的公开订阅；结构不认识就返回空列表。"""
     try:
         root = ET.fromstring(raw)
@@ -1172,7 +1177,7 @@ def _parse_feed(raw: bytes, source: str, prefix: str, cfg: dict,
                 link,
                 (entry.findtext(a + 'published', '') or entry.findtext(a + 'updated', '') or ''),
                 (entry.findtext(a + 'content', '') or entry.findtext(a + 'summary', '') or ''),
-                source, prefix, cfg, now_dt,
+                source, prefix, cfg, now_dt, base, default_tags,
             )
             if item:
                 out.append(item)
@@ -1183,14 +1188,15 @@ def _parse_feed(raw: bytes, source: str, prefix: str, cfg: dict,
                 entry.findtext('link', '') or '',
                 entry.findtext('pubDate', '') or '',
                 (entry.findtext('description', '') or entry.findtext('content:encoded', '') or ''),
-                source, prefix, cfg, now_dt,
+                source, prefix, cfg, now_dt, base, default_tags,
             )
             if item:
                 out.append(item)
     return out
 
 
-def _parse_github_trending(page: str, cfg: dict, now_dt: datetime | None = None) -> list[dict]:
+def _parse_github_trending(page: str, cfg: dict, now_dt: datetime | None = None,
+                           base: int = 0) -> list[dict]:
     """GitHub Trending 每日榜：仓库名 + 描述 + 今日新增 star。页面结构变了就少推，不报错。"""
     out: list[dict] = []
     stamp = (now_dt or now()).isoformat()
@@ -1215,6 +1221,7 @@ def _parse_github_trending(page: str, cfg: dict, now_dt: datetime | None = None)
             stars = sm.group(1)
         summary = desc + (f'（今日 +{stars} stars）' if stars else '')
         s, tags = score(f'{title} {summary}', cfg, title=title)
+        s += base
         if not s:
             continue
         out.append({
@@ -1249,13 +1256,13 @@ def from_github_trending(cfg: dict) -> list[dict]:
                 os.chmod(GITHUB_CACHE, 0o600)
             except OSError:
                 pass
-            return _parse_github_trending(raw.decode('utf-8', 'replace'), cfg)
+            return _parse_github_trending(raw.decode('utf-8', 'replace'), cfg, base=4)
     try:
         if time.time() - os.path.getmtime(GITHUB_CACHE) <= GITHUB_CACHE_HOURS * 3600:
             with open(GITHUB_CACHE, 'rb') as handle:
                 page = handle.read().decode('utf-8', 'replace')
             print('[warn] GitHub Trending 抓取失败，用 12 小时内的缓存页面', file=sys.stderr)
-            return _parse_github_trending(page, cfg)
+            return _parse_github_trending(page, cfg, base=4)
     except OSError:
         pass
     return []
@@ -1265,7 +1272,7 @@ def from_producthunt(cfg: dict) -> list[dict]:
     raw = fetch('https://www.producthunt.com/feed', timeout=20)
     if not raw:
         return []
-    out = _parse_feed(raw, 'Product Hunt', 'producthunt', cfg)
+    out = _parse_feed(raw, 'Product Hunt', 'producthunt', cfg, base=4)
     print(f'[info] Product Hunt 解析 {len(out)} 条', file=sys.stderr)
     return out
 
@@ -1274,8 +1281,36 @@ def from_hackernews(cfg: dict) -> list[dict]:
     raw = fetch('https://hnrss.org/frontpage', timeout=20)
     if not raw:
         return []
-    out = _parse_feed(raw, 'Hacker News', 'hn', cfg)
+    out = _parse_feed(raw, 'Hacker News', 'hn', cfg, base=3)
     print(f'[info] Hacker News 解析 {len(out)} 条', file=sys.stderr)
+    return out
+
+
+# ── 来源 2c：配置里的 RSS/Atom 订阅源（2026-12-12 第九批）──────────────────────
+# 用户：六路来源限制太死、相关性太窄。这里把「来源」变成配置：interests.json 的
+# feeds 里加一行就是一路新源，不用改代码；每路可以给一个基础分与默认方向，
+# 这样不在关键词表里的好内容（官方博客、产品/设计媒体）也不会被打 0 分丢掉。
+def from_config_feeds(cfg: dict) -> list[dict]:
+    feeds = cfg.get('feeds') if isinstance(cfg.get('feeds'), list) else []
+    out: list[dict] = []
+    for feed in feeds:
+        if not isinstance(feed, dict):
+            continue
+        name = str(feed.get('name') or '').strip()
+        url = str(feed.get('url') or '').strip()
+        if not name or not url.startswith('http'):
+            continue
+        base = _as_int(feed.get('base'), 6, 0)
+        topic = str(feed.get('topic') or '').strip()
+        raw = fetch(url, timeout=20)
+        if not raw:
+            print(f'[warn] 订阅源 {name} 抓取失败', file=sys.stderr)
+            continue
+        limit = _as_int(feed.get('max'), 20, 1)
+        got = _parse_feed(raw, name, f'feed:{name}', cfg, base=base,
+                          default_tags=(topic,) if topic else ())[:limit]
+        out.extend(got)
+        print(f'[info] 订阅源 {name} 解析 {len(got)} 条', file=sys.stderr)
     return out
 
 
@@ -2332,7 +2367,7 @@ def evaluate_history(limit: int = 6, cfg: dict | None = None) -> int:
 
 INGESTORS = (('AI HOT', from_aihot), ('GitHub Trending', from_github_trending),
               ('Product Hunt', from_producthunt), ('Hacker News', from_hackernews),
-              ('arXiv', from_arxiv), ('市场报告', from_market))
+              ('订阅源', from_config_feeds), ('arXiv', from_arxiv), ('市场报告', from_market))
 
 
 def collect_items(cfg: dict, ingestors=None) -> tuple[list[dict], list[dict]]:

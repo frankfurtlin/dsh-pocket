@@ -16,6 +16,7 @@ from __future__ import annotations
 import importlib.util
 import os
 import unittest
+from unittest import mock
 from datetime import datetime, timedelta, timezone
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -119,6 +120,22 @@ class ExtraSourcesTest(unittest.TestCase):
         merged = digest.merge_pending(old, fresh, 2)
         self.assertEqual([it['id'] for it in merged], ['b', 'c'])
         self.assertEqual(merged[0]['rank'], 0.9)
+
+    def test_config_feed_gets_a_base_score_and_default_topic(self):
+        raw = b'''<?xml version="1.0"?><rss version="2.0"><channel>
+          <item><title>Quarterly product update</title>
+          <link>https://example.com/post</link>
+          <pubDate>Fri, 12 Dec 2026 01:02:03 +0000</pubDate>
+          <description>Nothing keyword-worthy here.</description></item>
+        </channel></rss>'''
+        cfg = dict(CFG)
+        cfg['feeds'] = [{'name': 'Example Feed', 'url': 'https://example.com/feed', 'base': 6, 'topic': '产品与新发布'}]
+        with mock.patch.object(digest, 'fetch', return_value=raw):
+            items = digest.from_config_feeds(cfg)
+        self.assertEqual(len(items), 1)
+        self.assertGreaterEqual(items[0]['score'], 6)
+        self.assertEqual(items[0]['tags'], ['产品与新发布'])
+        self.assertEqual(items[0]['source'], 'Example Feed')
 
     def test_slim_item_drops_private_fields(self):
         item = {'id': 'x', '_text': 'secret', 'title': 't'}
