@@ -2052,7 +2052,9 @@ def merge_pending(pending: list[dict], fresh: list[dict], max_items: int) -> lis
 # 0.8–1.25 的系数——读得多的来源/方向自然往上走，没人读的慢慢沉下去。
 FEEDBACK_DIR = os.environ.get('POCKET_FEEDBACK_DIR', '/root/logs/pocket/feedback')
 ENGAGEMENT_DAYS = 30
-ENGAGEMENT_SMOOTHING = 20.0     # 曝光不足时的先验强度（20 条曝光 ≈ 全局均值）
+ENGAGEMENT_SMOOTHING = 50.0     # 先验强度：少样本时把桶的点击率拉回全局均值
+ENGAGEMENT_MIN_READS = 5        # 全局回执少于这个数，不做任何调整（噪声）
+ENGAGEMENT_MIN_IMPRESSIONS = 10  # 单个来源/方向曝光少于这个数，不调整
 
 
 def _read_feedback_ids(days: int = ENGAGEMENT_DAYS) -> set[str]:
@@ -2115,8 +2117,8 @@ def engagement_factors(cfg: dict | None = None) -> dict:
         return {'source': {}, 'topic': {}, 'shown': 0, 'reads': 0}
     reads = _read_feedback_ids()
     matched = [it for it in shown if it.get('id') in reads]
-    if not matched:
-        return {'source': {}, 'topic': {}, 'shown': len(shown), 'reads': 0}
+    if len(matched) < ENGAGEMENT_MIN_READS:
+        return {'source': {}, 'topic': {}, 'shown': len(shown), 'reads': len(matched)}
     overall = (len(matched) + 2) / (len(shown) + ENGAGEMENT_SMOOTHING)
 
     def rates(key_fn) -> dict:
@@ -2129,8 +2131,11 @@ def engagement_factors(cfg: dict | None = None) -> dict:
             buckets[key] = (hit + (1 if item.get('id') in reads else 0), total + 1)
         out = {}
         for key, (hit, total) in buckets.items():
-            rate = (hit + 2) / (total + ENGAGEMENT_SMOOTHING)
-            out[key] = round(min(1.25, max(0.8, rate / overall)), 3)
+            if total < ENGAGEMENT_MIN_IMPRESSIONS:
+                continue
+            # 经验贝叶斯：桶的点击率先拉回全局均值，样本够了才让它偏离。
+            rate = (hit + overall * ENGAGEMENT_SMOOTHING) / (total + ENGAGEMENT_SMOOTHING)
+            out[key] = round(min(1.2, max(0.85, rate / overall)), 3)
         return out
 
     return {

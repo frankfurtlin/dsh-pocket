@@ -58,7 +58,9 @@ class EngagementTest(unittest.TestCase):
 
     def factors(self):
         with mock.patch.object(digest, 'history_dir', return_value=self.hist), \
-                mock.patch.dict(os.environ, {'POCKET_FEEDBACK_DIR': self.feedback}):
+                mock.patch.dict(os.environ, {'POCKET_FEEDBACK_DIR': self.feedback}), \
+                mock.patch.multiple(digest, ENGAGEMENT_MIN_READS=1,
+                                    ENGAGEMENT_MIN_IMPRESSIONS=1):
             return digest.engagement_factors(CFG)
 
     def test_read_source_gets_a_bigger_factor(self):
@@ -87,7 +89,9 @@ class EngagementTest(unittest.TestCase):
         items[0]['rank'] = 0.5
         items[1]['rank'] = 0.6
         with mock.patch.object(digest, 'history_dir', return_value=self.hist), \
-                mock.patch.dict(os.environ, {'POCKET_FEEDBACK_DIR': self.feedback}):
+                mock.patch.dict(os.environ, {'POCKET_FEEDBACK_DIR': self.feedback}), \
+                mock.patch.multiple(digest, ENGAGEMENT_MIN_READS=1,
+                                    ENGAGEMENT_MIN_IMPRESSIONS=1):
             digest.apply_engagement(items, CFG)
         self.assertEqual(items[0]['id'], 'a1')
         self.assertIn('engagementFactor', items[0])
