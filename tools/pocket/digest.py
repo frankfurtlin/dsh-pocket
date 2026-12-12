@@ -2045,6 +2045,118 @@ def merge_pending(pending: list[dict], fresh: list[dict], max_items: int) -> lis
     return ordered[:max_items]
 
 
+# ── P1：阅读回执 → 来源/方向点击率（2026-12-12）───────────────────────────────
+# App 在「手指按下卡片」时 POST 一条 read 回执到 /pocket/<secret>/feedback，
+# log_server 落到 /root/logs/pocket/feedback/。这里把「发过的条目」当曝光、
+# 「有 read 回执的条目」当点击，算来源/方向的平滑点击率，给下一轮 rank 乘一个
+# 0.8–1.25 的系数——读得多的来源/方向自然往上走，没人读的慢慢沉下去。
+FEEDBACK_DIR = os.environ.get('POCKET_FEEDBACK_DIR', '/root/logs/pocket/feedback')
+ENGAGEMENT_DAYS = 30
+ENGAGEMENT_SMOOTHING = 20.0     # 曝光不足时的先验强度（20 条曝光 ≈ 全局均值）
+
+
+def _read_feedback_ids(days: int = ENGAGEMENT_DAYS) -> set[str]:
+    """读最近 days 天的 read 回执 id；坏行跳过，目录不存在返回空集。"""
+    root = os.environ.get('POCKET_FEEDBACK_DIR', FEEDBACK_DIR)
+    cutoff = now() - timedelta(days=days)
+    ids: set[str] = set()
+    for path in glob.glob(os.path.join(root, '*.jsonl')):
+        try:
+            if datetime.fromtimestamp(os.path.getmtime(path), timezone.utc) < cutoff:
+                continue
+            with open(path, encoding='utf-8') as handle:
+                for line in handle:
+                    try:
+                        row = json.loads(line)
+                    except json.JSONDecodeError:
+                        continue
+                    if not isinstance(row, dict):
+                        continue
+                    if row.get('event') not in ('read', 'digest_read'):
+                        continue
+                    item_id = str(row.get('id') or '').strip()
+                    if item_id:
+                        ids.add(item_id)
+        except OSError:
+            continue
+    return ids
+
+
+def _recent_history_items(days: int = ENGAGEMENT_DAYS) -> list[dict]:
+    """最近 days 天发布过的条目（曝光集合）；目录缺失/坏文件都跳过。"""
+    root = history_dir()
+    if not root or not os.path.isdir(root):
+        return []
+    cutoff = now() - timedelta(days=days)
+    out: list[dict] = []
+    for path in glob.glob(os.path.join(root, '*.json')):
+        if os.path.basename(path) == 'index.json':
+            continue
+        try:
+            with open(path, encoding='utf-8') as handle:
+                batch = json.load(handle)
+        except (OSError, json.JSONDecodeError):
+            continue
+        try:
+            batch_id = os.path.basename(path)[:-5]
+            stamp = datetime.strptime(batch_id, '%Y%m%d-%H%M').replace(tzinfo=TZ)
+        except ValueError:
+            continue
+        if stamp < cutoff:
+            continue
+        out.extend(it for it in (batch.get('items') or []) if isinstance(it, dict))
+    return out
+
+
+def engagement_factors(cfg: dict | None = None) -> dict:
+    """来源/方向点击率 → 乘数。没有曝光或没有回执时返回空表（不改变排序）。"""
+    shown = _recent_history_items()
+    if not shown:
+        return {'source': {}, 'topic': {}, 'shown': 0, 'reads': 0}
+    reads = _read_feedback_ids()
+    matched = [it for it in shown if it.get('id') in reads]
+    if not matched:
+        return {'source': {}, 'topic': {}, 'shown': len(shown), 'reads': 0}
+    overall = (len(matched) + 2) / (len(shown) + ENGAGEMENT_SMOOTHING)
+
+    def rates(key_fn) -> dict:
+        buckets: dict[str, list[int]] = {}
+        for item in shown:
+            key = key_fn(item)
+            if not key:
+                continue
+            hit, total = buckets.get(key, (0, 0))
+            buckets[key] = (hit + (1 if item.get('id') in reads else 0), total + 1)
+        out = {}
+        for key, (hit, total) in buckets.items():
+            rate = (hit + 2) / (total + ENGAGEMENT_SMOOTHING)
+            out[key] = round(min(1.25, max(0.8, rate / overall)), 3)
+        return out
+
+    return {
+        'source': rates(lambda it: _source_bucket(it, cfg or {})),
+        'topic': rates(lambda it: _primary_topic(it)),
+        'shown': len(shown),
+        'reads': len(matched),
+    }
+
+
+def apply_engagement(items: list[dict], cfg: dict | None = None) -> dict:
+    """把来源/方向点击率乘到 rank 上；返回统计（供日志/测试）。"""
+    factors = engagement_factors(cfg)
+    if not factors['source'] and not factors['topic']:
+        return factors
+    for item in items:
+        base = float(item.get('rank') or 0.0)
+        factor = factors['source'].get(_source_bucket(item, cfg or {}), 1.0)
+        factor *= factors['topic'].get(_primary_topic(item), 1.0) ** 0.5
+        item['rankBase'] = round(base, 4)
+        item['engagementFactor'] = round(factor, 3)
+        item['rank'] = round(base * factor, 4)
+    items.sort(key=_sort_key)
+    return factors
+
+
 # ── P0：MMR 多样性与离线评估（2026-12-12）────────────────────────────────────
 # 参考 MosaicFeed 的做法：排序之后按「相关性 − 与已选内容的相似度」做 MMR，
 # 并对近似重复的入选条目做有限次换人；再用可复现的指标评估一批内容够不够散。
@@ -3700,6 +3812,11 @@ def main(argv: list[str] | None = None) -> int:
     rank_stats: dict = {}
     rank_items(items, cfg, stats=rank_stats)
     _log_rank(rank_stats)
+    engagement = apply_engagement(items, cfg)
+    if engagement.get('shown'):
+        print(f"[engage] 曝光 {engagement['shown']} 条 / 已读 {engagement['reads']} 条；"
+              f"来源系数 {len(engagement.get('source') or {})} 个、方向系数 {len(engagement.get('topic') or {})} 个",
+              file=sys.stderr)
     age = age_stats(items)
     if age.get('n'):
         print(f"[info] 候选 age 分布（小时，n={age['n']}）: "
@@ -4985,6 +5102,11 @@ def main(argv: list[str] | None = None) -> int:
     rank_stats: dict = {}
     rank_items(items, cfg, stats=rank_stats)
     _log_rank(rank_stats)
+    engagement = apply_engagement(items, cfg)
+    if engagement.get('shown'):
+        print(f"[engage] 曝光 {engagement['shown']} 条 / 已读 {engagement['reads']} 条；"
+              f"来源系数 {len(engagement.get('source') or {})} 个、方向系数 {len(engagement.get('topic') or {})} 个",
+              file=sys.stderr)
     age = age_stats(items)
     if age.get('n'):
         print(f"[info] 候选 age 分布（小时，n={age['n']}）: "

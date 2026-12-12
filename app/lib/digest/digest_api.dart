@@ -343,6 +343,40 @@ class DigestApi {
   static DateTime? _lastRead;
   static const _fresh = Duration(minutes: 10);
 
+  /// 阅读回执：手指按下卡片时上报一条，服务端据此算来源/方向点击率。
+  ///
+  /// 只在正式 feed 地址上发（测试把 [feedUrl] 指到本机，不产生外部请求）；
+  /// 失败静默——回执永远不该影响阅读。
+  static Future<void> reportSeen(DigestItem item) async {
+    if (feedUrl != digestDefaultUrl) return;
+    final base = feedUrl.endsWith('/digest.json')
+        ? feedUrl.substring(0, feedUrl.length - '/digest.json'.length)
+        : '';
+    if (base.isEmpty) return;
+    final body = jsonEncode({
+      'events': [
+        {
+          'event': 'read',
+          'id': item.id,
+          'source': item.source,
+          'tags': item.tags,
+          'ts': DateTime.now().toUtc().toIso8601String(),
+        },
+      ],
+    });
+    try {
+      final client = HttpClient()..connectionTimeout = const Duration(seconds: 5);
+      final request = await client.postUrl(Uri.parse('$base/feedback'));
+      request.headers.contentType = ContentType.json;
+      request.write(body);
+      final response = await request.close().timeout(const Duration(seconds: 5));
+      await response.drain<void>();
+      client.close(force: true);
+    } catch (_) {
+      // 回执是锦上添花：网络失败不打扰阅读
+    }
+  }
+
   /// 清掉这里读到的缓存（测试用来把节流归零）。
   @visibleForTesting
   static void forgetCached() {

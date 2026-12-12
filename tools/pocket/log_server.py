@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 import threading
 from datetime import datetime, timedelta, timezone
@@ -23,6 +24,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 HOST = '127.0.0.1'
 PORT = int(os.environ.get('POCKET_LOG_PORT', '8791'))
 OUT_DIR = os.environ.get('POCKET_LOG_DIR', '/root/logs/pocket/app')
+FEEDBACK_DIR = os.environ.get('POCKET_FEEDBACK_DIR', '/root/logs/pocket/feedback')
+PUBLISH_ROOT = os.environ.get('POCKET_PUBLISH_ROOT', '/srv/hermes/pocket')
+FEEDBACK_PATH = re.compile(r'^/pocket/([a-z0-9]+)/feedback$')
 SECRET_FILE = os.environ.get('POCKET_LOG_ENV', '/root/.secrets/pocket-log.env')
 MAX_BODY = 256 * 1024          # 一次最多 256 KB
 MAX_EVENTS = 500
@@ -64,7 +68,12 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_POST(self) -> None:                            # noqa: N802
-        if self.path.split('?')[0] != '/pocket/log':
+        path = self.path.split('?')[0]
+        match = FEEDBACK_PATH.match(path)
+        if match:
+            self._feedback(match.group(1))
+            return
+        if path != '/pocket/log':
             self._deny(404, 'not found')
             return
         if TOKEN and self.headers.get('Authorization', '') != f'Bearer {TOKEN}':
@@ -112,12 +121,53 @@ class Handler(BaseHTTPRequestHandler):
                 event['receivedAt'] = now.isoformat()
                 f.write(json.dumps(event, ensure_ascii=False) + '\n')
 
-        body = json.dumps({'ok': True, 'accepted': len(events)}).encode()
+        self._ok(len(events))
+
+    def _ok(self, accepted: int) -> None:
+        body = json.dumps({'ok': True, 'accepted': accepted}).encode()
         self.send_response(200)
         self.send_header('Content-Type', 'application/json')
         self.send_header('Content-Length', str(len(body)))
         self.end_headers()
         self.wfile.write(body)
+
+    def _feedback(self, secret: str) -> None:
+        """兴趣推送的阅读回执：路径里的 secret 就是凭据（和 digest.json 同一个）。
+
+        只收 `{events:[{event, id, source, tags, ts}]}`，落 /root/logs/pocket/feedback/；
+        digest.py 下一轮据此算来源/方向点击率，不读正文、不读用户身份。
+        """
+        if not os.path.isdir(os.path.join(PUBLISH_ROOT, secret)):
+            self._deny(404, 'unknown feed')
+            return
+        try:
+            length = int(self.headers.get('Content-Length', '0'))
+        except ValueError:
+            self._deny(400, 'bad length')
+            return
+        if length <= 0 or length > 64 * 1024:
+            self._deny(413, 'body too large')
+            return
+        try:
+            payload = json.loads(self.rfile.read(length))
+        except json.JSONDecodeError:
+            self._deny(400, 'bad json')
+            return
+        events = payload.get('events') if isinstance(payload, dict) else None
+        if not isinstance(events, list) or not events or len(events) > 100:
+            self._deny(400, 'no events')
+            return
+        now = datetime.now(TZ)
+        os.makedirs(FEEDBACK_DIR, exist_ok=True)
+        path = os.path.join(FEEDBACK_DIR, f'{secret}-{now:%Y%m%d}.jsonl')
+        with _lock, open(path, 'a', encoding='utf-8') as f:
+            for event in events:
+                if not isinstance(event, dict):
+                    continue
+                row = {k: event.get(k) for k in ('event', 'id', 'source', 'tags', 'ts')}
+                row['receivedAt'] = now.isoformat()
+                f.write(json.dumps(row, ensure_ascii=False) + '\n')
+        self._ok(len(events))
 
 
 def main() -> int:

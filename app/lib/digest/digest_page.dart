@@ -346,6 +346,7 @@ class _DigestPageState extends State<DigestPage> {
     if (_read.contains(item.id)) return;
     setState(() => _read.add(item.id));
     unawaited(_readStore.mark(item.id, _read));
+    unawaited(DigestApi.reportSeen(item));
   }
 
   void _open(DigestItem item) {
