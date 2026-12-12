@@ -16,7 +16,7 @@
 - 行情/投资类内容**不在这里现算**，只把既有日报管线的产物指过去；不猜、不补数据。
 - 摘要里不放持仓、金额等隐私；只放公开内容与"为什么推荐"的标签。
 - 任何一路数据源失败都跳过，不整体失败：宁可少几条，不可空着或报错。
-- 同一篇内容 STATE_KEEP_DAYS 天内只推一次；本轮没有新东西就什么都不写。
+- 同一篇内容 STATE_KEEP_DAYS（15 天）内只推一次；本轮没有新东西就什么都不写。
 - 零第三方 SDK：只用标准库 + 公开匿名接口。
 
 排序（2026-11-30 第四批 / R3 起）：
@@ -152,7 +152,7 @@ TZ = timezone(timedelta(hours=8))
 # 跨批次去重状态：{id: 首次推送时间 ISO}。放在缓存目录，不进公网可读的 PUBLISH_ROOT。
 STATE_DIR = os.environ.get('POCKET_STATE_DIR', os.path.join(HOME, '.cache', 'pocket-digest'))
 STATE_FILE = os.path.join(STATE_DIR, 'state.json')
-STATE_KEEP_DAYS = 365        # 同一个 id 一年内算「推过了」；用户：历史推过的不再推
+STATE_KEEP_DAYS = 15         # 同一个 id 15 天内算「推过了」；用户：15 天内不重复
 
 # AI 中文摘要（2026-12-02 第七批）：模型调用走主机 pocketLlm 通用桥；提示词、
 # JSON 解析、缓存与校验都在本文件，写进 items[].aiSummary / items[].aiDetail。
