@@ -27,7 +27,7 @@ import java.util.concurrent.TimeUnit
  * - Flutter 的后台 isolate 要额外跑引擎，而这些活的全部内容就是"GET 一个 JSON + 发通知"；
  * - 网络用项目已有的 OkHttp，通知复用现有的通知渠道与 MainActivity 入口。
  *
- * 频率与退出：WorkManager 唯一周期任务，6 小时一次，带网络约束，指数退避。
+ * 频率与退出：WorkManager 唯一周期任务，1 小时一次，带网络约束，指数退避。
  * 用户在设置里关掉 → cancelUniqueWork 并清空 seen；服务端地址为空 → 不排期。
  *
  * 点通知切到「消息」tab（[TAP_URI]）：那是 App 自己的页面链接，Android 侧交给
@@ -74,7 +74,7 @@ object DigestSync {
             cancel(context)
             return
         }
-        val request = PeriodicWorkRequestBuilder<DigestWorker>(6, TimeUnit.HOURS)
+        val request = PeriodicWorkRequestBuilder<DigestWorker>(1, TimeUnit.HOURS)
             .setConstraints(
                 Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build(),
             )

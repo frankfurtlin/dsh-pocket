@@ -110,6 +110,9 @@ class _DigestPageState extends State<DigestPage> {
       });
       await DigestApi.markSeen();
       _scheduleFill();
+      // 缓存先上屏，再悄悄问一次服务器：服务端现在按内容 1–4 小时发一批，
+      // 只靠 6 小时的 WorkManager 会一直看到旧批次（2026-12-13 用户）。
+      if (DigestApi.isNative) unawaited(_silentRefresh());
     } catch (error) {
       if (!mounted) return;
       setState(() {
@@ -213,6 +216,35 @@ class _DigestPageState extends State<DigestPage> {
       _exhausted = _batches.isEmpty;
     });
     _scheduleFill();
+  }
+
+  DateTime? _lastSilentRefresh;
+
+  /// 进页面后的后台刷新：同一分钟内只问一次；内容没变就不重建列表。
+  Future<void> _silentRefresh() async {
+    final now = DateTime.now();
+    final last = _lastSilentRefresh;
+    if (last != null && now.difference(last) < const Duration(seconds: 30)) return;
+    _lastSilentRefresh = now;
+    try {
+      final fresh = await DigestApi.refresh();
+      if (!mounted || fresh.isEmpty || fresh.generatedAt == _snapshot.generatedAt) return;
+      final index = await _readIndex();
+      if (!mounted) return;
+      setState(() {
+        _snapshot = DigestSnapshot(
+          items: fresh.items,
+          enabled: _snapshot.enabled,
+          generatedAt: fresh.generatedAt,
+        );
+        _resetFeed(_snapshot, index);
+        _error = null;
+      });
+      await DigestApi.markSeen();
+      _scheduleFill();
+    } catch (_) {
+      // 后台刷新失败：旧缓存继续用，下拉或下次进入再试
+    }
   }
 
   Future<void> _refresh() async {

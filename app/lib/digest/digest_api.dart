@@ -333,6 +333,9 @@ class DigestApi {
   @visibleForTesting
   static bool native = Platform.isAndroid;
 
+  /// 页面用：走的是 Kotlin 通道（真机），还是直连 feed 地址（桌面/测试）。
+  static bool get isNative => native;
+
   /// 非 Android 读的那条摘要地址；测试把它指向本机服务器。
   @visibleForTesting
   static String feedUrl = digestDefaultUrl;
