@@ -2045,6 +2045,174 @@ def merge_pending(pending: list[dict], fresh: list[dict], max_items: int) -> lis
     return ordered[:max_items]
 
 
+# ── P0：MMR 多样性与离线评估（2026-12-12）────────────────────────────────────
+# 参考 MosaicFeed 的做法：排序之后按「相关性 − 与已选内容的相似度」做 MMR，
+# 并对近似重复的入选条目做有限次换人；再用可复现的指标评估一批内容够不够散。
+DIVERSITY_DEFAULTS = {
+    'enabled': True,
+    'mmr_lambda': 0.7,          # 1 = 纯相关性；0 = 纯多样性
+    'duplicate_threshold': 0.9,  # simhash 相似度超过它就算「同一件事」
+    'max_swaps': 2,              # 一批最多换掉几条近似重复
+}
+
+
+def diversity_config(cfg: dict | None = None) -> dict:
+    raw = (cfg or {}).get('diversity')
+    if not isinstance(raw, dict):
+        raw = {}
+    enabled = raw.get('enabled', DIVERSITY_DEFAULTS['enabled'])
+    if not isinstance(enabled, bool):
+        enabled = DIVERSITY_DEFAULTS['enabled']
+    return {
+        'enabled': enabled,
+        'mmr_lambda': _as_unit(raw.get('mmr_lambda'), DIVERSITY_DEFAULTS['mmr_lambda']),
+        'duplicate_threshold': _as_unit(raw.get('duplicate_threshold'),
+                                        DIVERSITY_DEFAULTS['duplicate_threshold']),
+        'max_swaps': _as_int(raw.get('max_swaps'), DIVERSITY_DEFAULTS['max_swaps'], 0),
+    }
+
+
+def _pair_similarity(a: dict, b: dict) -> float:
+    """两条内容的相似度：title + summary 前 200 字的 simhash 汉明相似度。"""
+    return simhash_similarity(item_simhash(a), item_simhash(b))
+
+
+def mmr_order(items: list[dict], lam: float = DIVERSITY_DEFAULTS['mmr_lambda']) -> list[dict]:
+    """最大边际相关性排序：第一条仍是 rank 最高，之后每条减去与已选的最大相似度。"""
+    remaining = sorted(items, key=_sort_key)
+    if len(remaining) <= 2:
+        return remaining
+    peak = max(float(it.get('rank') or 0.0) for it in remaining) or 1.0
+    chosen = [remaining.pop(0)]
+    while remaining:
+        best_at, best_value = 0, -1e9
+        for idx, item in enumerate(remaining):
+            similarity = max(_pair_similarity(item, picked) for picked in chosen)
+            value = lam * (float(item.get('rank') or 0.0) / peak) - (1.0 - lam) * similarity
+            if value > best_value:
+                best_at, best_value = idx, value
+        chosen.append(remaining.pop(best_at))
+    return chosen
+
+
+def diversify_slate(slate: list[dict], pool: list[dict], cfg: dict | None = None) -> list[dict]:
+    """把入选里「同一件事」的较低排名条目，换成池子里最不相似的高排名候选。
+
+    只换同一类（论文换论文、新闻换新闻），不换保留位，且不突破单源硬上限；
+    最多换 diversity.max_swaps 条。返回新列表，不修改入参。
+    """
+    conf = diversity_config(cfg)
+    if not conf['enabled'] or len(slate) < 2:
+        return list(slate)
+    q = quotas(cfg)
+    hard = q.get('hard_source_max') or {}
+    reserved_keys = [key for key, need in (q.get('reserved') or {}).items() if need > 0]
+    picked = list(slate)
+    threshold = conf['duplicate_threshold']
+    chosen = {id(it) for it in picked}
+    pool_sorted = sorted((it for it in pool if id(it) not in chosen), key=_sort_key)
+    swaps = 0
+    while swaps < conf['max_swaps']:
+        found = None
+        for i in range(len(picked)):
+            for j in range(i + 1, len(picked)):
+                if _pair_similarity(picked[i], picked[j]) < threshold:
+                    continue
+                victim = picked[j] if _sort_key(picked[j]) > _sort_key(picked[i]) else picked[i]
+                if any(_reserved_hit(victim, key) for key in reserved_keys):
+                    continue
+                found = victim
+                break
+            if found:
+                break
+        if found is None:
+            break
+        others = [it for it in picked if it is not found]
+        replacement = None
+        for candidate in pool_sorted:
+            if _is_arxiv(candidate) != _is_arxiv(found):
+                continue
+            bucket = _source_bucket(candidate, cfg)
+            cap = int(hard.get(str(candidate.get('source') or ''), hard.get(bucket, 0)) or 0)
+            if cap:
+                have = sum(1 for it in others if _source_bucket(it, cfg) == bucket)
+                if have >= cap:
+                    continue
+            if any(_pair_similarity(candidate, it) >= threshold for it in others):
+                continue
+            replacement = candidate
+            break
+        if replacement is None:
+            break
+        picked = [it for it in picked if it is not found]
+        picked.append(replacement)
+        pool_sorted = [it for it in pool_sorted if it is not replacement]
+        swaps += 1
+    return mmr_order(picked, conf['mmr_lambda'])
+
+
+def _entropy(counts: list[int]) -> float:
+    total = sum(counts)
+    if total <= 0:
+        return 0.0
+    value = 0.0
+    for count in counts:
+        if count:
+            p = count / total
+            value -= p * math.log2(p)
+    return value
+
+
+def slate_metrics(items: list[dict], cfg: dict | None = None) -> dict:
+    """一批内容的可复现指标：来源/方向分布、多样性、近似重复与 arXiv 占比。"""
+    cfg = cfg or {}
+    sources = Counter(_source_bucket(it, cfg) for it in items)
+    topics = Counter(t for t in (_primary_topic(it) for it in items) if t)
+    pairs = [ _pair_similarity(items[i], items[j])
+              for i in range(len(items)) for j in range(i + 1, len(items)) ]
+    total = len(items) or 1
+    return {
+        'n': len(items),
+        'sources': len(sources),
+        'source_entropy': round(_entropy(list(sources.values())), 2),
+        'max_source_share': round(max(sources.values()) / total, 2) if sources else 0.0,
+        'topics': len(topics),
+        'max_topic_share': round(max(topics.values()) / total, 2) if topics else 0.0,
+        'arxiv_share': round(sum(1 for it in items if _is_arxiv(it)) / total, 2),
+        'avg_similarity': round(sum(pairs) / len(pairs), 3) if pairs else 0.0,
+    }
+
+
+def _print_metrics(label: str, items: list[dict], cfg: dict | None = None) -> None:
+    m = slate_metrics(items, cfg)
+    print(f"[eval] {label}: n={m['n']} 源={m['sources']} 源熵={m['source_entropy']} "
+          f"最大源占比={m['max_source_share']:.0%} 方向={m['topics']} "
+          f"最大方向占比={m['max_topic_share']:.0%} arXiv={m['arxiv_share']:.0%} "
+          f"平均相似度={m['avg_similarity']}")
+
+
+def evaluate_history(limit: int = 6, cfg: dict | None = None) -> int:
+    """回放最近几批已发布内容，打印同一组指标（没有历史就什么都不做）。"""
+    root = history_dir()
+    if not root or not os.path.isdir(root):
+        print('[eval] 没有 history 目录', file=sys.stderr)
+        return 0
+    files = sorted((path for path in glob.glob(os.path.join(root, '*.json'))
+                    if os.path.basename(path) != 'index.json'), reverse=True)[:limit]
+    if not files:
+        print('[eval] 没有历史批次', file=sys.stderr)
+        return 0
+    for path in files:
+        try:
+            with open(path, encoding='utf-8') as handle:
+                batch = json.load(handle)
+        except (OSError, json.JSONDecodeError):
+            continue
+        items = batch.get('items') or []
+        _print_metrics(os.path.basename(path)[:-5], items, cfg)
+    return 0
+
+
 INGESTORS = (('AI HOT', from_aihot), ('GitHub Trending', from_github_trending),
               ('Product Hunt', from_producthunt), ('Hacker News', from_hackernews),
               ('arXiv', from_arxiv), ('市场报告', from_market))
@@ -3505,9 +3673,15 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description='生成兴趣摘要 digest.json')
     parser.add_argument('--dry-run', action='store_true',
                         help='只抓取、打分、打印排序；不写 digest.json / history / state')
+    parser.add_argument('--evaluate', action='store_true',
+                        help='对比 baseline 与 MMR 多样性重排的指标；不写任何文件')
+    parser.add_argument('--evaluate-history', type=int, default=0, metavar='N',
+                        help='回放最近 N 批已发布内容，打印多样性指标')
     args = parser.parse_args(argv)
 
     cfg = load_config()
+    if args.evaluate_history:
+        return evaluate_history(args.evaluate_history, cfg)
     items, sources = collect_items(cfg)
 
     # R3：抓取时算的 score 只用于第一道过滤（0 分不入候选）；这里用「历史 + 本批」
@@ -3570,6 +3744,14 @@ def main(argv: list[str] | None = None) -> int:
     pending = [it for it in (state.get('pending') or []) if isinstance(it, dict)]
     max_items = int(cfg['quotas']['max_items'])
     combined = merge_pending(pending, picked, max_items)
+    baseline = combined
+    combined = diversify_slate(combined, unique, cfg)
+    if args.evaluate:
+        _print_metrics('baseline', baseline, cfg)
+        _print_metrics('mmr', combined, cfg)
+        _print_preview(combined)
+        print('[eval] --evaluate：不写 digest.json / history / state')
+        return 0
     go, why = publish_decision(combined, state)
     if not args.dry_run:
         if not go:
@@ -4776,9 +4958,15 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description='生成兴趣摘要 digest.json')
     parser.add_argument('--dry-run', action='store_true',
                         help='只抓取、打分、打印排序；不写 digest.json / history / state')
+    parser.add_argument('--evaluate', action='store_true',
+                        help='对比 baseline 与 MMR 多样性重排的指标；不写任何文件')
+    parser.add_argument('--evaluate-history', type=int, default=0, metavar='N',
+                        help='回放最近 N 批已发布内容，打印多样性指标')
     args = parser.parse_args(argv)
 
     cfg = load_config()
+    if args.evaluate_history:
+        return evaluate_history(args.evaluate_history, cfg)
     items, sources = collect_items(cfg)
 
     # R3：抓取时算的 score 只用于第一道过滤（0 分不入候选）；这里用「历史 + 本批」
@@ -4841,6 +5029,14 @@ def main(argv: list[str] | None = None) -> int:
     pending = [it for it in (state.get('pending') or []) if isinstance(it, dict)]
     max_items = int(cfg['quotas']['max_items'])
     combined = merge_pending(pending, picked, max_items)
+    baseline = combined
+    combined = diversify_slate(combined, unique, cfg)
+    if args.evaluate:
+        _print_metrics('baseline', baseline, cfg)
+        _print_metrics('mmr', combined, cfg)
+        _print_preview(combined)
+        print('[eval] --evaluate：不写 digest.json / history / state')
+        return 0
     go, why = publish_decision(combined, state)
     if not args.dry_run:
         if not go:

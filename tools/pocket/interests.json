@@ -269,5 +269,11 @@
         "hiring"
       ]
     }
-  ]
+  ],
+  "diversity": {
+    "enabled": true,
+    "mmr_lambda": 0.65,
+    "duplicate_threshold": 0.85,
+    "max_swaps": 2
+  }
 }
