@@ -11,6 +11,7 @@ import 'dart:convert';
 import 'package:dsh_app/digest/digest_api.dart';
 import 'package:dsh_app/digest/digest_page.dart';
 import 'package:dsh_app/digest/digest_reader_page.dart';
+import 'package:dsh_app/digest/digest_read_state.dart';
 import 'package:dsh_app/digest/digest_tile.dart';
 import 'package:dsh_app/l10n/l10n.dart';
 import 'package:dsh_app/ui/theme/theme.dart';
@@ -75,6 +76,7 @@ void main() {
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
+    DigestReadStore.forgetPending();
     DigestApi.native = false;
     DigestApi.feedUrl = _feedUrl;
     DigestApi.forgetCached();
@@ -131,6 +133,19 @@ void main() {
     expect(find.byKey(const ValueKey('digest-batch-20261209-1200')), findsOneWidget);
     // 当前这一批不会被历史那一份重复接一遍。
     expect(find.text('最新的一条 0'), findsNothing, reason: '滑到底后顶部那批已经滚出屏幕');
+  });
+
+  testWidgets('read state survives leaving and reopening the page', (tester) async {
+    await pumpPage(tester);
+    await tester.tap(find.text('最新的一条 0'));
+    await tester.pumpAndSettle();
+
+    await tester.pumpWidget(_app(const SizedBox()));
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(_app(const DigestPage()));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('digest-unread-new-0')), findsNothing);
   });
 
   testWidgets('opening an item marks it read and the unread count drops', (tester) async {

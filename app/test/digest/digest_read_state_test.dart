@@ -10,7 +10,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  setUp(() => SharedPreferences.setMockInitialValues({}));
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    DigestReadStore.forgetPending();
+  });
 
   test('an empty store loads as no reads', () async {
     expect(await const DigestReadStore().load(), isEmpty);

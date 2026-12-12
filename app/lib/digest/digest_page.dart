@@ -349,11 +349,13 @@ class _DigestPageState extends State<DigestPage> {
     unawaited(DigestApi.reportSeen(item));
   }
 
-  void _open(DigestItem item) {
+  Future<void> _open(DigestItem item) async {
     _markSeen(item);
-    unawaited(
-      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => DigestReaderPage(item: item))),
-    );
+    // 先把已读落盘再进阅读器：页面回来/切 tab 重建时读到的一定是「已读」，
+    // 不会因为写入还在路上又把未读点画回来。
+    await _readStore.mark(item.id, _read);
+    if (!mounted) return;
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => DigestReaderPage(item: item)));
   }
 
   int _unreadIn(_FeedBatch batch) {
