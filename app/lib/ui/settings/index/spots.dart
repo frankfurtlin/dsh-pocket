@@ -568,6 +568,15 @@ final _pages = <SettingsPageMeta>[
     keywords: (l) => l.searchKwPrivacy,
     links: const ['privacy'],
   ),
+  // 隐私页的「我的分享链接」行（HostedLinksSettingsTile 用 entry 取标题）。
+  // 2026-12-13：只加了 enum 和页面，没在这里登记 → entry 取不到页面元数据，
+  // 隐私页整块变成发布版的灰色错误块。
+  SettingsPageMeta(
+    SettingsPageId.sharedLinks,
+    title: (l) => l.remoteHostedMyLinks,
+    parent: SettingsPageId.privacy,
+    links: const ['shared-links'],
+  ),
   // 主机
   SettingsPageMeta(
     SettingsPageId.remote,
