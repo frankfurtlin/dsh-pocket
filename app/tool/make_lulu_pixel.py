@@ -78,10 +78,10 @@ def base(dy: int = 0, squash: int = 0, flip: bool = False) -> Image.Image:
     d.rectangle((21, 23 + y, 22, 24 + y), fill=NOSE)
     d.rectangle((26, 23 + y, 27, 24 + y), fill=NOSE)
     d.line((23, 27 + y, 26, 27 + y), fill=NOSE)
-    # small, high eyes
-    for ex in (14, 32):
-        d.rectangle((ex, 16 + y, ex + 1, 17 + y), fill=EYE)
-        d.point((ex, 16 + y), fill=WHITE)
+    # small, high eyes (3×2 keeps a dark pupil at pet size)
+    for ex in (13, 31):
+        d.rectangle((ex, 16 + y, ex + 2, 17 + y), fill=EYE)
+        d.point((ex + 1, 16 + y), fill=WHITE)
     # blush
     d.point((11, 21 + y), fill=BLUSH)
     d.point((36, 21 + y), fill=BLUSH)
@@ -94,10 +94,10 @@ def base(dy: int = 0, squash: int = 0, flip: bool = False) -> Image.Image:
 
 def blink(img: Image.Image, y: int = 0) -> Image.Image:
     d = ImageDraw.Draw(img)
-    d.rectangle((14, 16 + y, 15, 17 + y), fill=FUR)
-    d.rectangle((32, 16 + y, 33, 17 + y), fill=FUR)
-    d.line((14, 17 + y, 15, 17 + y), fill=EYE)
-    d.line((32, 17 + y, 33, 17 + y), fill=EYE)
+    d.rectangle((13, 16 + y, 15, 17 + y), fill=FUR)
+    d.rectangle((31, 16 + y, 33, 17 + y), fill=FUR)
+    d.line((13, 17 + y, 15, 17 + y), fill=EYE)
+    d.line((31, 17 + y, 33, 17 + y), fill=EYE)
     return img
 
 
@@ -195,10 +195,10 @@ def waiting(i: int) -> Image.Image:
     img = base(dy=dy)
     d = ImageDraw.Draw(img)
     shift = [0, 0, 1, 1, -1, -1][i]
-    for ex in (14, 32):
-        d.rectangle((ex, 16 + dy, ex + 1, 17 + dy), fill=FUR)
-        d.rectangle((ex + shift, 16 + dy, ex + 1 + shift, 17 + dy), fill=EYE)
-        d.point((ex + shift, 16 + dy), fill=WHITE)
+    for ex in (13, 31):
+        d.rectangle((ex, 16 + dy, ex + 2, 17 + dy), fill=FUR)
+        d.rectangle((ex + shift, 16 + dy, ex + 2 + shift, 17 + dy), fill=EYE)
+        d.point((ex + 1 + shift, 16 + dy), fill=WHITE)
     return img
 
 
