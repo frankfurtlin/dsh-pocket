@@ -86,6 +86,7 @@ enum SettingsPageId {
   background,
   systemAccess,
   privacy,
+  help,
   sharedLinks,
   remote,
   engineParams,
@@ -577,6 +578,13 @@ final _pages = <SettingsPageMeta>[
     parent: SettingsPageId.privacy,
     links: const ['shared-links'],
   ),
+  SettingsPageMeta(
+    SettingsPageId.help,
+    title: (l) => l.askAiHelpTitle,
+    group: _help,
+    keywords: (l) => l.searchKwHelp,
+    links: const ['help'],
+  ),
   // 主机
   SettingsPageMeta(
     SettingsPageId.remote,
@@ -673,22 +681,6 @@ abstract final class Spots {
     title: (l) => l.localeTitle,
     keywords: (l) => l.searchKwLanguage,
   );
-  static final askAi = SettingSpot(
-    'ask-ai',
-    page: SettingsPageId.hub,
-    group: _help,
-    title: (l) => l.askAiHelpTitle,
-    keywords: (l) => l.searchKwHelp,
-    condition: SpotCondition.nativeUi,
-  );
-  static final community = SettingSpot(
-    'community',
-    page: SettingsPageId.hub,
-    group: _help,
-    title: (l) => l.hubSettingsCommunity,
-    keywords: (l) => l.searchKwCommunity,
-  );
-
   // 模型.
   static final addProvider = SettingSpot(
     'add-provider',
@@ -1138,8 +1130,6 @@ final _rows = <SettingSpot>[
   Spots.chatTextSize,
   Spots.foldTurns,
   Spots.language,
-  Spots.askAi,
-  Spots.community,
   Spots.addProvider,
   Spots.permissionCurrent,
   Spots.permissionDefault,

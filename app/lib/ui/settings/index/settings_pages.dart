@@ -36,6 +36,7 @@ import '../media_settings_page.dart';
 import '../notification_settings.dart';
 import '../performance_page.dart';
 import '../personalization_page.dart';
+import '../help_page.dart';
 import '../privacy_page.dart';
 import '../settings_screen.dart';
 import '../system_access_page.dart';
@@ -54,6 +55,7 @@ Widget settingsPage(SettingsPageId id, {String? sessionId}) => switch (id) {
   SettingsPageId.performance => const PerformancePage(),
   SettingsPageId.notifications => const NotificationSettingsPage(),
   SettingsPageId.sharedLinks => const HostedLinksPage(),
+  SettingsPageId.help => const HelpPage(),
   SettingsPageId.phone => const PhoneControlScreen(),
   SettingsPageId.phoneAppRules => const PhoneAppRulesPage(),
   SettingsPageId.phoneAlwaysAllow => const PhoneAlwaysAllowPage(),

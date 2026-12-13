@@ -7593,6 +7593,67 @@ class L10nZh extends L10n {
   String get harmonyPluginVoiceUnavailable => '这台设备不能听你开口';
 
   @override
+  String get helpIntro =>
+      'DSH Pocket 是 DeepSeek Harness（DSH）的手机客户端：agent 和工具都跑在你连接的远程主机上，手机负责对话、操控和消息。下面按能力简单介绍，详细操作在对应页面。';
+
+  @override
+  String get helpConnectTitle => '连接主机';
+
+  @override
+  String get helpConnectBody => '设置 → 远程主机里添加主机：SSH 或网页登录，填地址和凭据。列表里选中哪台，对话、终端、文件和设置就都用哪台的能力；顶部状态条会显示连接是否正常。';
+
+  @override
+  String get helpChatTitle => '对话';
+
+  @override
+  String get helpChatBody => '底部输入框发送消息，可以带附件、引用上一条内容。一次回复里的工具调用默认折成一段，点开才展开。左下角切会话，长按可重命名或删除。';
+
+  @override
+  String get helpTerminalTitle => '终端与文件';
+
+  @override
+  String get helpTerminalBody => '会话里可以让 agent 执行命令；侧栏的终端直接连到当前主机。文件页能浏览主机工作区、预览和下载文件，不用另开 SSH 工具。';
+
+  @override
+  String get helpPhoneTitle => '手机操控';
+
+  @override
+  String get helpPhoneBody => '开启后，手机上的 agent 能读屏、点按、打开 App，替你完成手机上的操作。每次动手前按「确认方式」的设定询问；不需要时在设置 → 手机操控关掉总开关即可。';
+
+  @override
+  String get helpDigestTitle => '消息与兴趣推送';
+
+  @override
+  String get helpDigestBody => '「消息」tab 是兴趣推送：服务端每小时按你的方向挑一批，有新内容才推。点一下卡片就算已读，不用读原文；阅读回执会帮下一轮排序。';
+
+  @override
+  String get helpPluginsTitle => '插件';
+
+  @override
+  String get helpPluginsBody => '设置 → 插件里看主机已装的 bundle，也能从插件市场安装。插件扩展的是主机能力（模型、工具、界面），装完在对应设置页配置；手机本身不装插件。';
+
+  @override
+  String get helpModelsTitle => '模型与联网搜索';
+
+  @override
+  String get helpModelsBody => '设置 → 模型配置主机的模型路由和密钥；联网搜索决定 agent 用哪套搜索后端（Messages 搜索或独立 Search/Fetch API）。这两项改的都是远端主机。';
+
+  @override
+  String get helpLookTitle => '外观与输入';
+
+  @override
+  String get helpLookBody => '设置 → 外观里换主题、聊天气泡和字号；输入框支持快捷指令和附件。所有偏好只影响这台手机，不改主机。';
+
+  @override
+  String get helpSystemTitle => '通知、更新与诊断';
+
+  @override
+  String get helpSystemBody => '通知设置控制推送提醒；检查更新读发布清单，可手动或每天自动查；诊断与导出会打包日志和版本信息，方便反馈问题。隐私与分享里能看外发内容和分享链接。';
+
+  @override
+  String get helpFooter => '本页随 DSH Pocket 版本更新，内容以当前安装版本为准。';
+
+  @override
   String get hostDetailsConnectionType => '连接方式';
 
   @override

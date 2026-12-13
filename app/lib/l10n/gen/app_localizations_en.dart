@@ -8048,6 +8048,76 @@ class L10nEn extends L10n {
   String get harmonyPluginVoiceUnavailable => 'This device can\'t listen for you';
 
   @override
+  String get helpIntro =>
+      'DSH Pocket is the phone client for DeepSeek Harness (DSH): the agent and its tools run on the remote host you connect to, while the phone handles chat, control and messages. Here is a short tour by capability.';
+
+  @override
+  String get helpConnectTitle => 'Connect a host';
+
+  @override
+  String get helpConnectBody =>
+      'Add a host in Settings → Remote hosts (SSH or web login). Whichever host is selected supplies chat, terminal, files and settings; the status bar at the top shows whether the link is healthy.';
+
+  @override
+  String get helpChatTitle => 'Chat';
+
+  @override
+  String get helpChatBody =>
+      'Send from the composer, with attachments or a quote of an earlier message. Tool calls in a reply are folded into one block until opened. Switch sessions from the bottom-left; long-press to rename or delete.';
+
+  @override
+  String get helpTerminalTitle => 'Terminal and files';
+
+  @override
+  String get helpTerminalBody =>
+      'The agent can run commands in a session, and the sidebar terminal connects straight to the current host. The files page browses the host workspace, previews and downloads files without a separate SSH client.';
+
+  @override
+  String get helpPhoneTitle => 'Phone control';
+
+  @override
+  String get helpPhoneBody =>
+      'When on, the agent on this phone can read the screen, tap and open apps to do phone tasks for you. It asks according to Confirm mode before acting; turn the master switch off in Settings → Phone control when you do not need it.';
+
+  @override
+  String get helpDigestTitle => 'Messages and interest push';
+
+  @override
+  String get helpDigestBody =>
+      'The Messages tab is interest push: the server picks a batch for your directions every hour and only pushes when there is something new. Tapping a card marks it read; read receipts shape the next ranking.';
+
+  @override
+  String get helpPluginsTitle => 'Plugins';
+
+  @override
+  String get helpPluginsBody =>
+      'Settings → Plugins lists the bundles installed on the host and opens the market. Plugins extend host capabilities (models, tools, UI) and are configured on their settings pages; the phone itself installs no plugins.';
+
+  @override
+  String get helpModelsTitle => 'Models and web search';
+
+  @override
+  String get helpModelsBody =>
+      'Settings → Models configures the host\'s model routes and keys; Web search chooses which search backend the agent uses (Messages search or the standalone Search/Fetch API). Both edit the remote host.';
+
+  @override
+  String get helpLookTitle => 'Appearance and input';
+
+  @override
+  String get helpLookBody =>
+      'Settings → Appearance changes theme, bubbles and text size. The composer supports commands and attachments. These preferences affect only this phone, not the host.';
+
+  @override
+  String get helpSystemTitle => 'Notifications, updates and diagnostics';
+
+  @override
+  String get helpSystemBody =>
+      'Notification settings control push alerts. Check for updates reads the release manifest, manually or daily. Diagnostics bundles logs and version info for reporting. Privacy and sharing shows what leaves the phone and your share links.';
+
+  @override
+  String get helpFooter => 'This page is updated with each DSH Pocket release; the installed version is authoritative.';
+
+  @override
   String get hostDetailsConnectionType => 'Connection type';
 
   @override
