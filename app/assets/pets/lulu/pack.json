@@ -4,22 +4,22 @@
   "name": "水豚噜噜",
   "author": "frankfurtlin",
   "license": "MIT",
-  "source": "https://github.com/frankfurtlin/dsh-pet",
-  "pixelArt": false,
-  "scale": 1,
+  "source": "https://github.com/frankfurtlin/dsh-pet（2026-12-13 像素画重绘）",
+  "pixelArt": true,
+  "scale": 4,
   "canvas": {
-    "w": 192,
-    "h": 208
+    "w": 48,
+    "h": 52
   },
   "anchor": {
-    "x": 96,
-    "baseline": 204
+    "x": 24,
+    "baseline": 49
   },
   "contentBox": {
-    "x": 28,
-    "y": 5,
-    "w": 135,
-    "h": 199
+    "x": 8,
+    "y": 7,
+    "w": 32,
+    "h": 43
   },
   "animations": {
     "idle": {
@@ -30,8 +30,8 @@
       "box": {
         "x": 0,
         "y": 0,
-        "w": 192,
-        "h": 208
+        "w": 48,
+        "h": 52
       },
       "loop": true,
       "frames": [
@@ -69,8 +69,8 @@
       "box": {
         "x": 0,
         "y": 0,
-        "w": 192,
-        "h": 208
+        "w": 48,
+        "h": 52
       },
       "loop": true,
       "frames": [
@@ -116,8 +116,8 @@
       "box": {
         "x": 0,
         "y": 0,
-        "w": 192,
-        "h": 208
+        "w": 48,
+        "h": 52
       },
       "loop": true,
       "frames": [
@@ -163,8 +163,8 @@
       "box": {
         "x": 0,
         "y": 0,
-        "w": 192,
-        "h": 208
+        "w": 48,
+        "h": 52
       },
       "loop": false,
       "frames": [
@@ -194,8 +194,8 @@
       "box": {
         "x": 0,
         "y": 0,
-        "w": 192,
-        "h": 208
+        "w": 48,
+        "h": 52
       },
       "loop": false,
       "frames": [
@@ -229,8 +229,8 @@
       "box": {
         "x": 0,
         "y": 0,
-        "w": 192,
-        "h": 208
+        "w": 48,
+        "h": 52
       },
       "loop": false,
       "frames": [
@@ -276,8 +276,8 @@
       "box": {
         "x": 0,
         "y": 0,
-        "w": 192,
-        "h": 208
+        "w": 48,
+        "h": 52
       },
       "loop": true,
       "frames": [
@@ -315,8 +315,8 @@
       "box": {
         "x": 0,
         "y": 0,
-        "w": 192,
-        "h": 208
+        "w": 48,
+        "h": 52
       },
       "loop": true,
       "frames": [
@@ -354,8 +354,8 @@
       "box": {
         "x": 0,
         "y": 0,
-        "w": 192,
-        "h": 208
+        "w": 48,
+        "h": 52
       },
       "loop": true,
       "frames": [
@@ -417,5 +417,37 @@
     "tapLeft": "wave",
     "tapRight": "jump",
     "drag": "idle"
+  },
+  "hitBoxes": {
+    "default": {
+      "x": 10,
+      "y": 9,
+      "w": 28,
+      "h": 40
+    },
+    "wide": {
+      "x": 6,
+      "y": 6,
+      "w": 36,
+      "h": 44
+    },
+    "byAnim": {
+      "working": {
+        "x": 10,
+        "y": 9,
+        "w": 28,
+        "h": 40
+      },
+      "wave": {
+        "x": 10,
+        "y": 9,
+        "w": 30,
+        "h": 40
+      }
+    },
+    "wideAnims": [
+      "failed",
+      "jump"
+    ]
   }
 }
