@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """兴趣摘要生成器：按用户画像挑内容，写一份 App 能拉的 digest.json。
 
-跑法（cron/systemd timer，每 6 小时）：
+跑法（cron，每小时；按内容决定发不发）：
 
     /root/scripts/pocket/digest.py
 
@@ -162,7 +162,7 @@ SUMMARY_TTL_DAYS = 7
 SUMMARY_CACHE_MAX = 500      # 缓存条数上限，超了丢最旧的
 SUMMARY_TIMEOUT = 130        # 单次 HTTP 请求上限（秒）：桥的整次预算 120s
 SUMMARY_BUDGET = 1800        # 整批摘要的时间预算（秒）：思考型模型单条约 45-90s，
-                             # 12 条要十几分钟；cron 每 6 小时一次，跑得完。
+                             # 12 条要十几分钟；cron 每小时一次，带 flock 不会重叠。
 # 输出上限必须把「思考」算进去：deepseek-v4.1-flash 是思考型模型，4096 会被
 # reasoning 吃光（`pocket-llm/truncated`，2026-12-10 回填时实测）。摘要 + 全文提炼
 # 本身约 1500-2000 token，留足思考余量给 12000；桥的请求上限是 128000。
@@ -212,7 +212,7 @@ DSH_UNIT = os.environ.get('POCKET_DSH_UNIT', 'deepseek-harness.service')
 HISTORY_DIR = 'history'
 # 2026-12-10：历史不再按天删。用户要求「保留所有推送」——App 的消息页直接往下滑
 # 就是全部历史，翻得到就说明服务端还在。HISTORY_MAX_BATCHES 只是防呆上限
-# （每 6 小时一批 ≈ 4 批/天，20000 批 ≈ 13 年），正常情况下永远碰不到。
+# （每小时最多一批，20000 批 ≈ 2 年多），正常情况下永远碰不到。
 HISTORY_MAX_BATCHES = 20000
 
 # 市场报告：既有日报管线只把 HTML 留在这些根目录下（用 POCKET_MARKET_REPORTS 覆盖，
@@ -1693,7 +1693,7 @@ def add_hashes(state: dict, items: list[dict], stamp: str) -> None:
 def write_history(base: str, payload: dict) -> str:
     """把这一轮存进 history/，并维护 index.json；返回 index 路径（空批次返回 ''）。
 
-    为什么要有：digest.json 每 6 小时被覆盖，App 端也只留最新一份，翻不到几天前
+    为什么要有：digest.json 每批都会被覆盖，App 端也只留最新一份，翻不到几天前
     推过什么。这里每轮另存一份，App 的历史页按 index 列出批次、需要时再取详情。
 
     - 文件名就是批次 id：`YYYYMMDD-HHMM`（用 generatedAt，同一分钟重跑覆盖同一批）

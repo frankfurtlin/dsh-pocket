@@ -15,7 +15,7 @@ import 'digest_tile.dart';
 /// 「消息」tab：按你的兴趣方向挑出来的内容。
 ///
 /// 内容由服务器侧的定时任务生成（`tools/pocket/digest.py`），这里只负责展示、
-/// 手动刷新和开关。后台拉取与通知在 Kotlin 侧（`DigestSync`），每 6 小时一次；
+/// 手动刷新和开关。后台拉取与通知在 Kotlin 侧（`DigestSync`），每小时一次；
 /// iOS / HarmonyOS 没有那个插件，[DigestApi] 自己把同一份 JSON 拉下来。
 ///
 /// 2026-12-10 起不再有单独的「推送历史」页：这一页就是一条连续的流 —— 最新一批
@@ -111,7 +111,7 @@ class _DigestPageState extends State<DigestPage> {
       await DigestApi.markSeen();
       _scheduleFill();
       // 缓存先上屏，再悄悄问一次服务器：服务端现在按内容 1–4 小时发一批，
-      // 只靠 6 小时的 WorkManager 会一直看到旧批次（2026-12-13 用户）。
+      // 只靠 1 小时的 WorkManager 还是可能看到旧批次，所以进页面再问一次。
       if (DigestApi.isNative) unawaited(_silentRefresh());
     } catch (error) {
       if (!mounted) return;

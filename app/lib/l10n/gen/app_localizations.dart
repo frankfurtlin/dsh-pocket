@@ -62,8 +62,7 @@ import 'app_localizations_zh.dart';
 /// be consistent with the languages listed in the L10n.supportedLocales
 /// property.
 abstract class L10n {
-  L10n(String locale)
-    : localeName = intl.Intl.canonicalizedLocale(locale.toString());
+  L10n(String locale) : localeName = intl.Intl.canonicalizedLocale(locale.toString());
 
   final String localeName;
 
@@ -83,19 +82,15 @@ abstract class L10n {
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
   /// of delegates is preferred or required.
-  static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
-      <LocalizationsDelegate<dynamic>>[
-        delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-      ];
+  static const List<LocalizationsDelegate<dynamic>> localizationsDelegates = <LocalizationsDelegate<dynamic>>[
+    delegate,
+    GlobalMaterialLocalizations.delegate,
+    GlobalCupertinoLocalizations.delegate,
+    GlobalWidgetsLocalizations.delegate,
+  ];
 
   /// A list of this localizations delegate's supported locales.
-  static const List<Locale> supportedLocales = <Locale>[
-    Locale('en'),
-    Locale('zh'),
-  ];
+  static const List<Locale> supportedLocales = <Locale>[Locale('en'), Locale('zh')];
 
   /// No description provided for @a11yRestoreTitle.
   ///
@@ -2699,11 +2694,7 @@ abstract class L10n {
   ///
   /// In zh, this message translates to:
   /// **'{title} {detail}，用时 {duration}'**
-  String activityTraceSpanSemantics(
-    String title,
-    String detail,
-    String duration,
-  );
+  String activityTraceSpanSemantics(String title, String detail, String duration);
 
   /// No description provided for @activityTraceGroupSemantics.
   ///
@@ -8067,13 +8058,7 @@ abstract class L10n {
   ///
   /// In zh, this message translates to:
   /// **'{title}\n{objective}\n{status} · 第 {rounds}/{max} 轮'**
-  String chatCommandGoalSummary(
-    String title,
-    String objective,
-    String status,
-    int rounds,
-    int max,
-  );
+  String chatCommandGoalSummary(String title, String objective, String status, int rounds, int max);
 
   /// No description provided for @chatCommandFailed.
   ///
@@ -9236,7 +9221,7 @@ abstract class L10n {
   /// No description provided for @digestPushSubtitle.
   ///
   /// In zh, this message translates to:
-  /// **'每 6 小时按你的兴趣方向挑几条，有新的才提醒'**
+  /// **'每小时按你的兴趣方向挑一批，有新内容才提醒'**
   String get digestPushSubtitle;
 
   /// No description provided for @digestError.
@@ -9254,7 +9239,7 @@ abstract class L10n {
   /// No description provided for @digestEmptyDetail.
   ///
   /// In zh, this message translates to:
-  /// **'服务器每 6 小时生成一次。下拉可以立即刷新。'**
+  /// **'服务器每小时检查一次，有新批次才推送。下拉可以立即刷新。'**
   String get digestEmptyDetail;
 
   /// No description provided for @digestAiSummary.
@@ -12279,21 +12264,13 @@ abstract class L10n {
   ///
   /// In zh, this message translates to:
   /// **'每月 {days} 日且{weekdays}{months}'**
-  String featuresCronMonthDaysAndWeekdays(
-    String days,
-    String weekdays,
-    String months,
-  );
+  String featuresCronMonthDaysAndWeekdays(String days, String weekdays, String months);
 
   /// No description provided for @featuresCronMonthDaysOrWeekdays.
   ///
   /// In zh, this message translates to:
   /// **'每月 {days} 日或{weekdays}{months}'**
-  String featuresCronMonthDaysOrWeekdays(
-    String days,
-    String weekdays,
-    String months,
-  );
+  String featuresCronMonthDaysOrWeekdays(String days, String weekdays, String months);
 
   /// No description provided for @featuresCronHourRange.
   ///
@@ -13511,12 +13488,7 @@ abstract class L10n {
   ///
   /// In zh, this message translates to:
   /// **'更新 Agent 预设「{name}」（{id}）：在工作区写下这两个文件（内容原样），用 plugin_manager 先移除组合包 `{replacing}`，再用 install_bundle 安装 `{directory}` 目录。只做这些。\n\n'**
-  String featuresPresetUpdateRequest(
-    String name,
-    String id,
-    String replacing,
-    String directory,
-  );
+  String featuresPresetUpdateRequest(String name, String id, String replacing, String directory);
 
   /// No description provided for @featuresZoneThisPhone.
   ///
@@ -21454,10 +21426,7 @@ abstract class L10n {
   ///
   /// In zh, this message translates to:
   /// **'需要 DSH {requiredVersion}，当前 {currentVersion}，未加载'**
-  String pluginsRequiresDshVersion(
-    String requiredVersion,
-    String currentVersion,
-  );
+  String pluginsRequiresDshVersion(String requiredVersion, String currentVersion);
 
   /// No description provided for @pluginsLoadFailure.
   ///
@@ -23275,12 +23244,7 @@ abstract class L10n {
   ///
   /// In zh, this message translates to:
   /// **'{mode}：{before} 已校正为 {after}，对比度至少 {minimum}:1'**
-  String plugViewContrastAdjusted(
-    String mode,
-    String before,
-    String after,
-    String minimum,
-  );
+  String plugViewContrastAdjusted(String mode, String before, String after, String minimum);
 
   /// No description provided for @plugViewRichLimit.
   ///
@@ -24882,11 +24846,7 @@ abstract class L10n {
   ///
   /// In zh, this message translates to:
   /// **'确认主机重装或更换后，可在主机设置中重置指纹。\n已记住：{saved}\n这次收到：{received}（{type}）'**
-  String remoteHostKeyMismatchDetail(
-    String saved,
-    String received,
-    String type,
-  );
+  String remoteHostKeyMismatchDetail(String saved, String received, String type);
 
   /// No description provided for @remoteHostedMonthDate.
   ///
@@ -29890,11 +29850,7 @@ abstract class L10n {
   ///
   /// In zh, this message translates to:
   /// **'换用{registry}下载（第 {attempt}/{attempts} 个源）'**
-  String statePluginRegistryProgress(
-    String registry,
-    int attempt,
-    int attempts,
-  );
+  String statePluginRegistryProgress(String registry, int attempt, int attempts);
 
   /// No description provided for @stateProviderServiceUnavailable.
   ///
@@ -35570,8 +35526,7 @@ class _L10nDelegate extends LocalizationsDelegate<L10n> {
   }
 
   @override
-  bool isSupported(Locale locale) =>
-      <String>['en', 'zh'].contains(locale.languageCode);
+  bool isSupported(Locale locale) => <String>['en', 'zh'].contains(locale.languageCode);
 
   @override
   bool shouldReload(_L10nDelegate old) => false;

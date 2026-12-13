@@ -238,7 +238,7 @@ class DigestSnapshot {
   }
 }
 
-/// 一批推送（服务端每 6 小时一轮，留最近 30 天）。
+/// 一批推送（服务端每小时一轮、按内容决定发不发，留最近 30 天）。
 class DigestBatch {
   const DigestBatch({required this.id, required this.at, required this.count, required this.titles});
 
@@ -319,7 +319,7 @@ const _enabledKey = 'digest.enabled';
 
 /// 兴趣摘要从哪来。
 ///
-/// Android 上有 Kotlin 侧（`DigestSync`）：后台每 6 小时拉一次、缓存到本地，
+/// Android 上有 Kotlin 侧（`DigestSync`）：后台每小时拉一次、缓存到本地，
 /// 通知和开关也归它。其它系统（iOS、HarmonyOS）没有这个插件，调通道会抛
 /// MissingPluginException，页面只剩一行「这次没拉到新内容」—— 那边同一份 JSON
 /// 在这里用纯 Dart 拉（[_getJson]；推送历史本来就这么读）。
@@ -341,7 +341,7 @@ class DigestApi {
   static String feedUrl = digestDefaultUrl;
 
   /// 这里读到的上一份摘要及其时间。切回 tab 会立刻再问一次，[_fresh] 之内就
-  /// 读内存，不重复打请求（服务端 6 小时才换一份）。
+  /// 读内存，不重复打请求（服务端按内容换批次，进页面会静默刷新）。
   static DigestSnapshot? _last;
   static DateTime? _lastRead;
   static const _fresh = Duration(minutes: 10);
