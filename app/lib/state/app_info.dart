@@ -6,7 +6,7 @@ import '../l10n/l10n.dart';
 /// constant kept in sync with `pubspec.yaml` (checked by tooling tests). Release builds can
 /// override it with `--dart-define=DSH_APP_VERSION=1.2.0+7`.
 abstract final class AppInfo {
-  static const version = String.fromEnvironment('DSH_APP_VERSION', defaultValue: '1.7.26+63');
+  static const version = String.fromEnvironment('DSH_APP_VERSION', defaultValue: '1.7.27+64');
 
   /// "1.0.0 (1)" for display.
   static String get displayVersion {
@@ -26,7 +26,7 @@ abstract final class AppInfo {
   /// Shown on the About and licence pages.
   static String get disclaimer => appL10n.stateAppDisclaimer;
 
-  /// The line under the brand mark (welcome page, 关于 dsh-go).
+  /// The line under the brand mark (welcome page, about the app).
   static String get slogan => appL10n.appSlogan;
 
   static const deepseekPlatform = 'https://platform.deepseek.com/api_keys';

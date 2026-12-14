@@ -8592,7 +8592,7 @@
   "searchKwPersonalization": "个性化,偏好,风格,习惯",
   "searchKwInterface": "原生,网页,网页模式,网页版,通用设置",
   "searchKwPrivacy": "隐私,数据,日志,分享,统计",
-  "searchKwAbout": "关于,版本,更新,许可,dsh-go",
+  "searchKwAbout": "关于,版本,更新,许可,dsh-pocket",
   "searchKwPhoneConfirmEntry": "确认方式,手机操控,免确认",
   "searchKwWebCodingView": "代码视图,工作视图,网页版",
   "searchKwWebCollapse": "工作步骤,收起,折叠,网页版",
@@ -10050,7 +10050,7 @@
     }
   },
   "stateProviderTokenCountInvalid": "填写数字，如 128K",
-  "appSlogan": "随时随刻，想go就Go！",
+  "appSlogan": "随时随刻，装进口袋的 agent",
   "statePasteEmpty": "剪贴板中没有可粘贴的文本。",
   "statePasteDenied": "系统未授予粘贴权限，请重新点击粘贴按钮。",
   "statePasteBusy": "粘贴窗口尚未结束或仍在关闭，请完成或取消后重试。",

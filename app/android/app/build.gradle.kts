@@ -35,6 +35,8 @@ fun buildMinuteVersionCode(): Int {
 }
 
 android {
+    // 内部包名保留历史值：改了 applicationId 等于换一个 App，老用户无法覆盖升级、
+    // 本地数据会丢。对用户可见的品牌始终是「DSH Pocket」。
     namespace = "top.frankfurtlin.dshfusion"
     compileSdk = flutter.compileSdkVersion
     // The device tests under src/androidTest are AndroidTestCase tests; these platform libraries

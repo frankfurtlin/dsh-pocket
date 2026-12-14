@@ -17407,7 +17407,7 @@ class L10nEn extends L10n {
   String get stateProviderTokenCountInvalid => 'Enter a number, like 128K';
 
   @override
-  String get appSlogan => 'Anytime, anywhere. Just Go!';
+  String get appSlogan => 'Your agent, in your pocket.';
 
   @override
   String get statePasteEmpty => 'The clipboard has no text to paste.';

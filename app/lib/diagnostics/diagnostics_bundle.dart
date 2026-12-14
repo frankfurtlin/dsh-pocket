@@ -61,11 +61,11 @@ class DiagnosticsSnapshot {
 abstract final class DiagnosticsBundle {
   static const mime = 'application/zip';
 
-  /// `dsh-go-diagnostics-20261024-153012.zip` (ASCII: it travels through
+  /// `dsh-pocket-diagnostics-20261024-153012.zip` (ASCII: it travels through
   /// share targets and mail clients).
   static String fileName(DateTime at) {
     String two(int n) => n.toString().padLeft(2, '0');
-    return 'dsh-go-diagnostics-${at.year}${two(at.month)}${two(at.day)}-'
+    return 'dsh-pocket-diagnostics-${at.year}${two(at.month)}${two(at.day)}-'
         '${two(at.hour)}${two(at.minute)}${two(at.second)}.zip';
   }
 
