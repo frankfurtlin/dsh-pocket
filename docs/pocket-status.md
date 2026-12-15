@@ -12,8 +12,13 @@
 | 手机桥 | 26 个 op（含无障碍 8 项），`dsh-pocket-bridge.service` 常开；`/healthz` 的 `phones` 才是真的有手机连着 |
 | 排序/评估 | MMR 多样性重排（`diversity.mmr_lambda=0.65`、重复阈值 0.85、最多换 2 条）+ 离线指标：`python3 tools/pocket/digest.py --evaluate`（baseline vs MMR）、`--evaluate-history N`（回放最近 N 批） |
 | 推送数据 | `tools/pocket/digest.py` **每小时跑、按内容决定发不发**（高分立即 / 攒够 3 条 / 距上次 ≥4h，其余进 pending）；同一 id 15 天内不重复；源：AI HOT、GitHub Trending、Product Hunt、Hacker News、arXiv（配额 2）、市场报告 + **配置里的 feeds（现在 6 路：TechCrunch AI / MIT Tech Review / Ars Technica / OpenAI News / 量子位 / 少数派）**；加源只改 interests.json 的 feeds；`history/` 不按天删；`archive_history.py` 每 6 小时归档 COS `pocket/digest/<secret>/` |
-| 摘要 / 全文提炼 | 主机插件 `tools/pocket/llm-bridge/`（`pocketLlm`，gw / deepseek-v4.1-flash）；reasoning 块忽略，prompt ≤ 18000 字 |
+| 摘要 / 全文提炼 | 主机插件 `tools/pocket/llm-bridge/`（`pocketLlm`，gw / deepseek-v4.1-flash）；reasoning 块忽略，prompt ≤ 18000 字；**AI 摘要与 AI 全文提炼都必须简体中文**（英文原文也不例外，缓存/重试同样校验）；桥 token 取不到/401 时回退本机 gw 网关 |
 | 阅读器翻译 | **没有**（1.4.0 起，2026-12-10 再次确认）：摘要与提炼已是中文，要看原文点「阅读原文」 |
+
+> **2026-12-15 修复**：`[summary]` 全批缺 `aiSummary`/`aiDetail`，原因是 DSH launch token 被
+> `Connection` 热重载后 journal 里的旧行失效，且 `journalctl -n 2000` 被 wallstreet 日志挤掉
+> token 行。现在用 `--grep 'dsh web: '` 取最近匹配，并把本机 `gw` 网关作为桥认证失败时的
+> 回退；英文第二次 retry 不再放行，缓存命中也会校验中文。AI 摘要、AI 全文提炼都必须是中文。
 
 排障入口：`/root/logs/pocket/digest.log` 的 `[summary]` / `[detail]` 行；线上数据在
 `/srv/hermes/pocket/<secret>/`，App 走的只读入口是 `hermes.frankfurtlin.top/pocket/*`。

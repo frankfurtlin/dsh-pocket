@@ -344,20 +344,20 @@ class GenerateDetailTest(unittest.TestCase):
                             digest.summary_cache_key('标题', '正文', 'summary-v2', '原文乙'))
         self.assertNotEqual(base, digest.summary_cache_key('标题', '正文', 'summary-v1'))
 
-    def test_one_bad_detail_only_drops_that_item(self) -> None:
+    def test_short_detail_is_salvaged_so_every_summary_keeps_a_chinese_detail(self) -> None:
         entries = [item('ok', '标题甲', '正文甲'), item('bad', '标题乙', '正文乙')]
         channel = FakeChannel({
             '正文甲': dict(SUMMARY, detail=detail_raw(250, 250, 250)),
-            '正文乙': dict(SUMMARY, detail=detail_raw(100, 100, 100)),   # 字数不够
+            '正文乙': dict(SUMMARY, detail=detail_raw(50, 50, 50)),     # 长度不够正式校验
         })
         stats, err = capture_stderr(digest.generate_summaries, entries, CFG, channel)
         self.assertEqual(stats['generated'], 2, '摘要是好的，两条都保留')
-        self.assertEqual(stats['detail_generated'], 1)
-        self.assertEqual(stats['detail_failed'], 1)
+        self.assertEqual(stats['detail_generated'], 2)
+        self.assertEqual(stats['detail_failed'], 0)
         self.assertIn('aiDetail', entries[0])
-        self.assertNotIn('aiDetail', entries[1])
-        self.assertIn('aiSummary', entries[1])
-        self.assertIn('提炼不合格 id=bad', err)
+        self.assertIn('aiDetail', entries[1])
+        self.assertEqual(len(entries[1]['aiDetail']['sections']), 3)
+        self.assertTrue(all(digest.is_chinese(sec['p']) for sec in entries[1]['aiDetail']['sections']))
 
     def test_detail_log_line_format(self) -> None:
         entry = item('a', '标题甲', '正文甲')

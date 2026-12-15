@@ -12,6 +12,19 @@ App 连的是**你自己的 DSH 主机**（`dsh.frankfurtlin.top`，DSH 本体�
 | 更新分发 | `tools/pocket/{release.py,publish_*.py,manifest_sign.py}` | 手动执行 | `static.frankfurtlin.top/apps/pocket/apk/…` + `update.json` |
 | 日志接收 | `tools/pocket/log_server.py` + `upload_logs.py` | `pocket-log.service` | App 崩溃/诊断日志上报 |
 
+## 摘要语言硬要求（2026-12-15 用户口径，两个都重要）
+
+- 消息里的 **AI 摘要**（`aiSummary` 的 `tldr/points/why`）和 **AI 全文提炼**
+  （`aiDetail.sections[].h/p`）都必须是**简体中文**，不管原文是英语、日语还是中文；
+  只有模型名、产品名、数据集名、版本号等专有名词可以保留原文。
+- 提示词要求中文不够，`digest.py` 必须在第一次返回、重试（`strict=false` 也不放松）、
+  缓存命中三条路径都校验语言；英文结果不落库。App 没有 `aiSummary` 时退回的是原文摘要，
+  不能拿它当 AI 摘要。
+- 改 `summary-v3` 提示词 / 校验 / 缓存时同步跑 `tools/pocket/tests/test_digest_summary.py`。
+- 模型通道：DSH 桥从 journal 的 `dsh web:` 行取 launch token（必须 `--grep` 过滤，不能只
+  `tail 2000` 行——wallstreet 日志会把启动行挤掉）；`Connection` 热重载后旧 token 会 401，
+  因此 `generate_summaries` 在桥认证失败时回退到本机 `gw` 网关（`DSH_GATEWAY_KEY`）。
+
 ## llm-bridge（DSH 主机插件）
 
 把 DSH 已经配置好的模型路由借给本机脚本用：一次调用进、一段文本出，不建会话、不带历史。

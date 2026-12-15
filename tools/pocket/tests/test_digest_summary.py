@@ -300,6 +300,22 @@ class GenerateTest(SummaryTestCase):
         self.assertEqual(stats['failed'], 1)
         self.assertIn('本轮跳过摘要', err)
 
+    def test_bridge_auth_failure_falls_back_to_the_local_gateway(self) -> None:
+        class Broken:
+            def info(self):
+                raise digest.SummaryError('host bridge token expired')
+
+            def complete(self, *args, **kwargs):
+                raise AssertionError('bridge must not be called after info failed')
+
+        direct = FakeChannel({'正文甲': SUMMARY}, model='deepseek-v4.1-flash')
+        with mock.patch.object(digest, 'SummaryChannel', lambda: Broken()), \
+                mock.patch.object(digest, 'DirectSummaryChannel', lambda model=None: direct):
+            stats, err = capture_stderr(digest.generate_summaries, [item('a', body='正文甲')], CFG)
+        self.assertEqual(stats['generated'], 1)
+        self.assertEqual(direct.model_calls(), 1)
+        self.assertIn('改走本机 gw 网关', err)
+
     def test_expired_cache_entries_are_dropped(self) -> None:
         stale = (digest.now() - timedelta(days=digest.SUMMARY_TTL_DAYS + 1)).isoformat()
         fresh = digest.now().isoformat()
@@ -458,6 +474,47 @@ class ParseTest(unittest.TestCase):
         lenient = digest.parse_summary_answer(json.dumps(SUMMARY | {'detail': None}, ensure_ascii=False),
                                               CFG, basis='summary', strict=False, require_detail=False)
         self.assertIsNone(lenient['detail'], '宽模式只丢 detail，不丢摘要')
+
+    def test_english_is_rejected_even_on_the_lenient_retry(self) -> None:
+        english = {
+            'tldr': 'OpenAI releases GPT-6 with faster inference today.',
+            'points': ['First point that is long enough to look like a real sentence.',
+                       'Second point that is just as long as the first one here.',
+                       'Third point that completes the required three points.'],
+            'why': 'It matters because the agent benchmark decides what can be delegated.',
+            'detail': None,
+        }
+        with self.assertRaises(digest.SummaryPayloadError):
+            digest.parse_summary_answer(json.dumps(english), CFG, basis='summary', strict=False)
+        self.assertIsNone(digest.validate_summary(english))
+        english_detail = {
+            'tldr': '结论。',
+            'points': ['第一条要点内容足够长可以用于测试解析逻辑。',
+                       '第二条要点内容也足够长用于测试解析逻辑。',
+                       '第三条要点内容同样足够长用于测试。'],
+            'why': '理由。',
+            'detail': {'basis': 'summary', 'sections': [
+                {'h': 'Background', 'p': 'This section is written in English and must be rejected. ' * 8},
+                {'h': '核心', 'p': '这是一段中文正文，内容足够长以通过段落长度检查。' * 8},
+                {'h': '影响', 'p': '这也是一段中文正文，内容足够长以通过段落长度检查。' * 8},
+            ]},
+        }
+        self.assertIsNone(digest.validate_detail(english_detail['detail'], CFG, basis='summary'))
+
+    def test_token_lookup_filters_journal_instead_of_tailing_noisy_lines(self) -> None:
+        calls = []
+
+        def fake_run(args, **kwargs):
+            calls.append(args)
+            self.assertIn('--grep', args, '必须让 journalctl 先过滤，不能只取最后 2000 行')
+            self.assertIn('dsh web: ', args)
+            return mock.Mock(stdout='dsh web: http://127.0.0.1:3080/?token=test-token\n')
+
+        with mock.patch.dict(os.environ, {'POCKET_DSH_TOKEN': ''}), \
+                mock.patch.object(digest.subprocess, 'run', side_effect=fake_run):
+            channel = digest.SummaryChannel()
+            self.assertEqual(channel._launch_token(), 'test-token')
+        self.assertEqual(len(calls), 1)
 
     def test_fenced_json_and_markdown_are_tolerated(self) -> None:
         body = '```json\n' + json.dumps(SUMMARY, ensure_ascii=False) + '\n```'

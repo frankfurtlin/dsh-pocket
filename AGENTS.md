@@ -42,6 +42,12 @@ source /root/toolchain/env.sh && tools/build-apk.sh --debug
   是唯一裁判；新增内置包要同时进 `app/lib/pets/pet_prefs.dart` 的 `builtInPets`
   和 `app/pubspec.yaml` 的 assets。
 - **凭据与隐私**：不记录、不回显、不持久化完整的 API key / token / cookie。
+- **消息里的 AI 摘要与 AI 全文提炼必须是简体中文**（用户 2026-12-15 再次强调，两个都重要）：
+  无论原文是英文、日文还是中文，`aiSummary` 的 `tldr/points/why` 和 `aiDetail.sections[].h/p`
+  都必须是简体中文；模型第一次返回、retry（含 `strict=false`）、缓存命中三条路径都要校验，
+  英文结果不落库，不能用英文原文摘要冒充 AI 摘要。改 `tools/pocket/digest.py` 的提示词、
+  校验或缓存时必须保留，并跑 `tools/pocket/tests/test_digest_summary.py`。缺 `aiSummary`
+  时 App 只能回退到原文摘要——那不是 AI 摘要。
 - **常驻在后台**，任何新增的定时器、心跳、轮询都要说清频率和退出条件——这是这个
   App 的耗电大头。
 

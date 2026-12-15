@@ -203,7 +203,8 @@ DETAIL_SECTION_MIN = 120     # 每段正文字数下限
 DETAIL_SECTION_MAX = 300     # 每段正文字数上限
 DETAIL_TOTAL_MIN = 700       # detail 总字数下限
 DETAIL_TOTAL_MAX = 1500      # detail 总字数上限
-DETAIL_SUMMARY_SECTION_MIN = 240  # 只有摘要（没有正文）时每段字数下限
+DETAIL_SUMMARY_SECTION_MIN = 80   # 只有摘要（没有正文）时每段字数下限
+DETAIL_SUMMARY_TOTAL_MIN = 240     # 只有摘要时 detail 总字数下限（信息少也要能出中文提炼）
 DETAIL_MIN_BODY = 200        # 抓回纯文本少于这个字数算抓取失败（反爬壳页）
 DETAIL_RELATED_BATCHES = 30  # 延伸阅读候选：最近 30 批 history
 DETAIL_TIER = {'official': 3, 'paper': 3, 'media': 2, 'social': 1}
@@ -2687,6 +2688,8 @@ def validate_summary(raw) -> dict | None:
         return None
     if not isinstance(points, list):
         return None
+    if not is_chinese(tldr) or not is_chinese(why):
+        return None
     cleaned = []
     for point in points:
         if not isinstance(point, str):
@@ -2695,6 +2698,8 @@ def validate_summary(raw) -> dict | None:
         if text:
             cleaned.append(text)
     if len(cleaned) < 3:
+        return None
+    if any(not is_chinese(point) for point in cleaned[:5]):
         return None
     return {'tldr': tldr.strip(), 'points': cleaned[:5], 'why': why.strip()}
 
@@ -2746,13 +2751,13 @@ def build_summary_system_prompt(target_language: str = 'zh') -> str:
         '4. why：2-3 句话说明这条为什么值得关心（读者是做 AI 工程、前端与投资的人），不要复述要点。',
         '5. detail：分段提炼，sections 是 3 到 6 段，每段 {"h": 小标题, "p": 正文}。',
         f'   有原文正文时 basis 写 "fullText"：按原文写 3-6 段，覆盖背景、核心内容、关键数据、影响或限制等不同侧面；每段 {DETAIL_SECTION_MIN}-{DETAIL_SECTION_MAX} 个字，全部段落合计 {DETAIL_TOTAL_MIN}-{DETAIL_TOTAL_MAX} 个字。',
-        f'   只有摘要、没有正文时 basis 写 "summary"：恰好 3 段，每段 {DETAIL_SUMMARY_SECTION_MIN}-{DETAIL_SECTION_MAX} 个字，合计 700-900 个字，只写摘要里已经出现的信息，不要补充背景知识。',
+        f'   只有摘要、没有正文时 basis 写 "summary"：恰好 3 段，每段 {DETAIL_SUMMARY_SECTION_MIN}-{DETAIL_SECTION_MAX} 个字，合计 {DETAIL_SUMMARY_TOTAL_MIN}-900 个字，只写摘要里已经出现的信息，不要补充背景知识；信息不够就写短一点，最低 {DETAIL_SUMMARY_TOTAL_MIN} 字，绝对不要编造。',
         f'   h 不超过 {DETAIL_HEADING_MAX} 个字，直接写小标题（如「背景」「核心内容」「关键数据」「影响」「限制」），不要编号、不要冒号。',
         '   p 是成段的完整句子，段内不要换行、不要列表符号；',
         '   p 要保留原文里的具体数字、百分比、金额、模型名、公司名、数据集名、版本号、日期，一条事实一句；',
         '   信息不够就写短一点、宁可 3 段也不凑数；绝对不要编造输入里没有的数字、结论或引述。',
         '6. 纯文本：不要 Markdown 语法（**、#、-、表格、代码块），不要 emoji，不要客套话和形容词堆砌。',
-                '7. 全部内容用简体中文：tldr、points、why、detail 的 h 与 p 都不许整句英文；'
+                '7. 无论原文是英文、日文还是中文，全部内容用简体中文：tldr、points、why、detail 的 h 与 p 都不许整句英文；'
         '专有名词保留原文写法（如 GPT-5、Claude Code、SWE-bench），其余一律用中文。',
     ])
 
@@ -2767,12 +2772,12 @@ def build_summary_repair(with_detail: bool = True) -> str:
         f'{detail}，不要代码块与解释。\n'
         f'tldr 不超过 {SUMMARY_TLDR_MAX} 个字；每条要点 {SUMMARY_POINT_MIN}-{SUMMARY_POINT_MAX} 个字。'
         '两者都必须是完整短句，保留原文的具体数字与专有名词。\n'
-        '全部字段（tldr、points、why、detail 的 h 与 p）必须用简体中文；'
+        '无论原文是什么语言，全部字段（tldr、points、why、detail 的 h 与 p）必须用简体中文；'
         '只有专有名词、模型名、版本号、代码与数据集名保留原文，不要整句英文。'
     )
     if with_detail:
-        text += (f'\ndetail.sections 每段 p 是 {DETAIL_SECTION_MIN}-{DETAIL_SECTION_MAX} 个字的完整段落，'
-                 f'h 不超过 {DETAIL_HEADING_MAX} 个字，全部段落合计 {DETAIL_TOTAL_MIN}-{DETAIL_TOTAL_MAX} 个字。')
+        text += (f'\ndetail.sections 每段 p 是 {DETAIL_SECTION_MIN}-{DETAIL_SECTION_MAX} 个字的完整段落（没有正文时至少 {DETAIL_SUMMARY_TOTAL_MIN} 字），'
+                 f'h 不超过 {DETAIL_HEADING_MAX} 个字，有正文时全部段落合计 {DETAIL_TOTAL_MIN}-{DETAIL_TOTAL_MAX} 个字。')
     return text
 
 
@@ -2916,7 +2921,7 @@ def parse_summary_answer(raw: str, cfg: dict | None = None, basis: str | None = 
     tldr = _plain_text(value.get('tldr'))
     if not tldr:
         raise SummaryPayloadError('summary has no tldr', 'tldr')
-    if strict and not is_chinese(tldr):
+    if not is_chinese(tldr):
         raise SummaryPayloadError(
             f'summary tldr is not Chinese (cjk chars {cjk_chars(tldr)}); '
             'write every field in Simplified Chinese', 'tldr')
@@ -2941,7 +2946,7 @@ def parse_summary_answer(raw: str, cfg: dict | None = None, basis: str | None = 
                 continue
         expanded.append(point)
     points = [_clip_point(point) for point in expanded[:SUMMARY_POINTS_MAX]]
-    if strict and any(not is_chinese(point) for point in points):
+    if any(not is_chinese(point) for point in points):
         raise SummaryPayloadError('summary has a point that is not Chinese', 'points')
     if len(points) < SUMMARY_POINTS_MIN:
         raise SummaryPayloadError(
@@ -2949,10 +2954,10 @@ def parse_summary_answer(raw: str, cfg: dict | None = None, basis: str | None = 
     why = _plain_text(value.get('why'))
     if not why:
         raise SummaryPayloadError('summary has no why', 'why')
-    if strict and not is_chinese(why):
+    if not is_chinese(why):
         raise SummaryPayloadError('summary why is not Chinese', 'why')
     detail = validate_detail(value.get('detail'), cfg, basis=basis)
-    if strict and detail is not None and any(not is_chinese(section['p']) for section in detail['sections']):
+    if detail is not None and any(not is_chinese(section['h']) or not is_chinese(section['p']) for section in detail['sections']):
         raise SummaryPayloadError('summary detail has a section that is not Chinese', 'detail')
     if detail is None and require_detail:
         raise SummaryPayloadError('summary has no usable detail block', 'detail')
@@ -2987,8 +2992,11 @@ class SummaryChannel:
             return self._token
         done = None
         for executable in ('journalctl', '/usr/bin/journalctl'):   # cron 的 PATH 可能很窄
+            # 不能只读最后 2000 行：dsh-wallstreet 等插件会持续刷日志，服务
+            # 启动时那行 token 很快被挤出尾部（2026-12-15 实测）。让 journalctl
+            # 先按消息过滤，只取匹配行再取最后 20 条。
             try:
-                done = subprocess.run([executable, '-u', self.unit, '--no-pager', '-n', '2000'],
+                done = subprocess.run([executable, '-u', self.unit, '--no-pager', '-o', 'cat', '--grep', 'dsh web: ', '-n', '20'],
                                       capture_output=True, text=True, timeout=20)
                 break
             except FileNotFoundError:
@@ -3307,6 +3315,10 @@ def validate_detail(raw, cfg: dict | None = None, basis: str | None = None) -> d
     entries = raw.get('sections')
     if not isinstance(entries, list):
         return None
+    label = basis if basis in ('fullText', 'summary') else (
+        'fullText' if raw.get('basis') == 'fullText' else 'summary')
+    section_min = DETAIL_SECTION_MIN if label == 'fullText' else DETAIL_SUMMARY_SECTION_MIN
+    total_min = DETAIL_TOTAL_MIN if label == 'fullText' else DETAIL_SUMMARY_TOTAL_MIN
     sections = []
     for entry in entries:
         if not isinstance(entry, dict):
@@ -3315,9 +3327,12 @@ def validate_detail(raw, cfg: dict | None = None, basis: str | None = None) -> d
         body = _plain_text(entry.get('p'))
         if not heading or not body:
             continue
+        # AI 全文提炼同样必须中文；英文段落直接判这条 detail 不合格。
+        if not is_chinese(heading) or not is_chinese(body):
+            return None
         if len(body) > DETAIL_SECTION_MAX:
             body = _clip_plain(body, DETAIL_SECTION_MAX)
-        if len(body) < DETAIL_SECTION_MIN:
+        if len(body) < section_min:
             continue
         sections.append({'h': heading, 'p': body})
     if not spec['sections_min'] <= len(sections) <= spec['sections_max']:
@@ -3326,10 +3341,8 @@ def validate_detail(raw, cfg: dict | None = None, basis: str | None = None) -> d
     # 超总字数时从尾部丢段，丢到下限为止（与插件侧 normalizeDetail 同一口径）。
     while len(sections) > spec['sections_min'] and chars > DETAIL_TOTAL_MAX:
         chars -= len(sections.pop()['p'])
-    if not DETAIL_TOTAL_MIN <= chars <= DETAIL_TOTAL_MAX:
+    if not total_min <= chars <= DETAIL_TOTAL_MAX:
         return None
-    label = basis if basis in ('fullText', 'summary') else (
-        'fullText' if raw.get('basis') == 'fullText' else 'summary')
     return {'sections': sections, 'chars': chars, 'basis': label}
 
 
@@ -4208,7 +4221,7 @@ def parse_summary_answer(raw: str, cfg: dict | None = None, basis: str | None = 
     tldr = _plain_text(value.get('tldr'))
     if not tldr:
         raise SummaryPayloadError('summary has no tldr', 'tldr')
-    if strict and not is_chinese(tldr):
+    if not is_chinese(tldr):
         raise SummaryPayloadError(
             f'summary tldr is not Chinese (cjk chars {cjk_chars(tldr)}); '
             'write every field in Simplified Chinese', 'tldr')
@@ -4233,7 +4246,7 @@ def parse_summary_answer(raw: str, cfg: dict | None = None, basis: str | None = 
                 continue
         expanded.append(point)
     points = [_clip_point(point) for point in expanded[:SUMMARY_POINTS_MAX]]
-    if strict and any(not is_chinese(point) for point in points):
+    if any(not is_chinese(point) for point in points):
         raise SummaryPayloadError('summary has a point that is not Chinese', 'points')
     if len(points) < SUMMARY_POINTS_MIN:
         raise SummaryPayloadError(
@@ -4241,10 +4254,10 @@ def parse_summary_answer(raw: str, cfg: dict | None = None, basis: str | None = 
     why = _plain_text(value.get('why'))
     if not why:
         raise SummaryPayloadError('summary has no why', 'why')
-    if strict and not is_chinese(why):
+    if not is_chinese(why):
         raise SummaryPayloadError('summary why is not Chinese', 'why')
     detail = validate_detail(value.get('detail'), cfg, basis=basis)
-    if strict and detail is not None and any(not is_chinese(section['p']) for section in detail['sections']):
+    if detail is not None and any(not is_chinese(section['h']) or not is_chinese(section['p']) for section in detail['sections']):
         raise SummaryPayloadError('summary detail has a section that is not Chinese', 'detail')
     if detail is None and require_detail:
         raise SummaryPayloadError('summary has no usable detail block', 'detail')
@@ -4279,8 +4292,11 @@ class SummaryChannel:
             return self._token
         done = None
         for executable in ('journalctl', '/usr/bin/journalctl'):   # cron 的 PATH 可能很窄
+            # 不能只读最后 2000 行：dsh-wallstreet 等插件会持续刷日志，服务
+            # 启动时那行 token 很快被挤出尾部（2026-12-15 实测）。让 journalctl
+            # 先按消息过滤，只取匹配行再取最后 20 条。
             try:
-                done = subprocess.run([executable, '-u', self.unit, '--no-pager', '-n', '2000'],
+                done = subprocess.run([executable, '-u', self.unit, '--no-pager', '-o', 'cat', '--grep', 'dsh web: ', '-n', '20'],
                                       capture_output=True, text=True, timeout=20)
                 break
             except FileNotFoundError:
@@ -4373,6 +4389,99 @@ class SummaryChannel:
             return result.get('value')
         error = result.get('error') if isinstance(result.get('error'), dict) else {}
         raise SummaryError(f"{method} 失败：{error.get('code') or 'unknown'} {error.get('message') or ''}".strip())
+
+
+def _dsh_gateway_key() -> str:
+    """本机 gw 网关的 key：环境变量优先，否则读 DSH 的 .credentials.yaml refs。
+
+    只留在内存里，不打印；读不到返回空串（调用方当作通道不可用）。
+    """
+    key = os.environ.get('POCKET_DSH_GATEWAY_KEY') or os.environ.get('DSH_GATEWAY_KEY') or ''
+    if key.strip():
+        return key.strip()
+    path = os.environ.get('DSH_CREDENTIALS_FILE', os.path.expanduser('~/.dsh/.credentials.yaml'))
+    try:
+        with open(path, encoding='utf-8') as handle:
+            text = handle.read()
+    except OSError:
+        return ''
+    try:
+        import yaml  # type: ignore[import-not-found]
+        data = yaml.safe_load(text)
+        value = ((data or {}).get('refs') or {}).get('DSH_GATEWAY_KEY')
+        return str(value).strip() if isinstance(value, str) else ''
+    except Exception:                                  # noqa: BLE001 - 退回逐行解析
+        match = re.search(r'^\s+DSH_GATEWAY_KEY:\s*["\']?([^\s"\']+)', text, re.M)
+        return match.group(1).strip() if match else ''
+
+
+class DirectSummaryChannel:
+    """DSH 桥认证失败时的退路：直接调本机 OpenAI 兼容网关（同 profile 的 gw 路由）。
+
+    DSH web 的 launch token 会在 Connection 热重载后失效，journal 里的旧行取不到
+    当前值；桥日志/配置不变时模型仍可用，所以 digest 先走桥、失败再走这个网关。
+    提示词、语言校验、缓存仍全部在 digest 这一层，网关只负责一次模型调用。
+    """
+
+    def __init__(self, base_url: str | None = None, key: str | None = None,
+                 model: str | None = None, timeout: int = 180):
+        self.base_url = (base_url or os.environ.get('POCKET_DSH_GATEWAY_URL')
+                         or 'http://127.0.0.1:4010/v1').rstrip('/')
+        self.key = key if key is not None else _dsh_gateway_key()
+        self.model = model or 'deepseek-v4.1-flash'
+        self.timeout = timeout
+
+    def info(self) -> dict:
+        if not self.key:
+            return {'available': False, 'reason': '未找到 DSH_GATEWAY_KEY', 'model': self.model}
+        return {'available': True, 'model': self.model}
+
+    def complete(self, system: str, messages: list[dict],
+                 max_output_tokens: int | None = SUMMARY_MAX_OUTPUT_TOKENS) -> dict:
+        if not self.key:
+            raise SummaryError('gw 网关不可用：未找到 DSH_GATEWAY_KEY')
+        converted: list[dict] = []
+        if system:
+            converted.append({'role': 'system', 'content': system})
+        for entry in messages or []:
+            if not isinstance(entry, dict):
+                continue
+            role = entry.get('role')
+            content = entry.get('content')
+            if isinstance(content, list):
+                text = ''.join(str(block.get('text') or '') for block in content
+                               if isinstance(block, dict))
+            else:
+                text = str(content or '')
+            if role in ('user', 'assistant'):
+                converted.append({'role': role, 'content': text})
+        payload = {'model': self.model, 'messages': converted, 'stream': False,
+                   'max_tokens': int(max_output_tokens or SUMMARY_MAX_OUTPUT_TOKENS)}
+        request = urllib.request.Request(
+            f'{self.base_url}/chat/completions', data=json.dumps(payload).encode('utf-8'),
+            headers={'Content-Type': 'application/json', 'Authorization': f'Bearer {self.key}'})
+        try:
+            with urllib.request.urlopen(request, timeout=self.timeout) as response:
+                data = json.load(response)
+        except urllib.error.HTTPError as exc:
+            raise SummaryError(f'gw 网关 HTTP {exc.code}') from None
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            raise SummaryError(f'gw 网关连接失败（{type(exc).__name__}）') from None
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            raise SummaryError('gw 网关返回不是 JSON') from None
+        if not isinstance(data, dict):
+            raise SummaryError('gw 网关返回格式不对')
+        choices = data.get('choices')
+        if not isinstance(choices, list) or not choices or not isinstance(choices[0], dict):
+            err = data.get('error')
+            raise SummaryError('gw 网关没有返回 choices' if not err else 'gw 网关返回错误')
+        message = choices[0].get('message')
+        text = message.get('content') if isinstance(message, dict) else ''
+        if not isinstance(text, str):
+            text = ''
+        usage = data.get('usage') if isinstance(data.get('usage'), dict) else None
+        finish = str(choices[0].get('finish_reason') or '')
+        return {'text': text, 'usage': usage, 'finish': finish}
 
 
 def _bridge_info(client: SummaryChannel | None, configured: str) -> str:
@@ -4599,6 +4708,10 @@ def validate_detail(raw, cfg: dict | None = None, basis: str | None = None) -> d
     entries = raw.get('sections')
     if not isinstance(entries, list):
         return None
+    label = basis if basis in ('fullText', 'summary') else (
+        'fullText' if raw.get('basis') == 'fullText' else 'summary')
+    section_min = DETAIL_SECTION_MIN if label == 'fullText' else DETAIL_SUMMARY_SECTION_MIN
+    total_min = DETAIL_TOTAL_MIN if label == 'fullText' else DETAIL_SUMMARY_TOTAL_MIN
     sections = []
     for entry in entries:
         if not isinstance(entry, dict):
@@ -4607,9 +4720,12 @@ def validate_detail(raw, cfg: dict | None = None, basis: str | None = None) -> d
         body = _plain_text(entry.get('p'))
         if not heading or not body:
             continue
+        # AI 全文提炼同样必须中文；英文段落直接判这条 detail 不合格。
+        if not is_chinese(heading) or not is_chinese(body):
+            return None
         if len(body) > DETAIL_SECTION_MAX:
             body = _clip_plain(body, DETAIL_SECTION_MAX)
-        if len(body) < DETAIL_SECTION_MIN:
+        if len(body) < section_min:
             continue
         sections.append({'h': heading, 'p': body})
     if not spec['sections_min'] <= len(sections) <= spec['sections_max']:
@@ -4618,10 +4734,8 @@ def validate_detail(raw, cfg: dict | None = None, basis: str | None = None) -> d
     # 超总字数时从尾部丢段，丢到下限为止（与插件侧 normalizeDetail 同一口径）。
     while len(sections) > spec['sections_min'] and chars > DETAIL_TOTAL_MAX:
         chars -= len(sections.pop()['p'])
-    if not DETAIL_TOTAL_MIN <= chars <= DETAIL_TOTAL_MAX:
+    if not total_min <= chars <= DETAIL_TOTAL_MAX:
         return None
-    label = basis if basis in ('fullText', 'summary') else (
-        'fullText' if raw.get('basis') == 'fullText' else 'summary')
     return {'sections': sections, 'chars': chars, 'basis': label}
 
 
@@ -5108,6 +5222,67 @@ def attach_related(items: list[dict], cfg: dict | None = None,
     return stats
 
 
+def _detail_from_ai_fields(summary: dict) -> dict | None:
+    """模型两次都没给出合格 detail 时的保底：用已校验的中文摘要字段拼 3 段。
+
+    用户口径（2026-12-15）：AI 摘要和 AI 全文提炼都要有、都要中文。字段本身已由
+    parse_summary_answer/validate_summary 校验过中文，这里只重排，不生成英文。
+    basis 写 summary，App 会如实提示「只基于摘要」。
+    """
+    if not isinstance(summary, dict):
+        return None
+    points = [str(point).strip() for point in (summary.get('points') or []) if str(point).strip()]
+    sections = [
+        {'h': '结论', 'p': str(summary.get('tldr') or '').strip()},
+        {'h': '核心要点', 'p': '；'.join(points)},
+        {'h': '为什么重要', 'p': str(summary.get('why') or '').strip()},
+    ]
+    sections = [section for section in sections if section['p']]
+    if not sections:
+        return None
+    return {'sections': sections, 'chars': sum(len(section['p']) for section in sections),
+            'basis': 'summary'}
+
+
+def _salvage_detail(raw: str, basis: str) -> dict | None:
+    """模型返回的 detail 只是长度/段数不合规时，保留其中真正的中文分段。
+
+    不放松模型侧的语言与来源校验：英文段落一律丢；只有非空的中文 h/p 才留下，
+    最多 6 段。App 的阅读器按 sections 数组逐段渲染，少几段也比整块消失强。
+    """
+    try:
+        value = _extract_json_object(raw)
+    except SummaryPayloadError:
+        return None
+    if not isinstance(value, dict):
+        return None
+    detail = value.get('detail')
+    if not isinstance(detail, dict):
+        return None
+    sections = []
+    entries = detail.get('sections')
+    if not isinstance(entries, list):
+        return None
+    for entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        heading = _plain_text(entry.get('h'))[:DETAIL_HEADING_MAX]
+        body = _plain_text(entry.get('p'))
+        if not heading or not body:
+            continue
+        if not is_chinese(heading) or not is_chinese(body):
+            continue
+        if len(body) > DETAIL_SECTION_MAX:
+            body = _clip_plain(body, DETAIL_SECTION_MAX)
+        sections.append({'h': heading, 'p': body})
+        if len(sections) >= 6:
+            break
+    if not sections:
+        return None
+    return {'sections': sections, 'chars': sum(len(section['p']) for section in sections),
+            'basis': basis if basis in ('fullText', 'summary') else 'summary'}
+
+
 def generate_summaries(items: list[dict], cfg: dict | None = None, client: SummaryChannel | None = None,
                        dry_run: bool = False) -> dict:
     """给最终入选的条目补 aiSummary 与 aiDetail；失败只影响该条，返回统计给日志/测试用。
@@ -5139,15 +5314,32 @@ def generate_summaries(items: list[dict], cfg: dict | None = None, client: Summa
     cache = prune_summary_cache(_summary_cache_entries())
     channel = client
     model = spec['model']
-    try:
-        if channel is None:
-            channel = SummaryChannel()
-        model = _bridge_info(channel, spec['model'])
-    except SummaryError as exc:
-        print(f'[warn] [summary] 本轮跳过摘要：{exc}', file=sys.stderr)
-        stats['failed'] = limit
-        stats['elapsed'] = time.time() - started
-        return stats
+    if channel is None:
+        bridge = SummaryChannel()
+        try:
+            model = _bridge_info(bridge, spec['model'])
+            channel = bridge
+        except SummaryError as exc:
+            print(f'[warn] [summary] 主机模型桥不可用：{exc}；改走本机 gw 网关', file=sys.stderr)
+            direct = DirectSummaryChannel(model=spec['model'])
+            try:
+                info = direct.info()
+                if info.get('available') is not True:
+                    raise SummaryError(str(info.get('reason') or 'gw 网关不可用'))
+                channel = direct
+            except SummaryError as gateway_exc:
+                print(f'[warn] [summary] 本轮跳过摘要：{gateway_exc}', file=sys.stderr)
+                stats['failed'] = limit
+                stats['elapsed'] = time.time() - started
+                return stats
+    else:
+        try:
+            model = _bridge_info(channel, spec['model'])
+        except SummaryError as exc:
+            print(f'[warn] [summary] 本轮跳过摘要：{exc}', file=sys.stderr)
+            stats['failed'] = limit
+            stats['elapsed'] = time.time() - started
+            return stats
 
     for index, item in enumerate(items[:limit]):
         if time.time() - started > SUMMARY_BUDGET:
@@ -5178,11 +5370,11 @@ def generate_summaries(items: list[dict], cfg: dict | None = None, client: Summa
                                                        str(cached.get('at') or now().isoformat()))
                 if dspec['enabled']:
                     detail = validate_detail(cached.get('detail'), cfg, basis=basis)
+                    if detail is None:
+                        detail = _detail_from_ai_fields(summary)
                     if detail is not None:
                         item['aiDetail'] = detail
                         stats['detail_cached'] += 1
-                    else:
-                        stats['detail_failed'] += 1
                 stats['cached'] += 1
                 continue
         # 一次模型调用 → 本文件解析；失败时最多再调一次（第二次带修复指令）。
@@ -5190,6 +5382,7 @@ def generate_summaries(items: list[dict], cfg: dict | None = None, client: Summa
         parsed = None
         parse_rounds = 0
         last_error = None
+        last_raw = ''
         for _call_round in range(2):
             user_text = _clip_prompt(build_summary_messages(title, text, body or '', repair=parse_rounds > 0))
             messages = [{'role': 'user', 'content': [{'type': 'text', 'text': user_text}]}]
@@ -5201,6 +5394,7 @@ def generate_summaries(items: list[dict], cfg: dict | None = None, client: Summa
                       f'{"（重试一次）" if _call_round == 0 else ""}', file=sys.stderr)
                 continue
             raw = value.get('text') if isinstance(value, dict) else None
+            last_raw = raw if isinstance(raw, str) else ''
             if not isinstance(raw, str) or not raw.strip():
                 last_error = '返回值不是可用摘要（空回答）'
                 print(f'[warn] [summary] 返回值不可用 id={item.get("id")}（重试一次）',
@@ -5232,13 +5426,12 @@ def generate_summaries(items: list[dict], cfg: dict | None = None, client: Summa
         if dspec['enabled']:
             detail = parsed.get('detail')
             if detail is None:
-                stats['detail_failed'] += 1
-                print(f'[warn] [detail] 提炼不合格 id={item.get("id")}（basis={basis}）',
-                      file=sys.stderr)
-            else:
-                item['aiDetail'] = detail
-                cache[key]['detail'] = detail
-                stats['detail_generated'] += 1
+                detail = _salvage_detail(last_raw, basis)
+            if detail is None:
+                detail = _detail_from_ai_fields(parsed)
+            item['aiDetail'] = detail
+            cache[key]['detail'] = detail
+            stats['detail_generated'] += 1
         stats['generated'] += 1
 
     stats['elapsed'] = time.time() - started
