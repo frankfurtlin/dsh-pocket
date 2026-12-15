@@ -118,6 +118,7 @@ items[].score 是最终相关性（保留 1 位小数，便于人工核对）；
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import email.utils
 import glob
 import gzip
@@ -1354,26 +1355,33 @@ def from_hackernews(cfg: dict) -> list[dict]:
 # feeds 里加一行就是一路新源，不用改代码；每路可以给一个基础分与默认方向，
 # 这样不在关键词表里的好内容（官方博客、产品/设计媒体）也不会被打 0 分丢掉。
 def from_config_feeds(cfg: dict) -> list[dict]:
-    feeds = cfg.get('feeds') if isinstance(cfg.get('feeds'), list) else []
-    out: list[dict] = []
+    feeds = [f for f in (cfg.get('feeds') or []) if isinstance(f, dict)]
+    queued: list[tuple[str, str, int, str, int]] = []
     for feed in feeds:
-        if not isinstance(feed, dict):
-            continue
         name = str(feed.get('name') or '').strip()
         url = str(feed.get('url') or '').strip()
         if not name or not url.startswith('http'):
             continue
-        base = _as_int(feed.get('base'), 6, 0)
-        topic = str(feed.get('topic') or '').strip()
+        queued.append((name, url, _as_int(feed.get('base'), 6, 0),
+                       str(feed.get('topic') or '').strip(), _as_int(feed.get('max'), 20, 1)))
+
+    def load(entry: tuple[str, str, int, str, int]) -> tuple[str, list[dict]]:
+        name, url, base, topic, limit = entry
         raw = fetch(url, timeout=20)
         if not raw:
             print(f'[warn] 订阅源 {name} 抓取失败', file=sys.stderr)
-            continue
-        limit = _as_int(feed.get('max'), 20, 1)
+            return name, []
         got = _parse_feed(raw, name, f'feed:{name}', cfg, base=base,
                           default_tags=(topic,) if topic else ())[:limit]
-        out.extend(got)
         print(f'[info] 订阅源 {name} 解析 {len(got)} 条', file=sys.stderr)
+        return name, got
+
+    out: list[dict] = []
+    # 默认源已有 20 多路；逐路 20s 超时最坏会拖到数分钟，这里并行抓，
+    # 顺序仍按配置（结果收集后按 queued 顺序拼接），日志顺序不重要。
+    with ThreadPoolExecutor(max_workers=min(8, max(1, len(queued)))) as pool:
+        for _name, got in pool.map(load, queued):
+            out.extend(got)
     return out
 
 

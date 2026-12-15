@@ -145,3 +145,12 @@ https://static.frankfurtlin.top/apps/pocket/apk/dsh-pocket-1.7.2-39-arm64.apk
 - **手机桥暂不启用**（用户 2026-11-22 决定）。服务端 `dsh-pocket-bridge` 仍在跑，随时可开。
 - 后台耗电未测：桥不用了就没有 WSS 常驻负担；若以后再开，按「客户端不 ping + SSH keepalive 45s + 服务端心跳 60s」观察。
 - `dshgo` 这个 URL scheme 与 `.dshgo` 分享文件扩展名仍是旧名（改会破坏已有分享链接与文件，需要单独决策）。
+
+## 默认订阅源（2026-12-15 扩充）
+
+从 GitHub [fuxiaoai/tidings-rss](https://github.com/fuxiaoai/tidings-rss) 的 Top 200
+（2026-12-02 校验）和中文 RSS 目录里挑选、并在本机实测可抓取后加入默认 feeds：
+Anthropic News（RSSHub bestblogs）、Simon Willison、GitHub Blog、Cloudflare Blog、
+Stripe Blog、36氪、IT之家、InfoQ 中文、爱范儿、张鑫旭、阮一峰、Krebs on Security、
+腾讯玄武实验室。都在 App「设置 → 订阅源」里，可单独关闭。
+`from_config_feeds` 改为并发抓取（每轮 20 路约 6 秒），单源失败只 warn。

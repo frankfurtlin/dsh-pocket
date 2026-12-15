@@ -95,7 +95,20 @@
     "量子位": "media",
     "少数派": "media",
     "知乎热榜": "media",
-    "知乎日报": "media"
+    "知乎日报": "media",
+    "Simon Willison": "media",
+    "GitHub Blog": "media",
+    "Cloudflare Blog": "media",
+    "Stripe Blog": "media",
+    "36氪": "media",
+    "IT之家": "media",
+    "InfoQ 中文": "media",
+    "爱范儿": "media",
+    "张鑫旭": "media",
+    "阮一峰": "media",
+    "Krebs on Security": "media",
+    "腾讯玄武实验室": "media",
+    "Anthropic News": "media"
   },
   "source_kind_prefixes": {
     "_note": "按前缀兜底：新出现的 X 账号 / 公众号自动归到 social，不必逐个列；单源上限也按这些前缀归组（X： 整个频道算一个源）。",
@@ -351,6 +364,84 @@
       "base": 5,
       "topic": "社会与热点",
       "max": 20
+    },
+    {
+      "name": "Anthropic News",
+      "url": "https://rsshub.bestblogs.dev/anthropic/news",
+      "topic": "AI 工程",
+      "max": 10
+    },
+    {
+      "name": "Simon Willison",
+      "url": "https://simonwillison.net/atom/everything/",
+      "topic": "AI 工程",
+      "max": 10
+    },
+    {
+      "name": "GitHub Blog",
+      "url": "https://github.blog/feed/",
+      "topic": "开源与工具",
+      "max": 10
+    },
+    {
+      "name": "Cloudflare Blog",
+      "url": "https://blog.cloudflare.com/rss",
+      "topic": "开源与工具",
+      "max": 10
+    },
+    {
+      "name": "Stripe Blog",
+      "url": "https://stripe.com/blog/feed.rss",
+      "topic": "开源与工具",
+      "max": 8
+    },
+    {
+      "name": "36氪",
+      "url": "https://www.36kr.com/feed",
+      "topic": "社会与热点",
+      "max": 10
+    },
+    {
+      "name": "IT之家",
+      "url": "https://www.ithome.com/rss/",
+      "topic": "端侧与硬件",
+      "max": 10
+    },
+    {
+      "name": "InfoQ 中文",
+      "url": "https://www.infoq.cn/feed",
+      "topic": "AI 工程",
+      "max": 10
+    },
+    {
+      "name": "爱范儿",
+      "url": "https://www.ifanr.com/feed",
+      "topic": "产品与新发布",
+      "max": 10
+    },
+    {
+      "name": "张鑫旭",
+      "url": "http://www.zhangxinxu.com/wordpress/?feed=rss2",
+      "topic": "前端体验",
+      "max": 10
+    },
+    {
+      "name": "阮一峰",
+      "url": "https://www.ruanyifeng.com/blog/atom.xml",
+      "topic": "开源与工具",
+      "max": 10
+    },
+    {
+      "name": "Krebs on Security",
+      "url": "https://krebsonsecurity.com/feed/",
+      "topic": "安全与合规",
+      "max": 8
+    },
+    {
+      "name": "腾讯玄武实验室",
+      "url": "https://wechat2rss.xlab.app/feed/923c0e2f33b6d39c8a826a90f185725f0edb10e8.xml",
+      "topic": "安全与合规",
+      "max": 10
     }
   ]
 }
