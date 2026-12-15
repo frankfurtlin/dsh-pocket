@@ -4988,7 +4988,13 @@ class L10nZh extends L10n {
   String get digestPushTitle => '兴趣推送';
 
   @override
-  String get digestPushSubtitle => '每小时按你的兴趣方向挑一批，有新内容才提醒';
+  String get digestTierP0 => '突发';
+
+  @override
+  String get digestTierP1 => '重要';
+
+  @override
+  String get digestPushSubtitle => '突发立即提醒；每天 08:00 / 18:00 一条摘要';
 
   @override
   String get digestError => '这次没拉到新内容，稍后再试；已有的还是能看。';
@@ -7630,7 +7636,7 @@ class L10nZh extends L10n {
   String get helpDigestTitle => '消息与兴趣推送';
 
   @override
-  String get helpDigestBody => '「消息」tab 是兴趣推送：服务端每小时按你的方向挑一批，有新内容才推。点一下卡片就算已读，不用读原文；阅读回执会帮下一轮排序。';
+  String get helpDigestBody => '「消息」tab 是兴趣推送：服务端每小时按你的方向挑内容，只有突发（P0）会立即提醒，其余安静进列表；每天 08:00 / 18:00 发一条今日摘要。点一下卡片就算已读。';
 
   @override
   String get helpPluginsTitle => '插件';

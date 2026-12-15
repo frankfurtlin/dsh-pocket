@@ -5326,7 +5326,13 @@ class L10nEn extends L10n {
   String get digestPushTitle => 'Interest push';
 
   @override
-  String get digestPushSubtitle => 'Every hour, and only when there is something new';
+  String get digestTierP0 => 'Breaking';
+
+  @override
+  String get digestTierP1 => 'Important';
+
+  @override
+  String get digestPushSubtitle => 'Breaking alerts immediately; one summary at 08:00 and 18:00';
 
   @override
   String get digestError => 'Couldn\'t fetch new items this time; what\'s cached is still here.';
@@ -8090,7 +8096,7 @@ class L10nEn extends L10n {
 
   @override
   String get helpDigestBody =>
-      'The Messages tab is interest push: the server picks a batch for your directions every hour and only pushes when there is something new. Tapping a card marks it read; read receipts shape the next ranking.';
+      'The Messages tab is interest push: the server picks new items for your directions every hour. Only breaking items (P0) notify immediately; the rest land quietly in the list, plus one daily summary at 08:00 and 18:00. Tapping a card marks it read.';
 
   @override
   String get helpPluginsTitle => 'Plugins';

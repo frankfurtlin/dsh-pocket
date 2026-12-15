@@ -21,7 +21,9 @@ import top.frankfurtlin.dshfusion.MainActivity
 import java.util.concurrent.TimeUnit
 
 /**
- * 兴趣推送：后台每 6 小时拉一次服务端的 digest.json，有没看过的条目就发一条本地通知。
+ * 兴趣推送：后台拉服务端的 digest.json 与 summary.json。默认策略（2026-12-15）：
+ * 只有 P0（突发）立即通知；其余只进列表。每天 08:00 / 18:00 的 summary 弹一条
+ * 「今日摘要」。不再「有新批次就弹」。
  *
  * 为什么在 Kotlin 侧做：
  * - Flutter 的后台 isolate 要额外跑引擎，而这些活的全部内容就是"GET 一个 JSON + 发通知"；
@@ -40,9 +42,11 @@ object DigestSync {
     private const val KEY_ENABLED = "enabled"
     private const val KEY_CACHE = "cache"
     private const val KEY_SEEN = "seen"
+    private const val KEY_SUMMARY = "summary_id"
     private const val CHANNEL = "dsh-pocket-digest"
     private const val WORK = "pocket-digest"
     private const val NOTIFY_ID = 7301
+    private const val NOTIFY_ID_SUMMARY = 7302
 
     /** 兴趣推送（消息 tab 的 DigestPage）在 `dshgo://open/<id>` 里的 id 与整条链接。 */
     internal const val PAGE_ID = "digest"
@@ -74,7 +78,8 @@ object DigestSync {
             cancel(context)
             return
         }
-        val request = PeriodicWorkRequestBuilder<DigestWorker>(1, TimeUnit.HOURS)
+        // 30 分钟：摘要 08:15 / 18:15 才生成，一小时一次容易拖到下一个整点才弹。
+        val request = PeriodicWorkRequestBuilder<DigestWorker>(30, TimeUnit.MINUTES)
             .setConstraints(
                 Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build(),
             )
@@ -94,20 +99,7 @@ object DigestSync {
         val target = url(context)
         if (target.isBlank()) return 0
 
-        val body = try {
-            val client = OkHttpClient.Builder()
-                .connectTimeout(15, TimeUnit.SECONDS)
-                .readTimeout(20, TimeUnit.SECONDS)
-                .build()
-            client.newCall(
-                Request.Builder().url(target).header("User-Agent", "dsh-pocket/1.0").build(),
-            ).execute().use { response ->
-                if (!response.isSuccessful) return 0
-                response.body?.string().orEmpty()
-            }
-        } catch (_: Exception) {
-            return 0                                   // 网络问题：静默跳过，下次再来
-        }
+        val body = httpGet(target) ?: return 0          // 网络问题：静默跳过，下次再来
         if (body.isBlank()) return 0
 
         val items = try {
@@ -124,12 +116,38 @@ object DigestSync {
             val id = item.optString("id")
             if (id.isNotEmpty() && id !in known) fresh += item
         }
-        if (fresh.isEmpty()) return 0
+        if (fresh.isEmpty()) {
+            if (notify) notifySummary(context, target)
+            return 0
+        }
 
         val updated = known + fresh.mapNotNull { it.optString("id").takeIf { id -> id.isNotEmpty() } }
         prefs(context).edit().putStringSet(KEY_SEEN, updated).apply()
-        if (notify) post(context, fresh)
+        if (notify) {
+            // 默认策略 A：P0 突发立即弹；其它内容只进列表。
+            val alarming = fresh.filter { it.optString("tier") == "P0" }
+            if (alarming.isNotEmpty()) postP0(context, alarming)
+            notifySummary(context, target)
+        }
         return fresh.size
+    }
+
+    /** 同步 GET 一个 URL；失败返回 null。 */
+    private fun httpGet(url: String): String? {
+        return try {
+            val client = OkHttpClient.Builder()
+                .connectTimeout(15, TimeUnit.SECONDS)
+                .readTimeout(20, TimeUnit.SECONDS)
+                .build()
+            client.newCall(
+                Request.Builder().url(url).header("User-Agent", "dsh-pocket/1.0").build(),
+            ).execute().use { response ->
+                if (!response.isSuccessful) return null
+                response.body?.string().orEmpty()
+            }
+        } catch (_: Exception) {
+            null
+        }
     }
 
     /** 把当前缓存的条目全部标记为已提示（打开页面时调用，避免后又弹一次）。 */
@@ -148,41 +166,89 @@ object DigestSync {
         prefs(context).edit().putStringSet(KEY_SEEN, ids).apply()
     }
 
-    private fun post(context: Context, fresh: List<JSONObject>) {
-        ensureChannel(context)
-        val first = fresh.first()
-        val title = first.optString("title")
-        val more = fresh.size - 1
-        val text = if (more > 0) "$title 等 $more 条" else first.optString("summary")
-
-        // 兴趣推送的页面链接（ACTION_VIEW + dshgo://open/digest）：LinksPlugin 把
-        // 它交给 Flutter，LinkHost 切到消息 tab。只带一个 extra 没人读，点了就是
-        // 回到上一次停留的页面 —— 内容看起来哪都没有。
-        val intent = Intent(context, MainActivity::class.java).apply {
-            action = Intent.ACTION_VIEW
-            data = Uri.parse(TAP_URI)
-            addFlags(
-                Intent.FLAG_ACTIVITY_NEW_TASK or
-                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
-                    Intent.FLAG_ACTIVITY_SINGLE_TOP,
-            )
+    /** 08:00 / 18:00 的每日摘要：summary.json 的 id 变了才弹一次。 */
+    private fun notifySummary(context: Context, digestUrl: String) {
+        val base = digestUrl.substringBeforeLast('/')
+        val summaryUrl = if (base.isEmpty() || base == digestUrl) return else "$base/summary.json"
+        val body = httpGet(summaryUrl) ?: return
+        val id: String
+        val items: JSONArray
+        try {
+            val json = JSONObject(body)
+            id = json.optString("id")
+            items = json.optJSONArray("items") ?: return
+        } catch (_: Exception) {
+            return
         }
+        if (id.isEmpty() || items.length() == 0) return
+        if (prefs(context).getString(KEY_SUMMARY, null) == id) return
+        prefs(context).edit().putString(KEY_SUMMARY, id).apply()
+
+        val lines = mutableListOf<String>()
+        for (i in 0 until minOf(items.length(), 8)) {
+            val item = items.optJSONObject(i) ?: continue
+            val tier = item.optString("tier")
+            val mark = when (tier) {
+                "P0" -> "【突发】"
+                "P1" -> "【重要】"
+                else -> ""
+            }
+            lines += "· $mark" + item.optString("title")
+        }
+        val title = "今日摘要 · ${items.length()} 条"
+        val intent = tapIntent(context)
         val pending = PendingIntent.getActivity(
-            context, NOTIFY_ID, intent,
+            context, NOTIFY_ID_SUMMARY, intent,
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        val big = fresh.joinToString("\n") { "· " + it.optString("title") }
         val notification = Notification.Builder(context, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
-            .setContentTitle("为你挑了 ${fresh.size} 条")
-            .setContentText(text.take(120))
-            .setStyle(Notification.BigTextStyle().bigText(big))
+            .setContentTitle(title)
+            .setContentText(lines.firstOrNull()?.take(120) ?: "今天的兴趣摘要")
+            .setStyle(Notification.BigTextStyle().bigText(lines.joinToString("\n")))
             .setAutoCancel(true)
             .setContentIntent(pending)
             .build()
+        post(context, NOTIFY_ID_SUMMARY, notification)
+    }
+
+    /** P0 突发：只在这里打断，正文带「为什么重要」。 */
+    private fun postP0(context: Context, items: List<JSONObject>) {
+        val first = items.first()
+        val title = first.optString("title")
+        val why = first.optJSONArray("why")
+        val whyText = if (why != null && why.length() > 0) why.optString(0) else first.optString("summary")
+        val lines = items.take(3).map { "· " + it.optString("title") }
+        val pending = PendingIntent.getActivity(
+            context, NOTIFY_ID, tapIntent(context),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val notification = Notification.Builder(context, CHANNEL)
+            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setContentTitle("突发 · ${title.take(40)}")
+            .setContentText(whyText.take(120))
+            .setStyle(Notification.BigTextStyle().bigText(lines.joinToString("\n")))
+            .setAutoCancel(true)
+            .setContentIntent(pending)
+            .build()
+        post(context, NOTIFY_ID, notification)
+    }
+
+    private fun tapIntent(context: Context): Intent = Intent(context, MainActivity::class.java).apply {
+        action = Intent.ACTION_VIEW
+        data = Uri.parse(TAP_URI)
+        addFlags(
+            Intent.FLAG_ACTIVITY_NEW_TASK or
+                Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                Intent.FLAG_ACTIVITY_SINGLE_TOP,
+        )
+    }
+
+    private fun post(context: Context, id: Int, notification: Notification) {
+        ensureChannel(context)
         try {
             (context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager)
-                ?.notify(NOTIFY_ID, notification)
+                ?.notify(id, notification)
         } catch (_: SecurityException) {
             // 没有通知权限：不打扰用户，页面里仍能看到内容
         }

@@ -1314,6 +1314,43 @@ def from_config_feeds(cfg: dict) -> list[dict]:
     return out
 
 
+# ── 来源 2d：知乎日报（公开 API，免登录）──────────────────────────────────────
+# 知乎热榜走 RSSHub 的 /zhihu/hot（在 interests.json 的 feeds 里）；知乎日报的
+# 官方接口是公开 JSON，直接抓，不需要 key。默认方向「社会与热点」，基础分 4。
+def from_zhihu_daily(cfg: dict) -> list[dict]:
+    raw = fetch('https://news-at.zhihu.com/api/4/news/latest', timeout=20)
+    if not raw:
+        return []
+    try:
+        data = json.loads(raw)
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        return []
+    stories = data.get('stories') if isinstance(data, dict) else None
+    if not isinstance(stories, list):
+        return []
+    day = str(data.get('date') or '')
+    stamp = ''
+    if len(day) == 8 and day.isdigit():
+        stamp = f'{day[:4]}-{day[4:6]}-{day[6:8]}T08:00:00+08:00'
+    out: list[dict] = []
+    for story in stories[:10]:
+        if not isinstance(story, dict):
+            continue
+        story_id = story.get('id')
+        url = str(story.get('share_url') or story.get('url') or '').strip()
+        title = str(story.get('title') or '').strip()
+        if story_id is None or not title or not url.startswith('http'):
+            continue
+        hint = str(story.get('hint') or '').strip()
+        item = _feed_entry(title, url, stamp or now().isoformat(), hint, '知乎日报',
+                           f'zhihu-daily:{story_id}', cfg, base=4,
+                           default_tags=('社会与热点',))
+        if item:
+            out.append(item)
+    print(f'[info] 知乎日报 解析 {len(out)} 条', file=sys.stderr)
+    return out
+
+
 # ── 来源 3：既有日报管线（只指过去，不重算行情）──────────────────────────────
 def _market_roots() -> list[str]:
     """市场报告根目录：POCKET_MARKET_REPORTS（冒号分隔）优先，否则用默认四个。"""
@@ -2063,6 +2100,34 @@ def publish_decision(items: list[dict], state: dict, now_dt: datetime | None = N
     return False, f'再等一等（{len(items)} 条，距上次 {gap:.1f}h）'
 
 
+# ── 重要度分层（2026-12-15）────────────────────────────────────────────────────
+# 用户：推送一会儿就一堆、分不出重点。P0 每次最多一条（非榜单、高分、且多源
+# 都在报或排名很高），只给「突发」；P1 只进每日摘要；P2/P3 只进列表不打扰。
+TIER_ORDER = {'P0': 0, 'P1': 1, 'P2': 2, 'P3': 3}
+
+
+def assign_tiers(items: list[dict], cfg: dict | None = None) -> None:
+    ambient = {'GitHub Trending', 'Product Hunt', 'Hacker News'}
+    eligible = [
+        it for it in items
+        if str(it.get('source') or '') not in ambient
+        and float(it.get('score') or 0) >= 9.0
+        and (it.get('alsoIn') or float(it.get('rank') or 0) >= 0.85)
+    ]
+    p0 = max(eligible, key=lambda it: float(it.get('score') or 0)) if eligible else None
+    for it in items:
+        rank = float(it.get('rank') or 0)
+        score = float(it.get('score') or 0)
+        if it is p0:
+            it['tier'] = 'P0'
+        elif rank >= 0.6 or score >= 6:
+            it['tier'] = 'P1'
+        elif rank >= 0.35:
+            it['tier'] = 'P2'
+        else:
+            it['tier'] = 'P3'
+
+
 def slim_item(item: dict) -> dict:
     """落进 state['pending'] 的版本：去掉只给本轮排序用的临时字段，保留 App 渲染所需。"""
     drop = {k for k in item if str(k).startswith('_')}
@@ -2367,7 +2432,8 @@ def evaluate_history(limit: int = 6, cfg: dict | None = None) -> int:
 
 INGESTORS = (('AI HOT', from_aihot), ('GitHub Trending', from_github_trending),
               ('Product Hunt', from_producthunt), ('Hacker News', from_hackernews),
-              ('订阅源', from_config_feeds), ('arXiv', from_arxiv), ('市场报告', from_market))
+              ('订阅源', from_config_feeds), ('知乎日报', from_zhihu_daily),
+              ('arXiv', from_arxiv), ('市场报告', from_market))
 
 
 def collect_items(cfg: dict, ingestors=None) -> tuple[list[dict], list[dict]]:
@@ -2411,8 +2477,8 @@ def _print_preview(items: list[dict]) -> None:
     是 rankParts 里三个归一化到 0..1 的分量，rank 是它们按权重的加权和。
     相关性后面带 * 表示这一条的 rank 里按 arxiv_relevance_discount 折过（score 本身没改）。
     """
-    print(' # | section | 源 | 相关性 | rel/src/fresh     | rank  | 方向 | 标题')
-    print('---+---------+----+--------+-------------------+-------+------+-----')
+    print(' # | section | 源 | 相关性 | rel/src/fresh     | rank  | 档 | 方向 | 标题')
+    print('---+---------+----+--------+-------------------+-------+----+------+-----')
     for idx, it in enumerate(items, 1):
         mark = '*' if _is_arxiv(it) else ' '
         source = str(it.get('source') or '-')
@@ -2423,7 +2489,7 @@ def _print_preview(items: list[dict]) -> None:
                      f"{float(parts.get('freshness') or 0):.2f}")
         print(f"{idx:>2} | {it.get('section') or '-':^7} | {source[:26]:26} | "
               f"{float(it.get('score') or 0):>5.1f}{mark} | {part_text:17} | "
-              f"{float(it.get('rank') or 0.0):>5.2f} | "
+              f"{float(it.get('rank') or 0.0):>5.2f} | {str(it.get('tier') or '-'):>2} | "
               f"{topic} | {str(it.get('title') or '')[:56]}")
 
 
@@ -3903,6 +3969,7 @@ def main(argv: list[str] | None = None) -> int:
     combined = merge_pending(pending, picked, max_items)
     baseline = combined
     combined = diversify_slate(combined, unique, cfg)
+    assign_tiers(combined, cfg)
     if args.evaluate:
         _print_metrics('baseline', baseline, cfg)
         _print_metrics('mmr', combined, cfg)
@@ -5193,6 +5260,7 @@ def main(argv: list[str] | None = None) -> int:
     combined = merge_pending(pending, picked, max_items)
     baseline = combined
     combined = diversify_slate(combined, unique, cfg)
+    assign_tiers(combined, cfg)
     if args.evaluate:
         _print_metrics('baseline', baseline, cfg)
         _print_metrics('mmr', combined, cfg)

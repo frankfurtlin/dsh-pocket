@@ -22,6 +22,30 @@ import '../ui/theme/theme.dart';
 import 'digest_api.dart';
 import 'digest_reader_page.dart';
 
+class _TierBadge extends StatelessWidget {
+  const _TierBadge({required this.tier});
+
+  final String tier;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isP0 = tier == 'P0';
+    final color = isP0 ? theme.colorScheme.error : DshColors.of(context).warning;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(4),
+      ),
+      child: Text(
+        isP0 ? context.l10n.digestTierP0 : context.l10n.digestTierP1,
+        style: theme.textTheme.labelSmall?.copyWith(color: color, fontWeight: FontWeight.w600, height: 1.2),
+      ),
+    );
+  }
+}
+
 class DigestTile extends StatelessWidget {
   const DigestTile({super.key, required this.item, this.onOpen, this.onSeen, this.read = false});
 
@@ -82,6 +106,11 @@ class DigestTile extends StatelessWidget {
                           shape: BoxShape.circle,
                         ),
                       ),
+                    ),
+                  if (item.tier == 'P0' || item.tier == 'P1')
+                    Padding(
+                      padding: const EdgeInsets.only(top: 1, right: 6),
+                      child: _TierBadge(tier: item.tier),
                     ),
                   Expanded(
                     child: Text(

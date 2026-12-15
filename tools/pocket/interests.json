@@ -93,7 +93,9 @@
     "Ars Technica": "media",
     "OpenAI News": "official",
     "量子位": "media",
-    "少数派": "media"
+    "少数派": "media",
+    "知乎热榜": "media",
+    "知乎日报": "media"
   },
   "source_kind_prefixes": {
     "_note": "按前缀兜底：新出现的 X 账号 / 公众号自动归到 social，不必逐个列；单源上限也按这些前缀归组（X： 整个频道算一个源）。",
@@ -274,6 +276,30 @@
         "招聘",
         "hiring"
       ]
+    },
+    {
+      "id": "society",
+      "label": "社会与热点",
+      "weight": 1,
+      "keywords": [
+        "如何看待",
+        "如何评价",
+        "为什么",
+        "回应",
+        "通报",
+        "调查",
+        "政策",
+        "官方",
+        "法院",
+        "教育",
+        "医疗",
+        "企业",
+        "城市",
+        "文化",
+        "历史",
+        "科学",
+        "社会"
+      ]
     }
   ],
   "diversity": {
@@ -318,6 +344,13 @@
       "url": "https://sspai.com/feed",
       "base": 5,
       "topic": "产品与新发布"
+    },
+    {
+      "name": "知乎热榜",
+      "url": "https://rsshub.rssforever.com/zhihu/hot",
+      "base": 5,
+      "topic": "社会与热点",
+      "max": 20
     }
   ]
 }

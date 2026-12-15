@@ -9230,10 +9230,22 @@ abstract class L10n {
   /// **'兴趣推送'**
   String get digestPushTitle;
 
+  /// No description provided for @digestTierP0.
+  ///
+  /// In zh, this message translates to:
+  /// **'突发'**
+  String get digestTierP0;
+
+  /// No description provided for @digestTierP1.
+  ///
+  /// In zh, this message translates to:
+  /// **'重要'**
+  String get digestTierP1;
+
   /// No description provided for @digestPushSubtitle.
   ///
   /// In zh, this message translates to:
-  /// **'每小时按你的兴趣方向挑一批，有新内容才提醒'**
+  /// **'突发立即提醒；每天 08:00 / 18:00 一条摘要'**
   String get digestPushSubtitle;
 
   /// No description provided for @digestError.
@@ -14045,7 +14057,7 @@ abstract class L10n {
   /// No description provided for @helpDigestBody.
   ///
   /// In zh, this message translates to:
-  /// **'「消息」tab 是兴趣推送：服务端每小时按你的方向挑一批，有新内容才推。点一下卡片就算已读，不用读原文；阅读回执会帮下一轮排序。'**
+  /// **'「消息」tab 是兴趣推送：服务端每小时按你的方向挑内容，只有突发（P0）会立即提醒，其余安静进列表；每天 08:00 / 18:00 发一条今日摘要。点一下卡片就算已读。'**
   String get helpDigestBody;
 
   /// No description provided for @helpPluginsTitle.

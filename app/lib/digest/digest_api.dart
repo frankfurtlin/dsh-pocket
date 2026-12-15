@@ -155,6 +155,7 @@ class DigestItem {
     required this.url,
     required this.publishedAt,
     required this.tags,
+    this.tier = '',
     this.aiSummary,
     this.aiDetail,
     this.related = const [],
@@ -167,6 +168,9 @@ class DigestItem {
   final String url;
   final String publishedAt;
   final List<String> tags;
+
+  /// 服务端分的重要度：P0 突发 / P1 重要 / P2 值得看 / P3 背景；旧数据为空。
+  final String tier;
 
   /// 中文 AI 摘要；主机还没生成时是 null（列表与阅读器都退回 [summary]）。
   final DigestAiSummary? aiSummary;
@@ -193,6 +197,7 @@ class DigestItem {
     ];
     return DigestItem(
       id: json['id'] as String? ?? title,
+      tier: (json['tier'] as String? ?? '').trim(),
       title: title,
       summary: (json['summary'] as String? ?? '').trim(),
       source: json['source'] as String? ?? '',
