@@ -45,6 +45,7 @@ class Composer extends StatefulWidget {
     this.busy = false,
     this.stopping = false,
     this.sessionReady = true,
+    this.offlineQueue = false,
     this.accessory,
     this.leading,
     this.tray,
@@ -82,6 +83,10 @@ class Composer extends StatefulWidget {
 
   /// Ordinary send/stop controls require an applied session snapshot.
   final bool sessionReady;
+
+  /// A text draft can be queued while offline; the chat controller sends it
+  /// after the next snapshot (same request id, so the Host dedups).
+  final bool offlineQueue;
   final VoidCallback onSend;
   final VoidCallback onStop;
 
@@ -208,8 +213,11 @@ class _ComposerState extends State<Composer> with SingleTickerProviderStateMixin
   /// The last tray shown: it stays while the tray folds away.
   late Widget? _tray = widget.tray;
 
+  bool get _sendReady => widget.connected && widget.sessionReady;
+
   void _send() {
-    if (!widget.connected || !widget.sessionReady || widget.busy) return;
+    if (!_sendReady && !widget.offlineQueue) return;
+    if (widget.busy) return;
     HapticFeedback.lightImpact();
     widget.onSend();
   }
@@ -241,7 +249,7 @@ class _ComposerState extends State<Composer> with SingleTickerProviderStateMixin
     if (sendEnter && (key == LogicalKeyboardKey.enter || key == LogicalKeyboardKey.numpadEnter)) {
       if (event is KeyRepeatEvent) return KeyEventResult.handled;
       final draft = widget.controller.text.trim().isNotEmpty || widget.hasAttachments || widget.sendWhenEmpty;
-      if (draft && widget.connected && !widget.busy) _send();
+      if (draft && (_sendReady || widget.offlineQueue) && !widget.busy) _send();
       return KeyEventResult.handled;
     }
     if (event is KeyRepeatEvent) return KeyEventResult.ignored;
@@ -330,11 +338,13 @@ class _ComposerState extends State<Composer> with SingleTickerProviderStateMixin
             final empty = _draftEmpty.value && !widget.hasAttachments;
             final showStop = widget.running && empty;
             final enabled =
-                !widget.busy && widget.connected && widget.sessionReady && (showStop || !empty || widget.sendWhenEmpty);
+                !widget.busy &&
+                ((widget.connected && widget.sessionReady) || widget.offlineQueue) &&
+                (showStop || !empty || widget.sendWhenEmpty);
             final emptySend = empty && widget.sendWhenEmpty && !showStop;
             final waiting = widget.waiting || widget.waitHint != null;
             final hint = !widget.connected
-                ? l10n.chatConnectToSend
+                ? (widget.offlineQueue ? l10n.chatOfflineHint : l10n.chatConnectToSend)
                 : !widget.sessionReady
                 ? l10n.stateChatSynchronizing
                 : widget.waitHint ??

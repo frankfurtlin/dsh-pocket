@@ -669,7 +669,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     if (!stillOurs()) return;
     final chat = ref.read(chatProvider(sessionId).notifier);
     if (!ref.read(chatProvider(sessionId)).controlReady) {
-      if (mode == SendMode.interrupt) return;
+      final queueable = drafts.isEmpty && quote == null && generate == null && typed.trim().isNotEmpty;
+      // 离线/同步中也能发纯文本：控制器先入 outbox 并显示气泡，快照到了再发。
+      if (queueable) {
+        // fall through to composer clear + controller.send
+      } else if (mode == SendMode.interrupt) {
+        return;
+      } else {
       // session/create can finish before its first follow snapshot. Keep
       // the draft visible while waiting; a timeout must not eat the message.
       final wait = Object();
@@ -686,6 +692,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
         }
       } finally {
         if (mounted && identical(_syncWait, wait)) setState(() => _syncWait = null);
+      }
       }
     }
     // Creation/model application can also await while the composer is edited,
@@ -922,14 +929,14 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     final sessionId = ref.read(currentSessionProvider);
     if (sessionId == null) return;
     final client = ref.read(activeConnectionProvider).value?.client;
-    if (client == null) return;
-    final generation = client.mux.generation;
-    final readyNumber = client.mux.lastReadyGenerationNumber;
+    if (client == null && !prompt.offline) return;
+    final generation = client?.mux.generation;
+    final readyNumber = client?.mux.lastReadyGenerationNumber;
     final ok = await ref.read(chatProvider(sessionId).notifier).withdrawQueued(prompt);
     if (!ok ||
         !mounted ||
-        !_sameConnection(client, generation) ||
-        client.mux.lastReadyGenerationNumber != readyNumber) {
+        (client != null &&
+            (!_sameConnection(client, generation) || client.mux.lastReadyGenerationNumber != readyNumber))) {
       return;
     }
     if (_draftKey != sessionId) {
@@ -1467,7 +1474,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
                 running: s.running,
                 stopping: s.stopping,
                 streamLost: s.streamLost,
-                syncing: s.syncing,
+                syncing: s.showSyncing,
                 resyncing: s.resyncing,
                 controlReady: s.controlReady,
                 connection: s.connection,
@@ -1861,7 +1868,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
                                     alignment: Alignment.bottomCenter,
                                     child: connected && sessionId != null
                                         ? _SyncBannerGate(
-                                            active: !(chat?.controlReady ?? true),
+                                            active: (chat?.syncing ?? false) || (chat?.streamLost ?? false),
                                             urgent: chat?.streamLost ?? false,
                                             child: Padding(
                                               padding: const EdgeInsets.only(bottom: 8),
@@ -2032,6 +2039,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
                                     running: chat?.running ?? false,
                                     stopping: chat?.stopping ?? false,
                                     sessionReady: chat?.controlReady ?? true,
+                                    offlineQueue: sessionId != null,
                                     busy: _creating != null || _syncWait != null,
                                     // The header, the tool row and the strip
                                     // already say an approval waits: the hint

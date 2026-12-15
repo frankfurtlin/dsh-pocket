@@ -1166,7 +1166,9 @@ class _ChatListState extends ConsumerState<ChatList> with SingleTickerProviderSt
       return DshUiReplyChip(label: label, pending: true);
     }
     final chat = ref.read(chatProvider(widget.sessionId).notifier);
-    final (label, icon) = switch ((prompt.slot, prompt.mode)) {
+    final (label, icon) = prompt.offline
+        ? (appL10n.chatOfflineQueued, AppIcons.queued)
+        : switch ((prompt.slot, prompt.mode)) {
       // In the inbox with no turn to take it: stopped elsewhere, or before
       // this app looked.
       (_?, _) when !_running => (appL10n.chatUnsent, AppIcons.paused),
@@ -1189,7 +1191,8 @@ class _ChatListState extends ConsumerState<ChatList> with SingleTickerProviderSt
           (_running ? appL10n.chatSendNow : appL10n.commonSend, () => widget.onSendNow!(prompt)),
         if (canAct && _running && prompt.slot == InboxSlot.nextTurn)
           (appL10n.chatSwitchToSteer, () => chat.steerQueued(prompt)),
-        if (canAct && widget.onWithdraw != null) (appL10n.chatWithdraw, () => widget.onWithdraw!(prompt)),
+        if ((canAct || prompt.offline) && widget.onWithdraw != null)
+          (appL10n.chatWithdraw, () => widget.onWithdraw!(prompt)),
       ],
     );
   }

@@ -14,6 +14,7 @@ import '../usage/usage_stats.dart';
 import 'attachments.dart';
 import 'chat_error_text.dart';
 import 'connection_state.dart';
+import 'chat_outbox.dart';
 import 'hosts_state.dart';
 import 'models_state.dart';
 import 'notify_state.dart' show appForegroundProvider;
@@ -100,6 +101,7 @@ class PendingPrompt {
     this.sourceKind = 'user',
     this.sourceForm,
     this.failureSeq,
+    this.offline = false,
   });
 
   final String requestId;
@@ -129,6 +131,9 @@ class PendingPrompt {
   /// A claimed submission ended without an echo or a restored inbox item.
   /// Keep its local bytes editable on older Hosts instead of losing them.
   final int? failureSeq;
+
+  /// Queued while offline / not synchronized; sent automatically after the next snapshot.
+  final bool offline;
   bool get failed => failureSeq != null;
 
   bool get isBackgroundTask => sourceKind == 'tool-jobs';
@@ -155,6 +160,7 @@ class PendingPrompt {
     sourceKind: sourceKind,
     sourceForm: sourceForm,
     failureSeq: failureSeq,
+    offline: offline,
   );
 
   PendingPrompt failedAt(int seq, {String? editedText}) => PendingPrompt(
@@ -167,6 +173,22 @@ class PendingPrompt {
     sourceKind: sourceKind,
     sourceForm: sourceForm,
     failureSeq: seq,
+    offline: offline,
+  );
+
+  PendingPrompt withOffline(bool value) => PendingPrompt(
+    requestId: requestId,
+    text: text,
+    time: time,
+    mode: mode,
+    attachments: attachments,
+    inboxId: inboxId,
+    slot: slot,
+    resendable: resendable,
+    sourceKind: sourceKind,
+    sourceForm: sourceForm,
+    failureSeq: failureSeq,
+    offline: value,
   );
 
   /// Equal prompts publish as equal lists, so the chat keeps its rows (see
@@ -184,6 +206,7 @@ class PendingPrompt {
       other.resendable == resendable &&
       other.sourceKind == sourceKind &&
       other.sourceForm == sourceForm &&
+      other.offline == offline &&
       other.failureSeq == failureSeq;
 
   @override
@@ -311,6 +334,9 @@ class ChatState {
   final bool syncing;
   final bool resyncing;
   bool get controlReady => !syncing && !streamLost;
+
+  /// 已经有内容（缓存/上一份快照）时，同步是后台动作，不再用「正在同步」挡住顶栏。
+  bool get showSyncing => syncing && items.isEmpty;
 
   /// Stop was asked for and the turn has not ended yet.
   final bool stopping;
@@ -562,12 +588,14 @@ class ChatController extends Notifier<ChatState> {
   bool _synchronized = false;
   bool _watchEnded = false;
   Completer<bool> _syncReady = Completer<bool>();
+  Timer? _syncDebounce;
   Future<bool>? _resyncFuture;
   Object? _resyncOwner;
   bool _autoApprove = false;
   Set<String> _autoAnswered = const {};
   HostRef? _approvalHost;
   Object _approvalScope = Object();
+  static const _outbox = ChatOutbox();
   final _commands = CommandLog();
   var _localCommands = 0;
 
@@ -580,6 +608,74 @@ class ChatController extends Notifier<ChatState> {
   Duration? _skew;
 
   DshClient? get _client => ref.read(activeConnectionProvider).value?.client;
+
+  /// Persist queued (offline) prompts for this host+session.
+  Future<void> _saveOutbox() async {
+    final host = ref.read(activeHostProvider);
+    final entries = [
+      for (final p in _pending)
+        if (p.offline)
+          OutboxPrompt(requestId: p.requestId, text: p.text, time: p.time, mode: 'queue'),
+    ];
+    await _outbox.save(host.id, sessionId, entries);
+  }
+
+  Future<void> _loadOutbox() async {
+    final host = ref.read(activeHostProvider);
+    final stored = await _outbox.load(host.id, sessionId);
+    if (!ref.mounted || stored.isEmpty) return;
+    final have = {for (final p in _pending) p.requestId};
+    final restored = [
+      for (final entry in stored)
+        if (!have.contains(entry.requestId))
+          PendingPrompt(
+            requestId: entry.requestId,
+            text: entry.text,
+            time: entry.time,
+            mode: SendMode.queue,
+            offline: true,
+          ),
+    ];
+    if (restored.isEmpty) return;
+    _pending = List.unmodifiable([..._pending, ...restored]);
+    state = state.copyWith(pending: _placePending());
+    if (_canControl) unawaited(_flushOutbox());
+  }
+
+  /// After a snapshot lands, send whatever waited in the outbox, in order.
+  Future<void> _flushOutbox() async {
+    final client = _client;
+    if (client == null || !_canControl) return;
+    final queued = _pending.where((p) => p.offline).toList();
+    if (queued.isEmpty) return;
+    for (final prompt in queued) {
+      if (!_canControl || !identical(client, _client)) return;
+      final operation = _ChatOperation(ref, client, _syncScope);
+      try {
+        await _deliver(
+          operation,
+          prompt.text,
+          const [],
+          (receipts: const <String>[], paths: const <String>[]),
+          requestId: prompt.requestId,
+          mode: PromptMode.queue,
+        );
+        if (!_currentOperation(operation)) return;
+        _pending = List.unmodifiable([
+          for (final p in _pending) p.requestId == prompt.requestId ? p.withOffline(false) : p,
+        ]);
+        state = state.copyWith(pending: _placePending());
+        unawaited(_saveOutbox());
+        _sent();
+      } catch (e) {
+        if (!_currentOperation(operation)) return;
+        if (_pending.any((p) => p.requestId == prompt.requestId && !p.failed)) {
+          // Keep it queued: the next snapshot/reconnect tries again.
+          return;
+        }
+      }
+    }
+  }
 
   bool get _canControl =>
       _synchronized && (_followEpoch?.isCurrent ?? true) && identical(_snapshotGeneration, _client?.mux.generation);
@@ -673,6 +769,7 @@ class ChatController extends Notifier<ChatState> {
     ref.onCancel(releaseLater);
     ref.onResume(() => release?.cancel());
     _cache ??= ref.read(transcriptCacheProvider);
+    unawaited(_loadOutbox());
     final client = ref.watch(activeConnectionProvider.select((c) => c.value?.client));
     ref.onDispose(() {
       // Invalidation runs before a lazy rebuild replaces the still-mounted Ref.
@@ -684,7 +781,7 @@ class ChatController extends Notifier<ChatState> {
       _flush?.cancel();
       _flush = null;
       _stopTimeout?.cancel();
-      _awayTimer?.cancel();
+      _syncDebounce?.cancel();
       // Leaving the screen keeps the last transcript for the next visit.
       _saveCache();
       ref.read(wakeLockPolicyProvider).forget(sessionId);
@@ -703,7 +800,11 @@ class ChatController extends Notifier<ChatState> {
     final buildOwner = ref;
     _states = client.mux.states.listen((connection) {
       if (!buildOwner.mounted || !identical(client, _client)) return;
-      if (connection != DshConnectionState.connected) _markSyncing();
+      if (connection != DshConnectionState.connected) {
+        _markSyncingSoon();
+      } else {
+        _cancelSyncingSoon();
+      }
       final stopping = _stoppingOperation;
       if (stopping != null && !_currentOperation(stopping)) _endStopping();
       if (connection == DshConnectionState.connected && _watchEnded) {
@@ -713,41 +814,9 @@ class ChatController extends Notifier<ChatState> {
     return _retained(loading: _transcript.items.isEmpty);
   }
 
-  /// How long the app may be out of sight before a running conversation on a
-  /// remote host stops streaming tokens ([_quiet]).
-  static const quietAfter = Duration(seconds: 30);
-  Timer? _awayTimer;
-  bool _awayLong = false;
-
-  /// Remote hosts relay every streamed token as a frame of its own. While
-  /// the app has been out of sight for [quietAfter], a running conversation
-  /// follows without them (durable events, approvals and turn ends still
-  /// arrive); back on screen it takes them up again from a fresh snapshot.
-  bool _quiet = false;
-
   void _onScreen(bool onScreen, {bool building = false}) {
-    _awayTimer?.cancel();
-    _awayLong = false;
-    if (!onScreen) {
-      _awayTimer = Timer(quietAfter, () {
-        _awayLong = true;
-        _quietIfRunning();
-      });
-    } else if (_quiet) {
-      _quiet = false;
-      if (!building) _relisten();
-    }
-  }
-
-  void _quietIfRunning() {
-    if (!_awayLong || _quiet || !ref.mounted || !_transcript.running) return;
-    _quiet = true;
-    _relisten();
-  }
-
-  void _relisten() {
-    final client = _client;
-    if (client != null) _listen(client, ref.read(runPulseProvider(sessionId)));
+    // 切后台不再主动重开 follow：重开就要等一份新快照，手机端「正在同步」
+    // 大半来自这里。连接真断了才由 mux 自己重连。
   }
 
   /// The loaded conversation without its live parts (running, approvals,
@@ -770,7 +839,25 @@ class ChatController extends Notifier<ChatState> {
     clockSkew: _skew ?? Duration.zero,
   );
 
+  /// 短断线不闪「正在同步」：1.5 秒内重连成功就当作没断过。
+  void _markSyncingSoon() {
+    if (_syncDebounce != null) return;
+    _syncDebounce = Timer(const Duration(milliseconds: 1500), () {
+      _syncDebounce = null;
+      if (!ref.mounted) return;
+      final client = _client;
+      if (client != null && client.mux.state == DshConnectionState.connected) return;
+      _markSyncing();
+    });
+  }
+
+  void _cancelSyncingSoon() {
+    _syncDebounce?.cancel();
+    _syncDebounce = null;
+  }
+
   void _markSyncing({SessionFollowEpoch? epoch, bool building = false}) {
+    _cancelSyncingSoon();
     _followEpoch?.retire();
     _followEpoch = epoch;
     _syncScope = Object();
@@ -980,7 +1067,7 @@ class ChatController extends Notifier<ChatState> {
         .watch(
           sessionId,
           options: WatchOptions(
-            assistantStream: !_quiet,
+            assistantStream: true,
             includeSyncEvents: true,
             activate: true,
             turnWindow: firstScreenTurnWindow,
@@ -1003,7 +1090,7 @@ class ChatController extends Notifier<ChatState> {
               return;
             }
             if (event is ConnectionStateEvent && event.state != DshConnectionState.connected) {
-              _markSyncing();
+              _markSyncingSoon();
             }
             if (event is SessionSnapshotEvent) {
               if (!identical(event.followEpoch, _followEpoch) || !(event.followEpoch?.isCurrent ?? true)) return;
@@ -1037,7 +1124,6 @@ class ChatController extends Notifier<ChatState> {
             if (event is SessionSnapshotEvent) {
               PerfTrace.note('chat_apply', applyWatch.elapsedMilliseconds, {'records': event.events.length});
             }
-            if (_awayLong && !_quiet && _transcript.running) scheduleMicrotask(_quietIfRunning);
             if (reconcile) {
               final removed = before.difference(_inboxIds());
               if (event is InboxSplicedEvent && !event.canceled) {
@@ -1092,6 +1178,7 @@ class ChatController extends Notifier<ChatState> {
               _lookupKey = null;
               _snapshotGeneration = client.mux.generation;
               _synchronized = true;
+              _cancelSyncingSoon();
               // One publication: no ready state containing the old inbox.
               final publishWatch = Stopwatch()..start();
               _publish(freshSnapshot: true);
@@ -1099,6 +1186,7 @@ class ChatController extends Notifier<ChatState> {
                   {'items': state.items.length});
               if (!_syncReady.isCompleted) _syncReady.complete(true);
               _activateInteraction();
+              unawaited(_flushOutbox());
               _scheduleCacheSave();
               ref.read(resourceProbeProvider).sample('open', foreground: true);
               _compactTranscript();
@@ -1494,7 +1582,10 @@ class ChatController extends Notifier<ChatState> {
     };
     if (echoed.isEmpty) return;
     final rest = _pending.where((p) => !echoed.contains(p.requestId)).toList();
-    if (rest.length != _pending.length) _pending = List.unmodifiable(rest);
+    if (rest.length != _pending.length) {
+      _pending = List.unmodifiable(rest);
+      unawaited(_saveOutbox());
+    }
   }
 
   /// Sends [text] with [attachments]; resolves to `false` when it could not be
@@ -1521,11 +1612,26 @@ class ChatController extends Notifier<ChatState> {
   }) async {
     final client = _client;
     final trimmed = text.trim();
-    if (client == null || (trimmed.isEmpty && attachments.isEmpty)) {
-      return false;
-    }
+    if (trimmed.isEmpty && attachments.isEmpty) return false;
     final body = verbatim ? text : trimmed;
-    if (!_canControl && (mode == SendMode.interrupt || !await waitForSync())) return false;
+    final reachable = client != null && client.mux.state == DshConnectionState.connected;
+    if (!reachable || !_canControl) {
+      // Offline / still syncing: plain text goes into the outbox and shows at
+      // once; attachments need the Host, so they still fail as before.
+      if (attachments.isNotEmpty || !ref.mounted) return false;
+      final requestId = _requestId();
+      final queued = PendingPrompt(
+        requestId: requestId,
+        text: body,
+        time: DateTime.now(),
+        mode: SendMode.queue,
+        offline: true,
+      );
+      _pending = List.unmodifiable([..._pending, queued]);
+      state = state.copyWith(pending: _placePending(), clearError: true, clearNotice: true);
+      unawaited(_saveOutbox());
+      return true;
+    }
     if (!ref.mounted || !identical(client, _client) || !_canControl) return false;
     final operation = _ChatOperation(ref, client, _syncScope);
     final content = _contentKey(body, attachments);
@@ -2057,6 +2163,12 @@ class ChatController extends Notifier<ChatState> {
   Future<bool> withdrawQueued(PendingPrompt prompt) async {
     final id = prompt.inboxId;
     final client = _client;
+    if (prompt.offline && id == null) {
+      _pending = List.unmodifiable(_pending.where((p) => p.requestId != prompt.requestId));
+      state = state.copyWith(pending: _placePending());
+      unawaited(_saveOutbox());
+      return true;
+    }
     if (prompt.isAutomatic || id == null || client == null || !_canControl) return false;
     final operation = _ChatOperation(ref, client, _syncScope);
     try {

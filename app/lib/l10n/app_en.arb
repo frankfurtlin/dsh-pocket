@@ -1135,6 +1135,8 @@
   "chatQueued": "Queued",
   "chatStoppingTurn": "Stopping this turn",
   "chatSending": "Sending",
+  "chatOfflineQueued": "Offline · sends when reconnected",
+  "chatOfflineHint": "Offline · sends automatically when reconnected",
   "chatSendNow": "Send now",
   "chatSwitchToSteer": "Steer instead",
   "chatWithdraw": "Undo",

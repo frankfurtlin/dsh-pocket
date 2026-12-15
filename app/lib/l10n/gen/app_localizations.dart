@@ -6902,6 +6902,18 @@ abstract class L10n {
   /// **'发送中'**
   String get chatSending;
 
+  /// No description provided for @chatOfflineQueued.
+  ///
+  /// In zh, this message translates to:
+  /// **'离线 · 恢复连接后自动发送'**
+  String get chatOfflineQueued;
+
+  /// No description provided for @chatOfflineHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'离线 · 发送后恢复连接自动发出'**
+  String get chatOfflineHint;
+
   /// No description provided for @chatSendNow.
   ///
   /// In zh, this message translates to:

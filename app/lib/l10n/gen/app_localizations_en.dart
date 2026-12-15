@@ -3905,6 +3905,12 @@ class L10nEn extends L10n {
   String get chatSending => 'Sending';
 
   @override
+  String get chatOfflineQueued => 'Offline · sends when reconnected';
+
+  @override
+  String get chatOfflineHint => 'Offline · sends automatically when reconnected';
+
+  @override
   String get chatSendNow => 'Send now';
 
   @override

@@ -3706,6 +3706,12 @@ class L10nZh extends L10n {
   String get chatSending => '发送中';
 
   @override
+  String get chatOfflineQueued => '离线 · 恢复连接后自动发送';
+
+  @override
+  String get chatOfflineHint => '离线 · 发送后恢复连接自动发出';
+
+  @override
   String get chatSendNow => '立即发送';
 
   @override
