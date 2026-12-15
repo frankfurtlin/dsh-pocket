@@ -31,5 +31,18 @@
         "type": "int"
       }
     }
-  }
+  },
+  "digestSourcesTitle": "Sources",
+  "digestSourcesSubtitle": "Toggle built-in sources, add custom RSS/Atom",
+  "digestSourcesBuiltin": "Built-in sources",
+  "digestSourcesCustom": "Custom feeds",
+  "digestSourcesAdd": "Add feed",
+  "digestSourcesName": "Name",
+  "digestSourcesUrl": "URL (RSS / Atom)",
+  "digestSourcesTopic": "Topic",
+  "digestSourcesDelete": "Delete",
+  "digestSourcesDeleteConfirm": "Delete this feed?",
+  "digestSourcesEmpty": "No custom feeds yet",
+  "digestSourcesSaved": "Saved",
+  "digestSourcesSaveFailed": "Couldn’t save: {error}"
 }

@@ -63,6 +63,7 @@ enum SpotCondition {
 enum SettingsPageId {
   hub,
   digest,
+  digestSources,
   models,
   permission,
   personalization,
@@ -383,6 +384,13 @@ final _pages = <SettingsPageMeta>[
     keywords: (l) => l.digestPushTitle,
     freq: Freq.low,
     links: const ['digest'],
+  ),
+  SettingsPageMeta(
+    SettingsPageId.digestSources,
+    title: (l) => l.digestSourcesTitle,
+    group: _ai,
+    keywords: (l) => l.digestSourcesSubtitle,
+    links: const ['digest-sources'],
   ),
   // AI
   SettingsPageMeta(

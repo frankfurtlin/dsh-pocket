@@ -5063,6 +5063,47 @@ class L10nZh extends L10n {
   String get digestLatestBatch => '最新一批';
 
   @override
+  String get digestSourcesTitle => '订阅源';
+
+  @override
+  String get digestSourcesSubtitle => '开关内置来源、添加自定义 RSS/Atom';
+
+  @override
+  String get digestSourcesBuiltin => '内置来源';
+
+  @override
+  String get digestSourcesCustom => '自定义订阅源';
+
+  @override
+  String get digestSourcesAdd => '添加订阅源';
+
+  @override
+  String get digestSourcesName => '名称';
+
+  @override
+  String get digestSourcesUrl => '地址（RSS / Atom）';
+
+  @override
+  String get digestSourcesTopic => '方向';
+
+  @override
+  String get digestSourcesDelete => '删除';
+
+  @override
+  String get digestSourcesDeleteConfirm => '删除这个订阅源？';
+
+  @override
+  String get digestSourcesEmpty => '还没有自定义源';
+
+  @override
+  String get digestSourcesSaved => '已保存';
+
+  @override
+  String digestSourcesSaveFailed(String error) {
+    return '保存失败：$error';
+  }
+
+  @override
   String get engineNewChatDefaultsLast => '新对话默认（上次选择）';
 
   @override
@@ -7636,7 +7677,8 @@ class L10nZh extends L10n {
   String get helpDigestTitle => '消息与兴趣推送';
 
   @override
-  String get helpDigestBody => '「消息」tab 是兴趣推送：服务端每小时按你的方向挑内容，只有突发（P0）会立即提醒，其余安静进列表；每天 08:00 / 18:00 发一条今日摘要。点一下卡片就算已读。';
+  String get helpDigestBody =>
+      '「消息」tab 是兴趣推送：服务端每小时按你的方向挑内容，只有突发（P0）会立即提醒，其余安静进列表；每天 08:00 / 18:00 发一条今日摘要。点一下卡片就算已读。订阅源在设置 → 订阅源里开关（内置源都可关），也可以添加自己的 RSS/Atom。';
 
   @override
   String get helpPluginsTitle => '插件';

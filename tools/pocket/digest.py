@@ -309,6 +309,69 @@ def now() -> datetime:
     return datetime.now(TZ)
 
 
+# ── 订阅源覆盖（2026-12-15）────────────────────────────────────────────────────
+# App 的「订阅源」页通过 /pocket/<secret>/sources 读写这个文件：disabled 里的
+# 内置源不抓，feeds 是用户自定义 RSS/Atom（追加到 interests.json 的 feeds 后面）。
+# 没有这个文件时行为和原来完全一样。
+SOURCE_OVERRIDE_FILE = 'sources.json'
+BUILTIN_INGESTORS = ('AI HOT', 'GitHub Trending', 'Product Hunt', 'Hacker News',
+                     '知乎日报', 'arXiv', '市场报告')
+
+
+def load_source_overrides() -> dict:
+    secret = _secret_path()
+    if not secret:
+        return {}
+    path = os.path.join(PUBLISH_ROOT, secret, SOURCE_OVERRIDE_FILE)
+    try:
+        with open(path, encoding='utf-8') as handle:
+            data = json.load(handle)
+    except (OSError, json.JSONDecodeError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def apply_source_overrides(cfg: dict, overrides: dict) -> dict:
+    disabled = {str(x) for x in (overrides.get('disabled') or []) if isinstance(x, str)}
+    cfg['disabled_builtins'] = [name for name in BUILTIN_INGESTORS if name in disabled]
+    feeds = [f for f in (cfg.get('feeds') or [])
+             if isinstance(f, dict) and str(f.get('name') or '') not in disabled]
+    seen = {str(f.get('name') or '') for f in feeds}
+    for feed in overrides.get('feeds') or []:
+        if not isinstance(feed, dict):
+            continue
+        name = str(feed.get('name') or '').strip()
+        url = str(feed.get('url') or '').strip()
+        if not name or not url.startswith(('http://', 'https://')) or name in seen or name in disabled:
+            continue
+        feeds.append({
+            'name': name,
+            'url': url,
+            'base': _as_int(feed.get('base'), 5, 0),
+            'topic': str(feed.get('topic') or '').strip(),
+            'max': _as_int(feed.get('max'), 20, 1),
+        })
+        seen.add(name)
+    cfg['feeds'] = feeds
+    kinds = dict(cfg.get('source_kinds') or {})
+    for feed in feeds:
+        kinds.setdefault(str(feed.get('name') or ''), 'media')
+    cfg['source_kinds'] = kinds
+    quotas_raw = cfg.setdefault('quotas', {})
+    reserved = quotas_raw.get('reserved')
+    if isinstance(reserved, dict):
+        cleaned = {}
+        for key, need in reserved.items():
+            if key in disabled:
+                continue
+            if key == '每日市场报告' and '市场报告' in disabled:
+                continue
+            cleaned[key] = need
+        quotas_raw['reserved'] = cleaned
+    cfg['disabled_sources'] = sorted(disabled)
+    return cfg
+
+
 def load_config() -> dict:
     cfg = json.loads(json.dumps(DEFAULT_INTERESTS))
     try:
@@ -2445,7 +2508,14 @@ def collect_items(cfg: dict, ingestors=None) -> tuple[list[dict], list[dict]]:
     """
     items: list[dict] = []
     stats: list[dict] = []
+    disabled = set(cfg.get('disabled_builtins') or [])
     for name, fn in (ingestors or INGESTORS):
+        if name in disabled:
+            stats.append({'name': name, 'ok': False, 'count': 0, 'disabled': True})
+            continue
+        if name == '订阅源' and not (cfg.get('feeds') or []):
+            stats.append({'name': name, 'ok': False, 'count': 0, 'disabled': True})
+            continue
         try:
             got = fn(cfg) or []
         except Exception as exc:                       # 单源出错不影响整体
@@ -3898,6 +3968,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     cfg = load_config()
+    cfg = apply_source_overrides(cfg, load_source_overrides())
     if args.evaluate_history:
         return evaluate_history(args.evaluate_history, cfg)
     items, sources = collect_items(cfg)
@@ -5189,6 +5260,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     cfg = load_config()
+    cfg = apply_source_overrides(cfg, load_source_overrides())
     if args.evaluate_history:
         return evaluate_history(args.evaluate_history, cfg)
     items, sources = collect_items(cfg)

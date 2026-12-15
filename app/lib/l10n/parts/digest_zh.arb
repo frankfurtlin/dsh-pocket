@@ -45,5 +45,19 @@
         "type": "int"
       }
     }
-  }
+  },
+  "digestSourcesTitle": "订阅源",
+  "digestSourcesSubtitle": "开关内置来源、添加自定义 RSS/Atom",
+  "digestSourcesBuiltin": "内置来源",
+  "digestSourcesCustom": "自定义订阅源",
+  "digestSourcesAdd": "添加订阅源",
+  "digestSourcesName": "名称",
+  "digestSourcesUrl": "地址（RSS / Atom）",
+  "digestSourcesTopic": "方向",
+  "digestSourcesDelete": "删除",
+  "digestSourcesDeleteConfirm": "删除这个订阅源？",
+  "digestSourcesEmpty": "还没有自定义源",
+  "digestSourcesSaved": "已保存",
+  "digestSourcesSaveFailed": "保存失败：{error}",
+  "@digestSourcesSaveFailed": {"placeholders": {"error": {"type": "String"}}}
 }

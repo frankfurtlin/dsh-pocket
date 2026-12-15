@@ -5,6 +5,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../digest/digest_page.dart';
+import '../../../digest/digest_sources_page.dart';
 
 import '../../../bridge/bridge_settings_page.dart';
 import '../../engine_settings/engine_settings_hub.dart';
@@ -50,6 +51,7 @@ export 'spots.dart';
 Widget settingsPage(SettingsPageId id, {String? sessionId}) => switch (id) {
   SettingsPageId.hub => const SettingsScreen(),
   SettingsPageId.digest => const DigestPage(),
+  SettingsPageId.digestSources => const DigestSourcesPage(),
   SettingsPageId.appearance => const AppearancePage(),
   SettingsPageId.pets => const PetSettingsPage(),
   SettingsPageId.performance => const PerformancePage(),

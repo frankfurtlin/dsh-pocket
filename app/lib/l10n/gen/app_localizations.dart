@@ -9368,6 +9368,84 @@ abstract class L10n {
   /// **'最新一批'**
   String get digestLatestBatch;
 
+  /// No description provided for @digestSourcesTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'订阅源'**
+  String get digestSourcesTitle;
+
+  /// No description provided for @digestSourcesSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'开关内置来源、添加自定义 RSS/Atom'**
+  String get digestSourcesSubtitle;
+
+  /// No description provided for @digestSourcesBuiltin.
+  ///
+  /// In zh, this message translates to:
+  /// **'内置来源'**
+  String get digestSourcesBuiltin;
+
+  /// No description provided for @digestSourcesCustom.
+  ///
+  /// In zh, this message translates to:
+  /// **'自定义订阅源'**
+  String get digestSourcesCustom;
+
+  /// No description provided for @digestSourcesAdd.
+  ///
+  /// In zh, this message translates to:
+  /// **'添加订阅源'**
+  String get digestSourcesAdd;
+
+  /// No description provided for @digestSourcesName.
+  ///
+  /// In zh, this message translates to:
+  /// **'名称'**
+  String get digestSourcesName;
+
+  /// No description provided for @digestSourcesUrl.
+  ///
+  /// In zh, this message translates to:
+  /// **'地址（RSS / Atom）'**
+  String get digestSourcesUrl;
+
+  /// No description provided for @digestSourcesTopic.
+  ///
+  /// In zh, this message translates to:
+  /// **'方向'**
+  String get digestSourcesTopic;
+
+  /// No description provided for @digestSourcesDelete.
+  ///
+  /// In zh, this message translates to:
+  /// **'删除'**
+  String get digestSourcesDelete;
+
+  /// No description provided for @digestSourcesDeleteConfirm.
+  ///
+  /// In zh, this message translates to:
+  /// **'删除这个订阅源？'**
+  String get digestSourcesDeleteConfirm;
+
+  /// No description provided for @digestSourcesEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'还没有自定义源'**
+  String get digestSourcesEmpty;
+
+  /// No description provided for @digestSourcesSaved.
+  ///
+  /// In zh, this message translates to:
+  /// **'已保存'**
+  String get digestSourcesSaved;
+
+  /// No description provided for @digestSourcesSaveFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存失败：{error}'**
+  String digestSourcesSaveFailed(String error);
+
   /// No description provided for @engineNewChatDefaultsLast.
   ///
   /// In zh, this message translates to:
@@ -14057,7 +14135,7 @@ abstract class L10n {
   /// No description provided for @helpDigestBody.
   ///
   /// In zh, this message translates to:
-  /// **'「消息」tab 是兴趣推送：服务端每小时按你的方向挑内容，只有突发（P0）会立即提醒，其余安静进列表；每天 08:00 / 18:00 发一条今日摘要。点一下卡片就算已读。'**
+  /// **'「消息」tab 是兴趣推送：服务端每小时按你的方向挑内容，只有突发（P0）会立即提醒，其余安静进列表；每天 08:00 / 18:00 发一条今日摘要。点一下卡片就算已读。订阅源在设置 → 订阅源里开关（内置源都可关），也可以添加自己的 RSS/Atom。'**
   String get helpDigestBody;
 
   /// No description provided for @helpPluginsTitle.

@@ -5404,6 +5404,47 @@ class L10nEn extends L10n {
   String get digestLatestBatch => 'Latest';
 
   @override
+  String get digestSourcesTitle => 'Sources';
+
+  @override
+  String get digestSourcesSubtitle => 'Toggle built-in sources, add custom RSS/Atom';
+
+  @override
+  String get digestSourcesBuiltin => 'Built-in sources';
+
+  @override
+  String get digestSourcesCustom => 'Custom feeds';
+
+  @override
+  String get digestSourcesAdd => 'Add feed';
+
+  @override
+  String get digestSourcesName => 'Name';
+
+  @override
+  String get digestSourcesUrl => 'URL (RSS / Atom)';
+
+  @override
+  String get digestSourcesTopic => 'Topic';
+
+  @override
+  String get digestSourcesDelete => 'Delete';
+
+  @override
+  String get digestSourcesDeleteConfirm => 'Delete this feed?';
+
+  @override
+  String get digestSourcesEmpty => 'No custom feeds yet';
+
+  @override
+  String get digestSourcesSaved => 'Saved';
+
+  @override
+  String digestSourcesSaveFailed(String error) {
+    return 'Couldn’t save: $error';
+  }
+
+  @override
   String get engineNewChatDefaultsLast => 'New chat defaults (last choice)';
 
   @override
@@ -8096,7 +8137,7 @@ class L10nEn extends L10n {
 
   @override
   String get helpDigestBody =>
-      'The Messages tab is interest push: the server picks new items for your directions every hour. Only breaking items (P0) notify immediately; the rest land quietly in the list, plus one daily summary at 08:00 and 18:00. Tapping a card marks it read.';
+      'The Messages tab is interest push: the server picks new items for your directions every hour. Only breaking items (P0) notify immediately; the rest land quietly in the list, plus one daily summary at 08:00 and 18:00. Tapping a card marks it read. Sources live under Settings → Sources: toggle any built-in source or add your own RSS/Atom.';
 
   @override
   String get helpPluginsTitle => 'Plugins';

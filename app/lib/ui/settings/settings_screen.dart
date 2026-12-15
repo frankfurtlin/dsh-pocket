@@ -9,6 +9,7 @@ import '../../state/connection_state.dart';
 import '../../state/engine_settings_state.dart';
 import '../../state/features_state.dart';
 import '../../state/home_tab_state.dart';
+import '../../digest/digest_sources_page.dart';
 import '../../state/hosts_state.dart';
 import '../../state/phone_state.dart';
 import '../../state/plugins_state.dart';
@@ -142,6 +143,13 @@ class SettingsScreen extends ConsumerWidget {
               spot: SettingsIndex.entry(SettingsPageId.digest),
               subtitle: l10n.digestPushSubtitle,
               onTap: () => showHomeTab(context, HomeTab.messages),
+            ),
+            SettingsTile(
+              icon: AppIcons.plugin,
+              tint: SettingsHues.ai,
+              spot: SettingsIndex.entry(SettingsPageId.digestSources),
+              subtitle: l10n.digestSourcesSubtitle,
+              onTap: () => _push(context, const DigestSourcesPage()),
             ),
             SettingsTile(
               icon: AppIcons.providers,

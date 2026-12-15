@@ -13,11 +13,16 @@
 """
 from __future__ import annotations
 
+import ipaddress
 import json
 import os
 import re
+import socket
 import sys
 import threading
+import xml.etree.ElementTree as ET
+from urllib.parse import urlparse
+from urllib.request import Request, urlopen
 from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -27,6 +32,9 @@ OUT_DIR = os.environ.get('POCKET_LOG_DIR', '/root/logs/pocket/app')
 FEEDBACK_DIR = os.environ.get('POCKET_FEEDBACK_DIR', '/root/logs/pocket/feedback')
 PUBLISH_ROOT = os.environ.get('POCKET_PUBLISH_ROOT', '/srv/hermes/pocket')
 FEEDBACK_PATH = re.compile(r'^/pocket/([a-z0-9]+)/feedback$')
+SOURCES_PATH = re.compile(r'^/pocket/([a-z0-9]+)/sources$')
+INTERESTS_FILE = os.environ.get('POCKET_INTERESTS_FILE', '/root/workspace/dsh-pocket/tools/pocket/interests.json')
+MAX_FEEDS = 20
 SECRET_FILE = os.environ.get('POCKET_LOG_ENV', '/root/.secrets/pocket-log.env')
 MAX_BODY = 256 * 1024          # 一次最多 256 KB
 MAX_EVENTS = 500
@@ -67,11 +75,23 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def do_GET(self) -> None:                             # noqa: N802
+        path = self.path.split('?')[0]
+        match = SOURCES_PATH.match(path)
+        if match:
+            self._sources_get(match.group(1))
+            return
+        self._deny(404, 'not found')
+
     def do_POST(self) -> None:                            # noqa: N802
         path = self.path.split('?')[0]
         match = FEEDBACK_PATH.match(path)
         if match:
             self._feedback(match.group(1))
+            return
+        match = SOURCES_PATH.match(path)
+        if match:
+            self._sources_post(match.group(1))
             return
         if path != '/pocket/log':
             self._deny(404, 'not found')
@@ -123,6 +143,108 @@ class Handler(BaseHTTPRequestHandler):
 
         self._ok(len(events))
 
+    def _sources_file(self, secret: str) -> str:
+        return os.path.join(PUBLISH_ROOT, secret, 'sources.json')
+
+    def _sources_get(self, secret: str) -> None:
+        if not os.path.isdir(os.path.join(PUBLISH_ROOT, secret)):
+            self._deny(404, 'unknown feed')
+            return
+        try:
+            with open(self._sources_file(secret), encoding='utf-8') as f:
+                saved = json.load(f)
+        except (OSError, json.JSONDecodeError):
+            saved = {}
+        topics: list[dict] = []
+        defaults: list[dict] = []
+        try:
+            with open(INTERESTS_FILE, encoding='utf-8') as f:
+                interests = json.load(f)
+            topics = [{'id': t.get('id'), 'label': t.get('label')}
+                      for t in (interests.get('topics') or []) if isinstance(t, dict) and t.get('label')]
+            for feed in interests.get('feeds') or []:
+                if isinstance(feed, dict) and feed.get('name'):
+                    defaults.append({'name': feed.get('name'), 'topic': feed.get('topic') or '',
+                                     'url': feed.get('url') or ''})
+        except (OSError, json.JSONDecodeError):
+            pass
+        body = json.dumps({'ok': True, 'disabled': saved.get('disabled') or [],
+                           'feeds': saved.get('feeds') or [], 'defaultFeeds': defaults,
+                           'topics': topics,
+                           'builtin': ['AI HOT', 'GitHub Trending', 'Product Hunt', 'Hacker News',
+                                       '知乎日报', 'arXiv', '市场报告']}, ensure_ascii=False).encode()
+        self.send_response(200)
+        self.send_header('Content-Type', 'application/json')
+        self.send_header('Content-Length', str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _sources_post(self, secret: str) -> None:
+        if not os.path.isdir(os.path.join(PUBLISH_ROOT, secret)):
+            self._deny(404, 'unknown feed')
+            return
+        try:
+            length = int(self.headers.get('Content-Length', '0'))
+        except ValueError:
+            self._deny(400, 'bad length')
+            return
+        if length <= 0 or length > 16 * 1024:
+            self._deny(413, 'body too large')
+            return
+        try:
+            payload = json.loads(self.rfile.read(length))
+        except json.JSONDecodeError:
+            self._deny(400, 'bad json')
+            return
+        if not isinstance(payload, dict):
+            self._deny(400, 'bad payload')
+            return
+        disabled = [n for n in (payload.get('disabled') or []) if isinstance(n, str)][:100]
+        feeds_in = payload.get('feeds') or []
+        if not isinstance(feeds_in, list) or len(feeds_in) > MAX_FEEDS:
+            self._deny(400, f'最多 {MAX_FEEDS} 个自定义源')
+            return
+        try:
+            with open(self._sources_file(secret), encoding='utf-8') as f:
+                old = json.load(f)
+        except (OSError, json.JSONDecodeError):
+            old = {}
+        old_by_name = {str(f.get('name')): f for f in old.get('feeds') or [] if isinstance(f, dict)}
+        feeds = []
+        seen: set[str] = set()
+        for feed in feeds_in:
+            if not isinstance(feed, dict):
+                self._deny(400, 'bad feed')
+                return
+            name = str(feed.get('name') or '').strip()
+            url = str(feed.get('url') or '').strip()
+            topic = str(feed.get('topic') or '').strip()
+            if not name or len(name) > 40 or not url or not topic:
+                self._deny(400, '名称、地址、方向都要填（名称最多 40 字）')
+                return
+            if name in seen:
+                self._deny(400, f'来源重名：{name}')
+                return
+            seen.add(name)
+            if not _public_url(url):
+                self._deny(400, f'{name}：只允许公网 http/https 地址')
+                return
+            unchanged = old_by_name.get(name)
+            if not (unchanged and unchanged.get('url') == url):
+                test = _test_feed(url)
+                if test is None:
+                    self._deny(400, f'{name}：抓取失败或不是 RSS/Atom')
+                    return
+            feeds.append({'name': name, 'url': url, 'topic': topic,
+                          'base': 5, 'max': 10})
+        path = self._sources_file(secret)
+        tmp = path + '.tmp'
+        with open(tmp, 'w', encoding='utf-8') as f:
+            json.dump({'disabled': disabled, 'feeds': feeds, 'updatedAt': datetime.now(TZ).isoformat()}, f, ensure_ascii=False)
+        os.chmod(tmp, 0o600)
+        os.replace(tmp, path)
+        self._ok(len(feeds))
+
     def _ok(self, accepted: int) -> None:
         body = json.dumps({'ok': True, 'accepted': accepted}).encode()
         self.send_response(200)
@@ -168,6 +290,44 @@ class Handler(BaseHTTPRequestHandler):
                 row['receivedAt'] = now.isoformat()
                 f.write(json.dumps(row, ensure_ascii=False) + '\n')
         self._ok(len(events))
+
+
+def _public_url(url: str) -> bool:
+    """http(s) 且解析到的每个地址都是公网地址（防 SSRF / 内网探测）。"""
+    try:
+        parsed = urlparse(url)
+        if parsed.scheme not in ('http', 'https') or not parsed.hostname:
+            return False
+        infos = socket.getaddrinfo(parsed.hostname, None)
+    except (OSError, ValueError):
+        return False
+    if not infos:
+        return False
+    for info in infos:
+        try:
+            ip = ipaddress.ip_address(info[4][0])
+        except ValueError:
+            return False
+        if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast or ip.is_unspecified:
+            return False
+    return True
+
+
+def _test_feed(url: str) -> int | None:
+    """抓一次并确认是 RSS/Atom；返回条目数，失败返回 None。"""
+    try:
+        request = Request(url, headers={'User-Agent': 'dsh-pocket-sources/1.0'})
+        with urlopen(request, timeout=12) as response:
+            raw = response.read(2 * 1024 * 1024 + 1)
+        if len(raw) > 2 * 1024 * 1024:
+            return None
+        root = ET.fromstring(raw)
+    except Exception:                                  # noqa: BLE001 - 任何解析/网络问题都算失败
+        return None
+    if root.tag == '{http://www.w3.org/2005/Atom}feed':
+        return len(root.findall('{http://www.w3.org/2005/Atom}entry'))
+    items = root.findall('.//item')
+    return len(items) if items or root.tag == 'rss' else None
 
 
 def main() -> int:

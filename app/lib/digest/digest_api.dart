@@ -328,6 +328,58 @@ const _enabledKey = 'digest.enabled';
 /// 通知和开关也归它。其它系统（iOS、HarmonyOS）没有这个插件，调通道会抛
 /// MissingPluginException，页面只剩一行「这次没拉到新内容」—— 那边同一份 JSON
 /// 在这里用纯 Dart 拉（[_getJson]；推送历史本来就这么读）。
+/// A feed in the source manager: defaults from the server or a custom RSS/Atom.
+class DigestFeed {
+  const DigestFeed({required this.name, required this.url, required this.topic});
+
+  final String name;
+  final String url;
+  final String topic;
+
+  Map<String, Object?> toJson() => {'name': name, 'url': url, 'topic': topic};
+
+  static DigestFeed? fromJson(Object? json) {
+    if (json is! Map) return null;
+    final name = (json['name'] as String? ?? '').trim();
+    final url = (json['url'] as String? ?? '').trim();
+    if (name.isEmpty || url.isEmpty) return null;
+    return DigestFeed(name: name, url: url, topic: (json['topic'] as String? ?? '').trim());
+  }
+}
+
+class DigestSources {
+  const DigestSources({
+    required this.disabled,
+    required this.feeds,
+    required this.defaultFeeds,
+    required this.builtin,
+    required this.topics,
+  });
+
+  final Set<String> disabled;
+  final List<DigestFeed> feeds;
+  final List<DigestFeed> defaultFeeds;
+  final List<String> builtin;
+  final List<String> topics;
+
+  static DigestSources parse(Object? json) {
+    final map = json is Map ? json : const {};
+    List<DigestFeed> feedsOf(String key) => [
+      for (final entry in (map[key] is List ? map[key] as List : const [])) ?DigestFeed.fromJson(entry),
+    ];
+    return DigestSources(
+      disabled: {for (final v in (map['disabled'] is List ? map['disabled'] as List : const [])) if (v is String) v},
+      feeds: feedsOf('feeds'),
+      defaultFeeds: feedsOf('defaultFeeds'),
+      builtin: [for (final v in (map['builtin'] is List ? map['builtin'] as List : const [])) if (v is String) v],
+      topics: [
+        for (final t in (map['topics'] is List ? map['topics'] as List : const []))
+          if (t is Map && (t['label'] as String? ?? '').isNotEmpty) t['label'] as String,
+      ],
+    );
+  }
+}
+
 class DigestApi {
   const DigestApi._();
 
@@ -350,6 +402,41 @@ class DigestApi {
   static DigestSnapshot? _last;
   static DateTime? _lastRead;
   static const _fresh = Duration(minutes: 10);
+
+  /// 订阅源配置（GET /sources）：内置源开关 + 自定义 RSS/Atom。
+  static Future<DigestSources> loadSources() async {
+    final base = await directory();
+    if (base == null) return DigestSources.parse(const {});
+    final raw = await _getJson('${base}sources');
+    return DigestSources.parse(jsonDecode(raw));
+  }
+
+  /// 保存订阅源。服务端会逐个抓取新源验证，失败抛出带用户可读原因的异常。
+  static Future<void> saveSources({required Set<String> disabled, required List<DigestFeed> feeds}) async {
+    final base = await directory();
+    if (base == null) throw const HttpException('no feed directory');
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 10);
+    try {
+      final request = await client.postUrl(Uri.parse('${base}sources')).timeout(const Duration(seconds: 10));
+      request.headers.contentType = ContentType.json;
+      request.write(jsonEncode({
+        'disabled': disabled.toList(),
+        'feeds': [for (final f in feeds) f.toJson()],
+      }));
+      final response = await request.close().timeout(const Duration(seconds: 30));
+      final body = await response.transform(utf8.decoder).join();
+      if (response.statusCode != HttpStatus.ok) {
+        String message = 'HTTP ${response.statusCode}';
+        try {
+          final json = jsonDecode(body);
+          if (json is Map && json['error'] is String) message = json['error'] as String;
+        } catch (_) {}
+        throw HttpException(message, uri: Uri.parse('${base}sources'));
+      }
+    } finally {
+      client.close(force: true);
+    }
+  }
 
   /// 阅读回执：手指按下卡片时上报一条，服务端据此算来源/方向点击率。
   ///
