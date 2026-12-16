@@ -280,13 +280,13 @@ class GenerateTest(SummaryTestCase):
         self.assertIn('aiSummary', items[1])
         self.assertNotIn('aiSummary', items[2])
 
-    def test_empty_body_is_skipped_without_a_call(self) -> None:
-        items = [item('a', body='  '), item('b', body='正文乙')]
-        channel = FakeChannel({'正文乙': SUMMARY})
+    def test_empty_body_falls_back_to_title_instead_of_skipping(self) -> None:
+        items = [item('a', title='标题甲', body='  '), item('b', body='正文乙')]
+        channel = FakeChannel({'标题甲': SUMMARY, '正文乙': SUMMARY})
         stats = digest.generate_summaries(items, CFG, channel)
-        self.assertEqual(stats['skipped'], 1)
-        self.assertEqual(stats['generated'], 1)
-        self.assertEqual(channel.model_calls(), 1)
+        self.assertEqual(stats['skipped'], 0)
+        self.assertEqual(stats['generated'], 2)
+        self.assertEqual(channel.model_calls(), 2)
 
     def test_unavailable_host_skips_the_whole_batch(self) -> None:
         class Unavailable(FakeChannel):

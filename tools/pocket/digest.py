@@ -4049,6 +4049,10 @@ def generate_summaries(items: list[dict], cfg: dict | None = None, client: Summa
             break
         title = str(item.get('title') or '')
         text = str(item.get('summary') or '')
+        # 标题-only 的订阅条目（RSS 没 description）不能跳过：用标题当正文输入，
+        # 仍会先尝试抓原文；否则 App 只能看到英文标题/原文回退，没有 AI 摘要。
+        if not text.strip():
+            text = title
         if not text.strip():
             stats['skipped'] += 1
             continue
