@@ -20,7 +20,8 @@ App 连的是**你自己的 DSH 主机**（`dsh.frankfurtlin.top`，DSH 本体�
 - 提示词要求中文不够，`digest.py` 必须在第一次返回、重试（`strict=false` 也不放松）、
   缓存命中三条路径都校验语言；英文结果不落库。App 没有 `aiSummary` 时退回的是原文摘要，
   不能拿它当 AI 摘要。
-- 改 `summary-v3` 提示词 / 校验 / 缓存时同步跑 `tools/pocket/tests/test_digest_summary.py`。
+- 改 `summary-v3` 提示词 / 校验 / 缓存时同步跑 `tools/pocket/tests/test_digest_summary.py`；
+  该测试会检查顶层定义不重复、只有一个 `__main__`（cron 跑脚本，测试 import，必须是同一份）。
 - 模型通道：DSH 桥从 journal 的 `dsh web:` 行取 launch token（必须 `--grep` 过滤，不能只
   `tail 2000` 行——wallstreet 日志会把启动行挤掉）；`Connection` 热重载后旧 token 会 401，
   因此 `generate_summaries` 在桥认证失败时回退到本机 `gw` 网关（`DSH_GATEWAY_KEY`）。

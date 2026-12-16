@@ -300,6 +300,18 @@ class GenerateTest(SummaryTestCase):
         self.assertEqual(stats['failed'], 1)
         self.assertIn('本轮跳过摘要', err)
 
+    def test_script_and_import_use_the_same_single_definitions(self) -> None:
+        """2026-12-16 事故：文件里拼进了两份定义 + 一个提前的 __main__，cron 跑脚本用
+        第一份（没有回退），测试 import 用第二份，修过的代码永远不进定时任务。"""
+        import ast
+        source = open(digest.__file__, encoding='utf-8').read()
+        tree = ast.parse(source)
+        names = [node.name for node in tree.body
+                 if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))]
+        duplicates = sorted({name for name in names if names.count(name) > 1})
+        self.assertEqual(duplicates, [], f'顶层定义重复：{duplicates}')
+        self.assertEqual(source.count("if __name__ == '__main__':"), 1)
+
     def test_bridge_auth_failure_falls_back_to_the_local_gateway(self) -> None:
         class Broken:
             def info(self):

@@ -47,7 +47,8 @@ source /root/toolchain/env.sh && tools/build-apk.sh --debug
   都必须是简体中文；模型第一次返回、retry（含 `strict=false`）、缓存命中三条路径都要校验，
   英文结果不落库，不能用英文原文摘要冒充 AI 摘要。改 `tools/pocket/digest.py` 的提示词、
   校验或缓存时必须保留，并跑 `tools/pocket/tests/test_digest_summary.py`。缺 `aiSummary`
-  时 App 只能回退到原文摘要——那不是 AI 摘要。
+  时 App 只能回退到原文摘要——那不是 AI 摘要。`digest.py` 只能有一份顶层定义和末尾一个
+  `if __name__ == '__main__'`（2026-12-16 重复定义让 cron 跑的旧副本绕过了全部修复）。
 - **常驻在后台**，任何新增的定时器、心跳、轮询都要说清频率和退出条件——这是这个
   App 的耗电大头。
 

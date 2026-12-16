@@ -20,6 +20,12 @@
 > token 行。现在用 `--grep 'dsh web: '` 取最近匹配，并把本机 `gw` 网关作为桥认证失败时的
 > 回退；英文第二次 retry 不再放行，缓存命中也会校验中文。AI 摘要、AI 全文提炼都必须是中文。
 
+> **2026-12-16 追查**：昨天的修复在测试/回填里有效，但 cron 仍缺摘要。原因是
+> `tools/pocket/digest.py` 拼进了两份顶层定义，第一份末尾还有一个提前的
+> `if __name__ == '__main__'`：直接运行脚本时用第一份（没有网关回退），import 才用
+> 最后一份（有回退）。已去掉重复定义和提前入口，并加测试强制“顶层定义不重复、
+> 只有一个 `__main__`”。改完必须同时验证 **脚本入口**（cron）和 **import 入口**。
+
 排障入口：`/root/logs/pocket/digest.log` 的 `[summary]` / `[detail]` 行；线上数据在
 `/srv/hermes/pocket/<secret>/`，App 走的只读入口是 `hermes.frankfurtlin.top/pocket/*`。
 
