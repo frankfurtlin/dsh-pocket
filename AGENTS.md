@@ -16,8 +16,8 @@ app/assets/pets/     内置宠物包（pack.json + 平铺 PNG）
 packages/bridge-server/  服务器端手机桥（MCP + 手机 WebSocket）
 packages/dsh_client/     纯 Dart 客户端：HTTP/SSE、mux、会话与工作区 API
 packages/dsh_remote/     远程传输
-tooling/                 构建脚本
-tools/                   build-apk.sh / verify-bridge.sh
+tooling/                 构建编号、真机与平台工具（本地 APK 构建脚本已禁用）
+tools/                   check.sh / verify-bridge.sh / pocket（本地 build-apk.sh 已禁用）
 ```
 
 ## 命令
@@ -27,7 +27,8 @@ tools/                   build-apk.sh / verify-bridge.sh
 (cd app && flutter test integration_test -d <device>)    # 真机/模拟器 UI 冒烟（见 docs/testing.md）
 (cd packages/bridge-server && node --check src/*.js)     # 改桥服务必跑
 node packages/bridge-server/tools/smoke.mjs              # 桥服务冒烟（91 项）
-source /root/toolchain/env.sh && tools/build-apk.sh --debug
+(cd tools/pocket && python3 -m pytest tests -q)          # 改服务端脚本/发布工具必跑
+# APK 只在 CNB 云端编：git push origin main → python3 tools/pocket/cnb_release.py
 ```
 
 ## 硬规则
@@ -52,32 +53,28 @@ source /root/toolchain/env.sh && tools/build-apk.sh --debug
 - **常驻在后台**，任何新增的定时器、心跳、轮询都要说清频率和退出条件——这是这个
   App 的耗电大头。
 
-## 构建（2026-11-24 更新，硬规则）
+## 构建与发布（2026-12-17 更新，硬规则）
 
-- **日常构建交给 CNB（cnb.cool），不占本机**。本机 2 核 / 8 GB 且常驻
-  DSH+Hermes，release 构建峰值 3.5 GB 会把整机压进 swap（40 分钟）；CNB
-  Runner 是 8 核 / 16 GB，实测 30 分钟（未加缓存），加缓存后更快。
-- **分工是「CNB 只编译，本机签名发布」**：签名密钥与 COS 凭据不进 CI。
-  ```
-  git push origin main          # 双推：GitHub + CNB，CNB 自动触发构建
-  # 等 CNB 构建完（未签名 APK 作为提交附件回传）
-  python3 tools/pocket/cnb_fetch_sign.py   # 下载 + 用 release 密钥签名 + 校验
-  python3 tools/pocket/release.py          # 传 COS + GitHub Release + 清单
-  ```
-- 推送到两个远端：`git push origin main` 已经配了双 URL（GitHub SSH + CNB HTTPS，
-  令牌在 `~/.git-credentials`，600）。
-- **不要用 GitHub Actions 做日常构建**：GitHub runner → COS 传 66MB 卡死；
-  本机 → GitHub 下载 0 B/s。
-- 本地构建仍然保留（`tools/build-apk.sh --release`），用于没有网络或要调试时，
-  但它不再是日常通道。
-- **给用户装机的一律用 release**（2026-11-23 用户明确要求）：`tools/build-apk.sh --release ...`。debug 包只用于我自己排查，不发给用户——debug 是 JIT，UI 慢 2–5 倍，用户会当成卡顿。
-- 内部调试可在本地用 debug 构建，但**不发布**。
-- 发到手机一条命令：`tools/pocket/publish_local.sh [debug|release]`（传 COS 并打印
-  直链 + 字节数 + sha256）。
-- debug 与 release **同密钥签名**，可互相覆盖安装且保留数据；换包不用卸载。
-- R8 **默认关闭**（1.0.1 开过一次，真机一启动就退）；要开必须真机验证主要路径。
-- **发布只跑一条命令**：`python3 tools/pocket/release.py`（先改版本两处 + 写 CHANGELOG，再 `--release` 构建）。它校验版本一致、CHANGELOG 有段、APK 签名与版本号，然后同步 COS 包 / GitHub Release / `update.json` 三处并回验。
-- CI（GitHub Actions / `.github/workflows`）仅保留作「干净机器复现构建」，不是日常通道；日常通道是 CNB。
+- **本地构建彻底禁用**：禁止在本机跑 `flutter build`、`tools/build-apk.sh`、`tooling/build-apk.sh` 或
+  Gradle 构建。两个 `build-apk.sh` 现在只打印拒绝信息并以非零码退出；`tools/pocket/publish_local.sh`
+  已删除；**没有“离线/调试时临时构建”的例外**。
+- 这台服务器只有 2 核 / 8 GB 且常驻 DSH+Hermes，本机编译会把内存打爆（2026-12-10 收到过 DSH
+  内存告警）。**编译只走 CNB（cnb.cool）**：`git push origin main` 双推 GitHub + CNB，CNB 用
+  8 核 / 16 GB 构建 release，未签名 APK 作为提交附件回传；签名密钥与 COS 凭据不进 CI。
+- **本机只做签名与发布**：`python3 tools/pocket/cnb_release.py` 一条命令 = 等 CNB 附件 → 下载 →
+  release 密钥签名（`cnb_fetch_sign.py`）→ 发布（`release.py` 传 COS / GitHub Release / 清单）。
+  也可分步跑 `cnb_fetch_sign.py` → `release.py`；`release.py` 只接受签名后的
+  `dist/app-arm64-release.apk` 或 `--apk`，拒绝 `app/build/` 里的本地包。
+- 推送到两个远端：`git push origin main` 已配置双 URL（GitHub SSH + CNB HTTPS，令牌在
+  `~/.git-credentials`，600）。
+- **不要用 GitHub Actions 做日常构建**（GitHub runner → COS 传 66MB 卡死）；它只保留作干净机器
+  复现与模拟器冒烟。
+- **给用户装机的一律用 release**（2026-11-23 用户明确要求），包来自 CNB 构建 + 本机签名；debug
+  包只用于排查、不发给用户——debug 是 JIT，UI 慢 2–5 倍，用户会当成卡顿。
+- debug 与 release **同密钥签名**，可互相覆盖安装且保留数据；换包不用卸载。R8 **默认关闭**
+  （1.0.1 开过一次，真机一启动就退）；要开必须真机验证主要路径。
+- 需要验证代码时只允许 `flutter analyze` / `flutter test` / `tools/check.sh`（不是构建），真机验证走
+  GitHub Actions 的模拟器 workflow。验证生成的 `app/build/`、`.dart_tool/` 缓存可以直接删。
 
 细节、环境坑、版本号约定见 [`docs/build.md`](docs/build.md)。
 真机行为（手机桥、无障碍、通知、后台保活）只有装机才能证明，桌面测试不算。
@@ -97,20 +94,6 @@ source /root/toolchain/env.sh && tools/build-apk.sh --debug
 
 新加的能力要能说清「用户从哪里能看到」，服务端脚本要能说清「失败时退化成什么」。
 
-## 构建只在云端（硬规则，2026-12-10 用户要求）
-
-**禁止在本机跑 `flutter build` / `tools/build-apk.sh` / Gradle 构建。** 这台服务器只有
-2 核 / 7 GB，还要常驻 DSH + Hermes；本机编译会把内存打爆（用户收到过 DSH 内存告警，
-2026-12-10 排查时我在本机跑过几次 `flutter build apk` 与 Gradle，正是告警来源）。
-
-- 编译一律走 CNB（`git push origin main` 触发 `.cnb.yml`，8 核 / 16 GB，未签名 APK
-  作为提交附件回传）；
-- 本机只做**签名与发布**：`python3 tools/pocket/cnb_fetch_sign.py`（下载附件 +
-  apksigner）→ `python3 tools/pocket/release.py`（COS / GitHub Release / 清单）；
-- 需要验证代码时用 `flutter analyze` + `flutter test`（Dart 单测，内存友好），
-  真机验证走 GitHub Actions 的模拟器 workflow，都不在本机编译；
-- 如果确实要在本机临时构建（断网等），必须先征得用户同意，并显式说明会占多少内存。
-
 ## 重活不许留在 DSH 的 cgroup 里（2026-12-11）
 
 `deepseek-harness.service` 的 `memory.max` 是 **3 GB**，而 `flutter analyze` / `flutter test`
@@ -121,4 +104,4 @@ source /root/toolchain/env.sh && tools/build-apk.sh --debug
 - 本机跑 `flutter analyze` / `flutter test` / 任何大编译，一律加 scope：
   `systemd-run --scope --quiet --unit=dsh-xxx-$(date +%s) -p MemoryMax=5G --collect bash -lc '…'`
 - `tools/check.sh` 已经会自己重进 scope（检测 `/proc/self/cgroup`），直接用即可；
-- Android 包一律 CNB 云端编（见上一节），本机只签名发布。
+- Android 包一律 CNB 云端编（见「构建与发布」），本机只签名发布。

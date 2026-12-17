@@ -1,5 +1,9 @@
 # Flutter / Android 工具链（本机实装）
 
+> **2026-12-17 更新**：本地 Android 构建已彻底禁用（`tools/build-apk.sh` / `tooling/build-apk.sh` 直接报错退出）。
+> 本机工具链只用于 `flutter analyze` / `flutter test`、签名与检查 APK；APK 只在 CNB 云端编译。
+> 当前流程见 [`docs/build.md`](build.md)。下文保留工具链安装与历史构建记录，旧构建命令均不可用。
+
 这台机器（腾讯云 OpenCloudOS 9.6，root，7.6G 内存）原本没有任何 Android 构建能力。
 下面是**已经实际跑通**的那条路：JDK 17 → Android SDK → Flutter 3.50.0 → Gradle 9.5.0（走腾讯镜像）
 → Maven 依赖（走阿里云镜像）→ `flutter build apk --debug` 产出 APK。
@@ -21,17 +25,14 @@
 ```bash
 source /root/toolchain/env.sh          # 之后 java / sdkmanager / adb / flutter / dart 都可用
 
-# 一键构建（默认目标 /root/workspace/dsh-pocket/app）
-/root/workspace/dsh-pocket/tools/build-apk.sh                       # debug APK
-/root/workspace/dsh-pocket/tools/build-apk.sh --release <项目目录>   # release APK
-/root/workspace/dsh-pocket/tools/build-apk.sh --detach              # 后台 systemd 单元，防断连
+# 只允许本地验证与签名/验包（本地构建已禁用）
+/root/workspace/dsh-pocket/tools/check.sh app
+(cd /root/workspace/dsh-pocket/app && flutter analyze --no-pub)
+# 构建 APK：git push origin main（CNB 云端编译）→ python3 tools/pocket/cnb_release.py
 ```
 
-产物：`<项目>/build/app/outputs/flutter-apk/app-debug.apk`
-
-> 2026-11-20 起这个脚本默认只构建 arm64（`--all-abis` 回退），构建结束会 `gradlew --stop`，
-> `--detach` 的 systemd 单元带 `MemoryHigh=3G / MemoryMax=4G`。正式包的 CI 构建与发布签名见
-> [`docs/ops/android-ci.md`](ops/android-ci.md)。
+本节以下记录的是 2026-11 的工具链安装与本地构建历史，其中旧的 build-apk 流程已不可用；
+当前构建与发布见 [`docs/build.md`](build.md)。
 
 ## 已安装版本
 

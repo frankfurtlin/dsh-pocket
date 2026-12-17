@@ -5,7 +5,7 @@
 ## 开发环境
 
 - Flutter 3.50+ / Dart 3.14+、JDK 17、Android SDK 36
-- 构建流程、签名、提速与已知环境坑见 [`docs/build.md`](docs/build.md)
+- 构建只在 CNB 云端（本地构建已禁用）；流程、签名与已知环境坑见 [`docs/build.md`](docs/build.md)
 
 ## 提交前
 

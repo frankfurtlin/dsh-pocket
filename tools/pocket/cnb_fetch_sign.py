@@ -2,8 +2,8 @@
 """把 CNB 构建出的**未签名** APK 取回来、用 release 密钥签名、放进 dist/。
 
 配合 `.cnb.yml`（方案 B）：CNB 只负责编译并把未签名包作为**提交附件**回传，
-签名密钥和 COS 凭据都不进 CI。本脚本补上「下载 → 签名 → 校验」这一段，
-之后直接跑 `release.py` 发布即可（它优先读 app/build/...，不存在时读
+签名密钥和 COS 凭据都不进 CI。本地构建已彻底禁用（2026-12-17）；本脚本补上
+「下载 → 签名 → 校验」这一段，之后直接跑 `release.py` 发布即可（它只读签名后的
 dist/app-arm64-release.apk）。
 
 用法：
@@ -13,7 +13,7 @@ dist/app-arm64-release.apk）。
     python3 tools/pocket/cnb_fetch_sign.py --url <直链>   # 已有直链时跳过查找
 
 为什么单独一个脚本而不是塞进 release.py：SCM 侧的产物获取方式（附件 / 制品库）
-会变，构建侧（build-apk.sh）和发布侧（release.py）不该跟着变。
+会变，构建侧（CNB .cnb.yml）和发布侧（release.py）不该跟着变。
 """
 
 from __future__ import annotations

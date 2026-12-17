@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""一条命令把「本地构建好的 release 包」发布到所有对外位置。
+"""一条命令把「CNB 云端构建并已签名」的 release 包发布到所有对外位置。
 
-设计目标只有一个：**发布不靠记忆**。每次构建之后跑这一个脚本，下面这些东西同时
-变成最新，任何一步失败就整体中止，不会出现「Release 更新了但清单没更新」这种
-半发布状态：
+本地构建已彻底禁用（2026-12-17）：这个脚本只发布 CNB 产物，不会构建，也拒绝
+`app/build/` 里的本地 APK。发布不靠记忆，任何一步失败就整体中止，不会出现
+「Release 更新了但清单没更新」这种半发布状态：
 
     CHANGELOG.md        版本段必须存在，否则拒绝发布（Release 说明直接取自它）
     COS 上的 APK        pocket/apk/dsh-pocket-<ver>-<build>-arm64.apk（不可变缓存）
@@ -15,8 +15,11 @@ APK 一旦上传就不再覆盖：路径里带版本号与 build 号，清单更
 
 用法：
 
-    tools/build-apk.sh --release /root/workspace/dsh-pocket/app
-    python3 tools/pocket/release.py                 # 发布
+    git push origin main                            # CNB 云端编译（未签名包作为提交附件）
+    python3 tools/pocket/cnb_release.py             # 等附件 → 签名 → 发布（推荐一条命令）
+    # 或分步：
+    python3 tools/pocket/cnb_fetch_sign.py          # 附件 → dist/app-arm64-release.apk
+    python3 tools/pocket/release.py                 # 只发布，不构建
     python3 tools/pocket/release.py --dry-run       # 只检查与打印，不写任何远程
     python3 tools/pocket/release.py --skip-github   # 只发 COS + 清单
 
@@ -42,8 +45,8 @@ import manifest_sign  # noqa: E402 — 清单签名，见该文件头
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 APP = os.path.join(ROOT, 'app')
-APK = os.path.join(APP, 'build/app/outputs/flutter-apk/app-arm64-release.apk')
-APK_FALLBACK = os.path.join(ROOT, 'dist/app-arm64-release.apk')
+# 默认只发布 CNB 构建、cnb_fetch_sign.py 签名后的产物；本地构建已禁用。
+DEFAULT_APK = os.path.join(ROOT, 'dist/app-arm64-release.apk')
 CHANGELOG = os.path.join(ROOT, 'CHANGELOG.md')
 PUBSPEC = os.path.join(APP, 'pubspec.yaml')
 APP_INFO = os.path.join(APP, 'lib/state/app_info.dart')
@@ -111,9 +114,30 @@ def changelog_section(name: str) -> str:
     return section
 
 
+def resolve_apk(explicit: str | None) -> str:
+    """选出可发布的 APK：只接受 CNB 构建并签名的产物，拒绝本地 app/build 包。"""
+    apk = explicit if explicit is not None else DEFAULT_APK
+    build_root = os.path.realpath(os.path.join(APP, 'build'))
+    resolved = os.path.realpath(apk)
+    if resolved == build_root or resolved.startswith(build_root + os.sep):
+        raise Fail(
+            '本地构建已禁用：不能发布 app/build 里的 APK；'
+            '请用 CNB 构建并由 cnb_fetch_sign.py 签名的 dist/app-arm64-release.apk'
+        )
+    if not os.path.exists(apk):
+        raise Fail(
+            f'没有 release 包：{apk}\n'
+            '先让 CNB 云端编译并签名：git push origin main → python3 tools/pocket/cnb_release.py'
+        )
+    return apk
+
+
 def verify_apk(path: str, name: str, build: str) -> None:
     if not os.path.exists(path):
-        raise Fail(f'没有 release 包：{path}\n先跑 tools/build-apk.sh --release {APP}')
+        raise Fail(
+            f'没有 release 包：{path}\n'
+            '先让 CNB 云端编译并签名：git push origin main → python3 tools/pocket/cnb_release.py'
+        )
 
     build_tools = sorted(
         (os.path.join('/root/toolchain/android/build-tools', d)
@@ -270,19 +294,14 @@ def main() -> int:
     )
     parser.add_argument(
         '--apk',
-        help='指定要发布的 APK（默认 app/build/.../app-arm64-release.apk，'
-             '不存在时用 dist/app-arm64-release.apk）。CNB 构建走 dist 那条。',
+        help='指定要发布的 APK（默认 dist/app-arm64-release.apk，由 cnb_fetch_sign.py 生成）；'
+             '不接受 app/build 里的本地构建产物。',
     )
     args = parser.parse_args()
 
     full, name, build = read_version()
     notes = changelog_section(name)
-    if args.apk is not None:
-        apk = args.apk
-        if not os.path.exists(apk):
-            raise Fail(f'--apk 指定的文件不存在：{apk}')
-    else:
-        apk = APK if os.path.exists(APK) else APK_FALLBACK
+    apk = resolve_apk(args.apk)
     print(f'版本      {full}')
     print(f'APK       {apk}')
 

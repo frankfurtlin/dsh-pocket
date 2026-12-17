@@ -9,8 +9,19 @@ App 连的是**你自己的 DSH 主机**（`dsh.frankfurtlin.top`，DSH 本体�
 | 兴趣推送生成 | `tools/pocket/digest.py`（cron `17 */6 * * *`） | 本机 cron | `hermes.frankfurtlin.top/pocket/<secret>/digest.json` + `history/` |
 | 推送历史归档 | `tools/pocket/archive_history.py`（cron `27 */6 * * *`） | 本机 cron | 无（备份到 COS `pocket/digest/<secret>/`，App 读本地那份） |
 | 推送摘要 / 全文提炼 | `tools/pocket/llm-bridge/`（DSH 主机插件，通用模型桥） | 你的 DSH profile（`cordis.patch.yml` 里 link 一行） | App 不直连；由 `digest.py` 在生成时调用 |
-| 更新分发 | `tools/pocket/{release.py,publish_*.py,manifest_sign.py}` | 手动执行 | `static.frankfurtlin.top/apps/pocket/apk/…` + `update.json` |
+| 更新分发 | `tools/pocket/{cnb_release.py,cnb_fetch_sign.py,release.py,manifest_sign.py}` | 手动执行（APK 只由 CNB 云端编译） | `static.frankfurtlin.top/apps/pocket/apk/…` + `update.json` |
 | 日志接收 | `tools/pocket/log_server.py` + `upload_logs.py` | `pocket-log.service` | App 崩溃/诊断日志上报 |
+
+## 构建与发布（2026-12-17）
+
+- 本地 Android 构建已彻底禁用：`tools/build-apk.sh` / `tooling/build-apk.sh` 会直接报错退出；
+  `publish_local.sh` 已删除。
+- APK 只在 CNB 云端编译：`git push origin main` 触发 `.cnb.yml`，未签名包作为提交附件回传。
+- 本机只做签名与发布：`python3 tools/pocket/cnb_release.py` 一条命令（等附件 → 下载 → 用
+  release 密钥签名 → 发布）；也可以分步 `cnb_fetch_sign.py` → `release.py`。
+- `release.py` 只接受 `dist/app-arm64-release.apk`（或 `--apk` 指定的已签名包），拒绝 `app/build/`
+  里的本地构建产物。
+- 完整流程与坑见 [`docs/build.md`](../../docs/build.md)。
 
 ## 摘要语言硬要求（2026-12-15 用户口径，两个都重要）
 

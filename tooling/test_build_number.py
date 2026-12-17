@@ -1,19 +1,16 @@
-"""Tests for tooling/build_number.py and tooling/build-apk.sh.
+"""Tests for tooling/build_number.py.
 
     python3 -m unittest discover -s tooling -p 'test_*.py'
 """
 
 import datetime
-import os
 import pathlib
 import re
-import subprocess
 import unittest
 
 from build_number import MAX_VERSION_CODE, UTC_OFFSET, build_number, check, decode
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-SCRIPT = ROOT / "tooling" / "build-apk.sh"
 
 
 def at(text: str) -> datetime.datetime:
@@ -95,51 +92,6 @@ class BuildNumberTest(unittest.TestCase):
             gradle,
         )
         self.assertIn("flutter.versionCode.takeIf { it > 1 } ?: buildMinuteVersionCode()", gradle)
-
-
-class BuildApkDryRunTest(unittest.TestCase):
-    def run_script(self, *args: str) -> subprocess.CompletedProcess:
-        return subprocess.run(["bash", str(SCRIPT), "--dry-run", *args], capture_output=True, text=True)
-
-    def test_relative_script_ignores_exported_cdpath(self):
-        expected = self.run_script("-n", "10251234")
-        self.assertEqual(expected.returncode, 0, expected.stderr)
-        result = subprocess.run(
-            ["bash", "tooling/build-apk.sh", "--dry-run", "-n", "10251234"],
-            cwd=ROOT, env=dict(os.environ, CDPATH="."), capture_output=True, text=True,
-        )
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(result.stdout, expected.stdout)
-
-    def test_both_flavors_share_one_build_number(self):
-        out = self.run_script("-f", "all").stdout
-        commands = [line for line in out.splitlines() if "flutter build apk" in line]
-        self.assertEqual(len(commands), 2)
-        codes = {re.search(r"--build-number (\d+)", c).group(1) for c in commands}
-        self.assertEqual(len(codes), 1)
-        code = int(codes.pop())
-        now = datetime.datetime.now(UTC_OFFSET)
-        self.assertLess(abs((decode(code) - now).total_seconds()), 180)
-        self.assertIn("--flavor arm64 --target-platform android-arm64", commands[0])
-        self.assertIn("--flavor x64 --target-platform android-x64", commands[1])
-        for c in commands:
-            self.assertRegex(c, rf"--build-name (\S+) --build-number {code} --dart-define=DSH_APP_VERSION=\1\+{code}")
-        self.assertIn("gradlew --stop", out)
-
-    def test_options(self):
-        out = self.run_script("--debug", "-f", "x64", "-t", "lib/dev/runtime_probe_main.dart", "-n", "10251234",
-                              "--build-name", "0.9.0", "--keep-daemon").stdout
-        self.assertIn("flutter build apk --debug --flavor x64 --target-platform android-x64 --build-name 0.9.0 "
-                      "--build-number 10251234 --dart-define=DSH_APP_VERSION=0.9.0+10251234 "
-                      "-t lib/dev/runtime_probe_main.dart", out)
-        self.assertNotIn("gradlew --stop", out)
-
-    def test_refuses_bad_input(self):
-        for args in [("-f", "arm"), ("-n", "0"), ("-n", "abc"), ("-n", str(MAX_VERSION_CODE + 1)),
-                     ("--build-name", "1.0"), ("--", "--build-number", "5"), ("--", "--split-per-abi")]:
-            result = self.run_script(*args)
-            self.assertNotEqual(result.returncode, 0, args)
-            self.assertNotIn("flutter build apk", result.stdout, args)
 
 
 if __name__ == "__main__":

@@ -3,6 +3,10 @@
 > **注**：本文记录的是上游设计，其中提到的第三方托管服务（市场目录、下载桶、
 > 分享托管、论坛、创意工坊后端）本项目**均未启用**，实现里对应端点已移除或置空。
 
+> **2026-12-17 更新**：本地 Android 构建已彻底禁用；本文中出现的 `tooling/build-apk.sh` 等本地
+> 构建命令只作上游/历史记录，不再可用。当前构建与发布流程（CNB 云端编译 + 本机签名发布）
+> 以 [`docs/build.md`](build.md) 与 [`AGENTS.md`](../AGENTS.md)「构建与发布」为准。
+
 App 以 APK 分发、不上商店，更新靠 App 自己查 GitHub Releases、下载、校验、调系统安装器。本文是发版约定和步骤，以及更新链路的取舍。代码在 `app/lib/update/`（检查、下载、校验）、`app/lib/state/update_state.dart`（状态与节流）、`app/lib/ui/update/`（设置行、弹窗）、`app/android/.../update/`（PackageInstaller 安装）。
 
 > **正式发版前必须先换成固定的发布密钥**（见「签名」）。存在 `app/android/key.properties` 时 release 使用其中的发布密钥；缺少配置时仅为本地构建回落到 debug key，不可用于正式发布。
@@ -65,7 +69,7 @@ tooling/build-apk.sh --dry-run -f all   # 只打印要执行的命令
 
 > 正式包由 CNB 构建（未签名），本机用 release 密钥签名并发布：
 > `git push` → `tools/pocket/cnb_fetch_sign.py` → `tools/pocket/release.py --apk ...`。
-> 详见 [`docs/build.md`](build.md) §14。
+> 详见 [`docs/build.md`](build.md)。
 
 脚本把构建时间编成 versionCode，传给 `--build-number`，同时传 `--build-name` 和 `DSH_APP_VERSION`：
 

@@ -54,8 +54,8 @@ Android 8.0+ (`minSdk 26`), arm64, package name `top.frankfurtlin.dshfusion`.
 Then open **Settings → Remote hosts → Add SSH host** and fill in address, port and credentials.
 Paste the **DSH login token** — the `?token=` value from the `dsh web` launch URL.
 
-To build it yourself see [docs/build.md](docs/build.md): local toolchain, signing, build timings
-and the pitfalls worth knowing.
+Builds run on CNB's cloud runner; this host only signs and publishes. See
+[docs/build.md](docs/build.md) for the cloud build flow, versioning, R8 notes and release steps.
 
 ## The phone bridge
 
@@ -93,7 +93,7 @@ packages/bridge-server/  MCP + phone WebSocket server
 packages/dsh_client/     Pure Dart client for the DSH API
 packages/dsh_remote/     Transports
 runtime/                 Plugins that run inside the host DSH
-tools/  docs/            Build scripts and documentation
+tools/  docs/            Verification/release tooling and documentation
 ```
 
 `app/lib/` holds the UI and Riverpod state; `app/android/` the bridge service and the accessibility

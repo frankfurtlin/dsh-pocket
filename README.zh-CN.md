@@ -64,7 +64,7 @@ https://static.frankfurtlin.top/apps/pocket/apk/dsh-pocket-1.7.2-39-arm64.apk
 - 或者「设置 → 远程主机 → 添加 SSH 主机」填地址、端口、用户名与凭据；
   **DSH 登录令牌**填 `dsh web` 启动链接里的 `?token=` 值
 
-从源码构建见 [`docs/build.md`](docs/build.md)（本机构建、签名、提速与坑清单）。
+从源码构建见 [`docs/build.md`](docs/build.md)：APK 只在 CNB 云端编译；本机只做签名与发布（本地构建已禁用）。
 
 ## 服务器侧
 
@@ -91,7 +91,7 @@ packages/bridge-server/  服务器端手机桥（MCP + 手机 WebSocket）
 packages/dsh_client/     纯 Dart 客户端：HTTP/SSE、mux、会话与工作区 API
 packages/dsh_remote/     远程传输
 runtime/                 跑在宿主 DSH 里的插件（原生插件协议）
-tools/                   build-apk.sh / verify-bridge.sh / pocket（摘要与发布）
+tools/                   check.sh / verify-bridge.sh / pocket（验证、摘要与发布）
 docs/                    构建、架构、设计与运维文档
 ```
 
@@ -99,7 +99,7 @@ docs/                    构建、架构、设计与运维文档
 
 | 文档 | 内容 |
 |---|---|
-| [`docs/build.md`](docs/build.md) | **怎么编译**：CNB 远程构建、本机签名、提速、签名、R8 复盘、坑清单 |
+| [`docs/build.md`](docs/build.md) | **怎么构建**：CNB 云端编译（本地构建已禁用）、本机签名与发布、版本号、R8 复盘、坑清单 |
 | [`docs/testing.md`](docs/testing.md) | **怎么验证**：本机单测 / golden、真机与 CI 模拟器的 integration 冒烟 |
 | [`docs/pocket-status.md`](docs/pocket-status.md) | 当前实现状态与真机验证记录 |
 | [`docs/architecture.md`](docs/architecture.md) | 架构与数据流 |

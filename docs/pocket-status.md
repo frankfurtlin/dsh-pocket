@@ -79,17 +79,16 @@
 
 ## 构建
 
+本地构建已彻底禁用（`tools/build-apk.sh` / `tooling/build-apk.sh` 会直接报错退出）。APK 只在 CNB
+云端编译（`git push origin main` 触发 `.cnb.yml`），本机只做签名与发布：
+
 ```bash
-tools/build-apk.sh --debug            # 153MB，秒级增量
-tools/build-apk.sh --release          # ~66MB，R8 要跑 20–30 分钟（7GB 内存的机器会吃 swap）
+git push origin main
+python3 tools/pocket/cnb_release.py     # 等 CNB 附件 → 签名 → 发布
 ```
 
-环境在 `/root/toolchain/env.sh`（JDK17 / Android SDK / Flutter）。注意两件事：
-- AGP 9.1.0 比 Flutter 要求的 9.1.1 低一个 patch，构建脚本默认加 `--android-skip-build-dependency-validation` 旁路；
-  手动跑 gradle 时对应属性是 **`-PskipDependencyChecks=true`**。
-- `sqlite3` 的 build hook 要从 github.com 下 `libsqlite3.arm64.android.so`，本机网络拿不到；
-  已用代理下载并塞进 `app/.dart_tool/hooks_runner/shared/sqlite3/build/download-e684ef86/libsqlite3.so`（sha256 校验通过）。
-  清过 `.dart_tool` 之后要重新塞。
+本机只需要 `/root/toolchain` 里的 Flutter / JDK / Android build-tools 来跑 `flutter analyze` /
+`flutter test`、签名和校验 APK；完整流程与坑见 [`docs/build.md`](build.md)。
 
 ## 验证
 
@@ -121,7 +120,7 @@ https://static.frankfurtlin.top/apps/pocket/apk/dsh-pocket-1.7.2-39-arm64.apk
 | 来源 | CNB 构建（未签名）→ 本机 `tools/pocket/cnb_fetch_sign.py` 签名 → `release.py` 发布 |
 
 自动更新清单：`https://static.frankfurtlin.top/apps/pocket/update.json`。
-构建链路见 [`docs/build.md`](build.md) §14。
+构建链路见 [`docs/build.md`](build.md)。
 
 ## 连接方式只剩一种
 
