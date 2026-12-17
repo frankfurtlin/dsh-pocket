@@ -36,6 +36,11 @@ node packages/bridge-server/tools/smoke.mjs              # 桥服务冒烟（91 
 - **不手改生成物**：`app/build/`、`.dart_tool/`、`app/lib/l10n/gen/*`。界面文案改
   `app/lib/l10n/parts/*.arb`（中英同步）后重新生成，不要直接编辑 gen 结果。
 - **只暂存明确路径**，不要 `git add .`。
+- **改功能必须全仓同步文档、规则和用户文案**（用户 2026-12-18 定的规矩）：每次改完功能，先
+  在仓库里搜相关词，按 `README*.md`、`docs/`、`AGENTS.md`、`CHANGELOG.md`、`tools/pocket/README.md`、
+  `app/lib/l10n/parts/*.arb` 与帮助页的顺序，把行为、入口、按钮、频率、标签规则和限制条件的描述
+  一起改掉。只改代码不改文档不算完成；找不到对应文档就在合适位置补一节。交付时列出同步了哪些
+  文档（以及确认无关的文档）。
 - **手机桥的 caps 与实现必须一致**：`BridgeService.CAPS` 里每一条都要有一个
   `case`，服务端 `packages/bridge-server/src/tools.js` 与 `tools/fake-phone.mjs`
   同步加对应工具，否则会出现"宣告了但调用失败"。

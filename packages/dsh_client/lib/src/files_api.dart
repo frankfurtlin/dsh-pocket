@@ -9,7 +9,8 @@
 ///   the HTTP carrier falls back to the authenticated
 ///   `GET /api/file?path=<absolute>` route (whole file, capped by the Host's
 ///   image byte limit, 20 MiB by default).
-/// * `officeToPdf/render`: the official Web client's Office preview (the Host
+/// * `officeKit/render` (DSH ≥ 0.2.2) or its predecessor
+///   `officeToPdf/render`: the official Web client's Office preview (the Host
 ///   converts DOC/DOCX/XLS/XLSX/PPT/PPTX with LibreOffice).
 library;
 
@@ -197,26 +198,53 @@ extension DshFilesApi on DshClient {
     }
   }
 
-  /// `officeToPdf/render`: the Host converts an Office file
-  /// (DOC/DOCX/XLS/XLSX/PPT/PPTX) to PDF for a foreground preview; returns
-  /// the PDF and the fonts the document wanted but the Host lacks.
+  /// Whether the Host can convert an Office file for a preview. DSH 0.2.2
+  /// renamed the Remote methods to `officeKit/*`; older Hosts still use
+  /// `officeToPdf/*`. The HTTP carrier cannot probe a catalog, so its answer
+  /// is optimistic and [renderOfficePdf] falls back on a missing endpoint.
+  bool get canRenderOffice => supportsEndpoint('officeKit/render') || supportsEndpoint('officeToPdf/render');
+
+  /// The Host converts an Office file (DOC/DOCX/XLS/XLSX/PPT/PPTX) to PDF for
+  /// a foreground preview; returns the PDF and the fonts the document wanted
+  /// but the Host lacks. New Hosts answer on `officeKit/render`, old ones on
+  /// `officeToPdf/render`.
   Future<({Uint8List pdf, List<String> missingFonts})> renderOfficePdf(String sessionId, String path) async {
-    if (!supportsEndpoint('officeToPdf/render')) {
+    final endpoints = <String>[
+      if (supportsEndpoint('officeKit/render')) 'officeKit/render',
+      if (supportsEndpoint('officeToPdf/render')) 'officeToPdf/render',
+    ];
+    if (endpoints.isEmpty) {
       throw DshRemoteException('workspace-file/unsupported', 'this connection cannot convert Office files', {
         'path': path,
       });
     }
-    final value = asMapOrEmpty(
-      await rpc.call('officeToPdf/render', {
-        'workspaceFileScopeId': sessionId,
-        'path': path,
-        'priority': 'foreground',
-      }, const Duration(minutes: 3)),
-    );
-    return (
-      pdf: _bytesOf(value['data']),
-      missingFonts: [for (final font in asListOrEmpty(value['missingFonts'])) ?asString(font)],
-    );
+    Object? lastError;
+    for (var i = 0; i < endpoints.length; i++) {
+      final endpoint = endpoints[i];
+      try {
+        final value = asMapOrEmpty(
+          await rpc.call(endpoint, {
+            'workspaceFileScopeId': sessionId,
+            'path': path,
+            'priority': 'foreground',
+          }, const Duration(minutes: 3)),
+        );
+        return (
+          pdf: _bytesOf(value['data']),
+          missingFonts: [for (final font in asListOrEmpty(value['missingFonts'])) ?asString(font)],
+        );
+      } on DshRemoteException catch (error) {
+        lastError = error;
+        const missing = {'gateway/not-found', 'gateway/method-not-found', 'METHOD_NOT_ALLOWED'};
+        if (!missing.contains(error.code) || i == endpoints.length - 1) rethrow;
+      } on DshHttpException catch (error) {
+        // An old local Host answers an unknown Remote method with HTTP 404/405.
+        lastError = error;
+        final missing = error.statusCode == 404 || error.statusCode == 405;
+        if (!missing || i == endpoints.length - 1) rethrow;
+      }
+    }
+    throw lastError ?? const DshRemoteException('workspace-file/unsupported', 'this connection cannot convert Office files');
   }
 
   /// The whole file in memory (small files: thumbnails, previews).

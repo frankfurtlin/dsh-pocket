@@ -307,7 +307,7 @@ void main() {
         } else {
           final Uint8List bytes;
           final Map<String, Object?> value;
-          if (endpoint == 'officeToPdf/render') {
+          if (endpoint == 'officeKit/render') {
             bytes = Uint8List.fromList(utf8.encode('%PDF-1.7 fake'));
             value = {
               ...stat,
@@ -361,6 +361,79 @@ void main() {
       final office = await client.renderOfficePdf('s', 'deck.pptx');
       expect(utf8.decode(office.pdf), '%PDF-1.7 fake');
       expect(office.missingFonts, ['Calibri']);
+    });
+  });
+
+  group('renderOfficePdf', () {
+    test('prefers officeKit/render when the Host has the new method', () async {
+      final carrier = _BytesCarrier(
+        {
+          'officeKit/render': (_) => {
+            'data': base64Encode(utf8.encode('%PDF-1.7 new')),
+            'missingFonts': ['Calibri'],
+          },
+        },
+        allowed: {'officeKit/render'},
+      );
+      final client = DshClient.withCarrier(carrier);
+      expect(client.canRenderOffice, isTrue);
+      final office = await client.renderOfficePdf('s', 'deck.pptx');
+      expect(utf8.decode(office.pdf), '%PDF-1.7 new');
+      expect(office.missingFonts, ['Calibri']);
+      expect(carrier.calls.map((c) => c.$1), ['officeKit/render']);
+    });
+
+    test('falls back to officeToPdf/render on an older Host', () async {
+      final carrier = _BytesCarrier({
+        'officeToPdf/render': (_) => {
+          'data': base64Encode(utf8.encode('%PDF-1.7 old')),
+          'missingFonts': const <String>[],
+        },
+      });
+      final client = DshClient.withCarrier(carrier);
+      final office = await client.renderOfficePdf('s', 'deck.pptx');
+      expect(utf8.decode(office.pdf), '%PDF-1.7 old');
+      expect(carrier.calls.map((c) => c.$1), ['officeKit/render', 'officeToPdf/render']);
+    });
+
+    test('falls back on HTTP 404 from an older local Host', () async {
+      final carrier = _BytesCarrier({
+        'officeKit/render': (_) => throw const DshHttpException(404, 'not found'),
+        'officeToPdf/render': (_) => {
+          'data': base64Encode(utf8.encode('%PDF-1.7 old')),
+          'missingFonts': const <String>[],
+        },
+      });
+      final client = DshClient.withCarrier(carrier);
+      final office = await client.renderOfficePdf('s', 'deck.pptx');
+      expect(utf8.decode(office.pdf), '%PDF-1.7 old');
+      expect(carrier.calls.map((c) => c.$1), ['officeKit/render', 'officeToPdf/render']);
+    });
+
+    test('a conversion failure is not retried on the old endpoint', () async {
+      final carrier = _BytesCarrier({
+        'officeKit/render': (_) => throw const DshRemoteException('document-render/failed', 'no converter'),
+        'officeToPdf/render': (_) => {
+          'data': base64Encode(utf8.encode('%PDF-1.7 old')),
+          'missingFonts': const <String>[],
+        },
+      });
+      final client = DshClient.withCarrier(carrier);
+      await expectLater(
+        client.renderOfficePdf('s', 'deck.pptx'),
+        throwsA(isA<DshRemoteException>().having((e) => e.code, 'code', 'document-render/failed')),
+      );
+      expect(carrier.calls.map((c) => c.$1), ['officeKit/render']);
+    });
+
+    test('no conversion endpoint says unsupported', () async {
+      final carrier = _BytesCarrier(const {}, allowed: {'workspaceFiles/stat'});
+      final client = DshClient.withCarrier(carrier);
+      expect(client.canRenderOffice, isFalse);
+      await expectLater(
+        client.renderOfficePdf('s', 'deck.pptx'),
+        throwsA(isA<DshRemoteException>().having((e) => e.code, 'code', 'workspace-file/unsupported')),
+      );
     });
   });
 

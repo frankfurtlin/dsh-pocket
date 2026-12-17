@@ -15,7 +15,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 const _dir = 'https://feed.example/pocket/secret/';
 const _feedUrl = '${_dir}digest.json';
-const _at = '2026-12-17T22:22:00+08:00';
+final _at = DateTime.now().toUtc().toIso8601String();
 
 Map<String, Object?> _item(int i, {String tier = 'P2'}) => {
   'id': 'i$i',

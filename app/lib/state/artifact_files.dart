@@ -84,7 +84,7 @@ class ArtifactFiles {
   }
 
   /// Whether the Host can turn Office files into PDFs for a preview.
-  bool get canConvertOffice => connection?.client.supportsEndpoint('officeToPdf/render') ?? false;
+  bool get canConvertOffice => connection?.client.canRenderOffice ?? false;
 
   /// A PDF of an Office file, converted by the Host (as the official Web
   /// client previews them) and kept in the cache until the file changes.

@@ -3,7 +3,7 @@
 // See THIRD_PARTY_NOTICES.md.
 
 /// Binary Remote results over HTTP (`workspaceFiles/readBytes`,
-/// `officeToPdf/render`).
+/// `officeKit/render`, and the older `officeToPdf/render`).
 ///
 /// The Host's Connection (`@deepseek-ai/dsh-client-connection`,
 /// `fullResponse`) answers a result carrying byte attachments as

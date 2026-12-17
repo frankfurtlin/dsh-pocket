@@ -100,6 +100,8 @@ const Set<String> harnessRemoteAllowlist = {
   'workspaceFiles/changes',
   'officeToPdf/render',
   'officeToPdf/generation',
+  'officeKit/render',
+  'officeKit/generation',
   'workspace/archiveSession',
   'workspace/create',
   'workspace/delete',
@@ -126,7 +128,11 @@ const Set<String> harnessRemoteAllowlist = {
 
 /// Endpoints whose binary results arrive as a base64 `data` string over the
 /// tunnel (locally they are multipart, which the HTTP carrier rejects).
-const Set<String> base64ResultEndpoints = {'workspaceFiles/readBytes', 'officeToPdf/render'};
+const Set<String> base64ResultEndpoints = {
+  'workspaceFiles/readBytes',
+  'officeToPdf/render',
+  'officeKit/render',
+};
 
 /// Requests above this go through `harness.remote.transfer.*`.
 const int directRemoteCallBytes = 2 * 1024 * 1024;
