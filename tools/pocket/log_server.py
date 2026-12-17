@@ -13,6 +13,7 @@
 """
 from __future__ import annotations
 
+import base64
 import ipaddress
 import json
 import os
@@ -21,7 +22,7 @@ import socket
 import sys
 import threading
 import xml.etree.ElementTree as ET
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 from urllib.request import Request, urlopen
 from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -33,6 +34,10 @@ FEEDBACK_DIR = os.environ.get('POCKET_FEEDBACK_DIR', '/root/logs/pocket/feedback
 PUBLISH_ROOT = os.environ.get('POCKET_PUBLISH_ROOT', '/srv/hermes/pocket')
 FEEDBACK_PATH = re.compile(r'^/pocket/([a-z0-9]+)/feedback$')
 SOURCES_PATH = re.compile(r'^/pocket/([a-z0-9]+)/sources$')
+TIMELINE_PATH = re.compile(r'^/pocket/([a-z0-9]+)/timeline$')
+SEARCH_PATH = re.compile(r'^/pocket/([a-z0-9]+)/search$')
+TIMELINE_PAGE = 20
+TIMELINE_MAX = 40
 INTERESTS_FILE = os.environ.get('POCKET_INTERESTS_FILE', '/root/workspace/dsh-pocket/tools/pocket/interests.json')
 MAX_FEEDS = 20
 SECRET_FILE = os.environ.get('POCKET_LOG_ENV', '/root/.secrets/pocket-log.env')
@@ -80,6 +85,30 @@ class Handler(BaseHTTPRequestHandler):
         match = SOURCES_PATH.match(path)
         if match:
             self._sources_get(match.group(1))
+            return
+        match = TIMELINE_PATH.match(path)
+        if match:
+            try:
+                body = _timeline_payload(match.group(1), *_query_int(self.path, 'cursor', 'limit'))
+            except ValueError as exc:
+                self._deny(400, str(exc))
+                return
+            if body is None:
+                self._deny(404, 'unknown feed')
+                return
+            self._json(body)
+            return
+        match = SEARCH_PATH.match(path)
+        if match:
+            try:
+                body = _search_payload(match.group(1), *_query_search(self.path))
+            except ValueError as exc:
+                self._deny(400, str(exc))
+                return
+            if body is None:
+                self._deny(404, 'unknown feed')
+                return
+            self._json(body)
             return
         self._deny(404, 'not found')
 
@@ -245,6 +274,14 @@ class Handler(BaseHTTPRequestHandler):
         os.replace(tmp, path)
         self._ok(len(feeds))
 
+    def _json(self, payload: dict) -> None:
+        body = json.dumps(payload, ensure_ascii=False).encode()
+        self.send_response(200)
+        self.send_header('Content-Type', 'application/json')
+        self.send_header('Content-Length', str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
     def _ok(self, accepted: int) -> None:
         body = json.dumps({'ok': True, 'accepted': accepted}).encode()
         self.send_response(200)
@@ -328,6 +365,177 @@ def _test_feed(url: str) -> int | None:
         return len(root.findall('{http://www.w3.org/2005/Atom}entry'))
     items = root.findall('.//item')
     return len(items) if items or root.tag == 'rss' else None
+
+
+def _query_int(path: str, cursor_key: str, limit_key: str) -> tuple[str | None, int]:
+    query = parse_qs(urlparse(path).query)
+    cursor = (query.get(cursor_key) or [None])[0]
+    try:
+        limit = int((query.get(limit_key) or [str(TIMELINE_PAGE)])[0])
+    except (TypeError, ValueError):
+        limit = TIMELINE_PAGE
+    return cursor, max(1, min(TIMELINE_MAX, limit))
+
+
+def _query_search(path: str) -> tuple[str, int, int]:
+    query = parse_qs(urlparse(path).query)
+    text = str((query.get('q') or [''])[0]).strip()[:80]
+    try:
+        offset = int((query.get('offset') or ['0'])[0])
+    except (TypeError, ValueError):
+        offset = 0
+    try:
+        limit = int((query.get('limit') or [str(TIMELINE_PAGE)])[0])
+    except (TypeError, ValueError):
+        limit = TIMELINE_PAGE
+    return text, max(0, offset), max(1, min(TIMELINE_MAX, limit))
+
+
+def _read_json(path: str):
+    try:
+        with open(path, encoding='utf-8') as handle:
+            return json.load(handle)
+    except (OSError, json.JSONDecodeError):
+        return None
+
+
+def _encode_cursor(value: dict) -> str:
+    raw = json.dumps(value, separators=(',', ':')).encode()
+    return base64.urlsafe_b64encode(raw).decode().rstrip('=')
+
+
+def _decode_cursor(value: str) -> dict:
+    try:
+        padded = value + '=' * (-len(value) % 4)
+        decoded = json.loads(base64.urlsafe_b64decode(padded.encode()).decode())
+    except (ValueError, json.JSONDecodeError, UnicodeDecodeError):
+        raise ValueError('invalid cursor') from None
+    if not isinstance(decoded, dict) or not isinstance(decoded.get('k'), str):
+        raise ValueError('invalid cursor')
+    try:
+        offset = int(decoded.get('o', 0))
+    except (TypeError, ValueError):
+        raise ValueError('invalid cursor') from None
+    if offset < 0:
+        raise ValueError('invalid cursor')
+    return {'k': decoded['k'], 'o': offset}
+
+
+def _feed_refs(secret: str) -> list[dict] | None:
+    root = os.path.join(PUBLISH_ROOT, secret)
+    if not os.path.isdir(root):
+        return None
+    refs: list[dict] = []
+    current_path = os.path.join(root, 'digest.json')
+    current = _read_json(current_path) or {}
+    current_at = current.get('generatedAt') if isinstance(current, dict) else None
+    if isinstance(current, dict) and current.get('items'):
+        refs.append({'key': 'current', 'at': current_at or '', 'path': current_path})
+    index = _read_json(os.path.join(root, 'history', 'index.json')) or {}
+    for batch in (index.get('batches') or []) if isinstance(index, dict) else []:
+        if not isinstance(batch, dict) or not batch.get('id'):
+            continue
+        if isinstance(current, dict) and current.get('items') and batch.get('at') == current_at:
+            continue
+        path = os.path.join(root, 'history', f"{batch['id']}.json")
+        if os.path.exists(path):
+            refs.append({'key': str(batch['id']), 'at': batch.get('at') or '', 'path': path})
+    return refs
+
+
+def _timeline_payload(secret: str, cursor: str | None, limit: int) -> dict | None:
+    refs = _feed_refs(secret)
+    if refs is None:
+        return None
+    start_ridx, start_off = 0, 0
+    if cursor:
+        decoded = _decode_cursor(cursor)
+        for index, ref in enumerate(refs):
+            if ref['key'] == decoded['k']:
+                start_ridx, start_off = index, decoded['o']
+                break
+        else:
+            raise ValueError('stale cursor')
+    page: list[dict] = []
+    seen: set[str] = set()
+    for ridx in range(start_ridx, len(refs)):
+        ref = refs[ridx]
+        batch = _read_json(ref['path']) or {}
+        items = batch.get('items') if isinstance(batch, dict) else None
+        if not isinstance(items, list):
+            items = []
+        offset = start_off if ridx == start_ridx else 0
+        for pos in range(offset, len(items)):
+            item = items[pos]
+            if not isinstance(item, dict):
+                continue
+            item_id = str(item.get('id') or '')
+            if item_id and item_id in seen:
+                continue
+            if item_id:
+                seen.add(item_id)
+            copy = dict(item)
+            copy['feedAt'] = ref['at']
+            copy['feedBatch'] = ref['key']
+            page.append(copy)
+            if len(page) >= limit:
+                next_off = pos + 1
+                has_more = next_off < len(items) or ridx + 1 < len(refs)
+                next_cursor = _encode_cursor({'k': ref['key'], 'o': next_off}) if has_more else None
+                return {'ok': True, 'items': page, 'nextCursor': next_cursor, 'hasMore': has_more}
+    return {'ok': True, 'items': page, 'nextCursor': None, 'hasMore': False}
+
+
+def _search_text(item: dict) -> str:
+    parts = [str(item.get('title') or ''), str(item.get('summary') or ''),
+             str(item.get('source') or ''), ' '.join(str(tag) for tag in (item.get('tags') or []))]
+    summary = item.get('aiSummary') if isinstance(item.get('aiSummary'), dict) else {}
+    parts.extend([str(summary.get('tldr') or ''), ' '.join(str(p) for p in (summary.get('points') or [])),
+                  str(summary.get('why') or '')])
+    detail = item.get('aiDetail') if isinstance(item.get('aiDetail'), dict) else {}
+    for section in (detail.get('sections') or []):
+        if isinstance(section, dict):
+            parts.extend([str(section.get('h') or ''), str(section.get('p') or '')])
+    return ' '.join(parts).lower()
+
+
+def _search_payload(secret: str, query: str, offset: int, limit: int) -> dict | None:
+    refs = _feed_refs(secret)
+    if refs is None:
+        return None
+    needle = query.strip().lower()
+    if not needle:
+        return {'ok': True, 'items': [], 'nextOffset': None, 'hasMore': False}
+    matches: list[dict] = []
+    seen: set[str] = set()
+    stop_at = offset + limit + 1
+    for ref in refs:
+        batch = _read_json(ref['path']) or {}
+        items = batch.get('items') if isinstance(batch, dict) else None
+        if not isinstance(items, list):
+            continue
+        for item in items:
+            if not isinstance(item, dict):
+                continue
+            item_id = str(item.get('id') or '')
+            if item_id in seen:
+                continue
+            if needle not in _search_text(item):
+                continue
+            if item_id:
+                seen.add(item_id)
+            copy = dict(item)
+            copy['feedAt'] = ref['at']
+            copy['feedBatch'] = ref['key']
+            matches.append(copy)
+            if len(matches) >= stop_at:
+                break
+        if len(matches) >= stop_at:
+            break
+    page = matches[offset:offset + limit]
+    has_more = len(matches) > offset + limit
+    return {'ok': True, 'items': page, 'nextOffset': offset + len(page) if has_more else None,
+            'hasMore': has_more}
 
 
 def main() -> int:

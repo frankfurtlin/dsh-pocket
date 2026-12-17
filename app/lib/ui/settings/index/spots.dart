@@ -387,9 +387,10 @@ final _pages = <SettingsPageMeta>[
   ),
   SettingsPageMeta(
     SettingsPageId.digestSources,
+    parent: SettingsPageId.digest,
     title: (l) => l.digestSourcesTitle,
-    group: _ai,
     keywords: (l) => l.digestSourcesSubtitle,
+    row: false,
     links: const ['digest-sources'],
   ),
   // AI

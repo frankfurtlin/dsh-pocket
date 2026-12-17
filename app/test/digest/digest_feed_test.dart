@@ -1,63 +1,41 @@
-// 消息页是一条流：最新一批在上面，往下滑按批次接上 history/ 里的旧内容 ——
-// 不再有单独的「推送历史」页，也不需要用户先点进某个入口。
-//
-// 这里守住三件事：
-//   1. 滑到底会把更早的批次接在同一张列表里（当前批次不会重复出现）；
-//   2. 全部翻完后底部只说一句「已经是全部历史了」，不会假装还有更多；
-//   3. 某一批加载失败时，底部给一行可点的重试，已经看到的内容不受影响。
+// 消息时间线：第一页只取 20 条；滑到底才取下页；同一天合在一个日期头下；
+// 读状态保留；下一页失败只影响底部并提供重试。
 
 import 'dart:convert';
 
 import 'package:dsh_app/digest/digest_api.dart';
 import 'package:dsh_app/digest/digest_page.dart';
-import 'package:dsh_app/digest/digest_reader_page.dart';
 import 'package:dsh_app/digest/digest_read_state.dart';
-import 'package:dsh_app/digest/digest_tile.dart';
+import 'package:dsh_app/digest/digest_reader_page.dart';
 import 'package:dsh_app/l10n/l10n.dart';
 import 'package:dsh_app/ui/theme/theme.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-const _feedDirectory = 'https://feed.example/pocket/secret/';
-const _feedUrl = '${_feedDirectory}digest.json';
+const _dir = 'https://feed.example/pocket/secret/';
+const _feedUrl = '${_dir}digest.json';
+final _now = DateTime.now().toUtc();
+final _today = _now.toIso8601String();
+final _yesterday = _now.subtract(const Duration(days: 1)).toIso8601String();
 
-/// 当前这一批：30 条，一屏放不下 —— 保证首屏不会自动把历史也填进来。
-Map<String, Object?> _snapshot() => {
-  'generatedAt': '2026-12-10T06:18:20+08:00',
-  'items': [
-    for (var i = 0; i < 30; i++)
-      {
-        'id': 'new-$i',
-        'title': '最新的一条 $i',
-        'summary': '摘要 $i',
-        'source': 'X',
-        'url': 'https://example.com/new/$i',
-        'publishedAt': '2026-12-10T05:00:00Z',
-        'tags': const ['AI'],
-      },
-  ],
+Map<String, Object?> _item(String id, String title, {String at = '', String tier = 'P2', double rank = 0.5, int index = 0}) => {
+  'id': id,
+  'title': title,
+  'summary': '摘要 $title',
+  'source': 'X',
+  'url': 'https://example.com/$title',
+  'publishedAt': at.isEmpty ? _today : at,
+  'tags': const ['AI'],
+  'tier': tier,
+  'rank': rank,
+  'score': 20 - index,
+  'feedAt': at.isEmpty ? _today : at,
+  'aiSummary': {'tldr': 'AI $title', 'points': ['要点甲', '要点乙', '要点丙'], 'why': '为什么'},
 };
 
-/// 索引里的第一批就是当前这一批（id 相同），必须被跳过。
-String _index() => jsonEncode({
-  'batches': [
-    {'id': '20261210-0618', 'at': '2026-12-10T06:18:20+08:00', 'count': 30, 'titles': ['最新的一条 0']},
-    {'id': '20261209-1800', 'at': '2026-12-09T18:00:00+08:00', 'count': 2, 'titles': ['更早的一条', '再早一条']},
-    {'id': '20261209-1200', 'at': '2026-12-09T12:00:00+08:00', 'count': 1, 'titles': ['最老的一条']},
-  ],
-});
-
-String _batch(String id) => jsonEncode({
-  'generatedAt': '2026-12-09T18:00:00+08:00',
-  'items': [
-    if (id == '20261209-1800') ...[
-      {'id': 'old-1', 'title': '更早的一条', 'url': 'https://example.com/old/1'},
-      {'id': 'old-2', 'title': '再早一条', 'url': 'https://example.com/old/2'},
-    ] else
-      {'id': 'old-3', 'title': '最老的一条', 'url': 'https://example.com/old/3'},
-  ],
-});
+String _timeline(List<Map<String, Object?>> items, {String? next, bool more = false}) =>
+    jsonEncode({'ok': true, 'items': items, 'nextCursor': next, 'hasMore': more});
 
 Widget _app(Widget home) => MaterialApp(
   debugShowCheckedModeBanner: false,
@@ -70,9 +48,14 @@ Widget _app(Widget home) => MaterialApp(
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-
   final zh = lookupL10n(AppLocale.zhCN);
   final wasNative = DigestApi.native;
+
+  final page1 = [for (var i = 0; i < 20; i++) _item('p1-$i', '今天第 $i 条', index: i)];
+  final page2 = [
+    _item('p2-0', '昨天的第一条', at: _yesterday, index: 21),
+    _item('p2-1', '昨天的第二条', at: _yesterday, index: 22),
+  ];
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
@@ -80,13 +63,6 @@ void main() {
     DigestApi.native = false;
     DigestApi.feedUrl = _feedUrl;
     DigestApi.forgetCached();
-    DigestApi.jsonFetcher = (url) async {
-      if (url == _feedUrl) return jsonEncode(_snapshot());
-      if (url.endsWith('history/index.json')) return _index();
-      if (url.endsWith('history/20261209-1800.json')) return _batch('20261209-1800');
-      if (url.endsWith('history/20261209-1200.json')) return _batch('20261209-1200');
-      throw StateError('unexpected url $url');
-    };
   });
 
   tearDown(() {
@@ -95,7 +71,22 @@ void main() {
     DigestApi.forgetCached();
   });
 
-  Future<void> pumpPage(WidgetTester tester) async {
+  void installFetcher({bool failNext = false}) {
+    DigestApi.jsonFetcher = (url) async {
+      if (url == _feedUrl) return jsonEncode({'generatedAt': _today, 'items': page1.take(1).toList()});
+      if (url.contains('/timeline')) {
+        final cursor = Uri.parse(url).queryParameters['cursor'];
+        if (cursor == 'c1') {
+          if (failNext) throw StateError('offline');
+          return _timeline(page2);
+        }
+        return _timeline(page1, next: 'c1', more: true);
+      }
+      throw StateError('unexpected $url');
+    };
+  }
+
+  Future<void> pump(WidgetTester tester) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
@@ -110,80 +101,58 @@ void main() {
     }
   }
 
-  testWidgets('scrolling past the newest batch appends older batches in place', (tester) async {
-    await pumpPage(tester);
+  testWidgets('first page is 20 items; next page loads only after scrolling', (tester) async {
+    installFetcher();
+    await pump(tester);
 
-    expect(find.text('最新的一条 0'), findsOneWidget);
-    expect(find.text('更早的一条'), findsNothing, reason: '首屏只有最新一批');
-    expect(find.byType(DigestTile), findsWidgets);
-    // 批次之间的分界：最新一批有自己的头和未读数（30 条都没读）。
-    expect(find.byKey(const ValueKey('digest-batch-20261210-0618')), findsOneWidget);
-    expect(find.byKey(const ValueKey('digest-batch-unread-20261210-0618')), findsOneWidget);
-    expect(find.text(zh.digestBatchUnread(30)), findsOneWidget);
-    // 未读圆点：这一条还没打开过。
-    expect(find.byKey(const ValueKey('digest-unread-new-0')), findsOneWidget);
+    expect(find.text('今天第 0 条'), findsOneWidget);
+    expect(find.text('昨天的第一条'), findsNothing, reason: '进入页面不能把全部历史拉下来');
+    expect(find.textContaining('${zh.digestToday} · '), findsOneWidget);
 
     await scrollToBottom(tester);
-
-    expect(find.text('更早的一条'), findsOneWidget);
-    expect(find.text('最老的一条'), findsOneWidget);
+    expect(find.text('昨天的第一条'), findsOneWidget);
+    expect(find.text('昨天的第二条'), findsOneWidget);
+    expect(find.textContaining('${zh.digestYesterday} · '), findsOneWidget);
     expect(find.text(zh.digestEndOfHistory), findsOneWidget);
-    // 每一批都有自己的日期头；更早的两批也各有一条。
-    expect(find.byKey(const ValueKey('digest-batch-20261209-1800')), findsOneWidget);
-    expect(find.byKey(const ValueKey('digest-batch-20261209-1200')), findsOneWidget);
-    // 当前这一批不会被历史那一份重复接一遍。
-    expect(find.text('最新的一条 0'), findsNothing, reason: '滑到底后顶部那批已经滚出屏幕');
   });
 
-  testWidgets('read state survives leaving and reopening the page', (tester) async {
-    await pumpPage(tester);
-    await tester.tap(find.text('最新的一条 0'));
+  testWidgets('opening an item marks it read and the title keeps no dot afterwards', (tester) async {
+    installFetcher();
+    await pump(tester);
+
+    expect(find.byKey(const ValueKey('digest-unread-p1-0')), findsOneWidget);
+    await tester.tap(find.text('今天第 0 条'));
     await tester.pumpAndSettle();
-
-    await tester.pumpWidget(_app(const SizedBox()));
-    await tester.pumpAndSettle();
-    await tester.pumpWidget(_app(const DigestPage()));
-    await tester.pumpAndSettle();
-
-    expect(find.byKey(const ValueKey('digest-unread-new-0')), findsNothing);
-  });
-
-  testWidgets('opening an item marks it read and the unread count drops', (tester) async {
-    await pumpPage(tester);
-
-    expect(find.byKey(const ValueKey('digest-unread-new-0')), findsOneWidget);
-    expect(find.text(zh.digestBatchUnread(30)), findsOneWidget);
-
-    await tester.tap(find.text('最新的一条 0'));
-    await tester.pumpAndSettle();
-    // 阅读器打开了（摘要页），返回后那一条是已读。
     expect(find.byType(DigestReaderPage), findsOneWidget);
     tester.state<NavigatorState>(find.byType(Navigator).first).pop();
     await tester.pumpAndSettle();
-
-    expect(find.byKey(const ValueKey('digest-unread-new-0')), findsNothing);
-    expect(find.text(zh.digestBatchUnread(29)), findsOneWidget);
-    expect(find.text(zh.digestBatchUnread(30)), findsNothing);
+    expect(find.byKey(const ValueKey('digest-unread-p1-0')), findsNothing);
   });
 
-  testWidgets('a failed batch leaves what is on screen and offers a retry', (tester) async {
-    final original = DigestApi.jsonFetcher!;
+  testWidgets('a failed next page keeps loaded items and offers retry', (tester) async {
+    var fail = true;
     DigestApi.jsonFetcher = (url) async {
-      if (url.endsWith('history/20261209-1800.json')) throw StateError('offline');
-      return original(url);
+      if (url == _feedUrl) return jsonEncode({'generatedAt': _today, 'items': page1.take(1).toList()});
+      if (url.contains('/timeline')) {
+        final cursor = Uri.parse(url).queryParameters['cursor'];
+        if (cursor == 'c1') {
+          if (fail) throw StateError('offline');
+          return _timeline(page2);
+        }
+        return _timeline(page1, next: 'c1', more: true);
+      }
+      throw StateError('unexpected $url');
     };
-
-    await pumpPage(tester);
+    await pump(tester);
     await scrollToBottom(tester);
 
+    expect(find.text('今天第 0 条'), findsNothing); // 已经滚出屏幕，但内容还在列表里
     expect(find.text(zh.digestLoadMoreFailed), findsOneWidget);
     expect(find.byKey(const ValueKey('digest-more-retry')), findsOneWidget);
-    expect(find.text('最新的一条 0'), findsNothing);
-    expect(find.text('更早的一条'), findsNothing, reason: '这一批没拿到，就不摆半份');
 
-    DigestApi.jsonFetcher = original;
+    fail = false;
     await tester.tap(find.byKey(const ValueKey('digest-more-retry')));
     await tester.pumpAndSettle();
-    expect(find.text('更早的一条'), findsOneWidget);
+    expect(find.text('昨天的第一条'), findsOneWidget);
   });
 }

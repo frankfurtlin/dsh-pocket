@@ -26,6 +26,13 @@ class TierTest(unittest.TestCase):
         self.assertEqual([it['id'] for it in p0], ['a'])
         self.assertEqual(next(it for it in items if it['id'] == 'gh')['tier'], 'P1')
 
+    def test_at_most_two_p1_tags_per_batch(self):
+        items = [item(f'i{n}', 8, 0.9 - n * 0.05) for n in range(6)]
+        digest.assign_tiers(items)
+        tiers = [it['tier'] for it in items]
+        self.assertEqual(tiers.count('P1'), 2, tiers)
+        self.assertGreaterEqual(tiers.count('P2'), 3, '剩下的默认不标，不能全是重要')
+
     def test_lower_items_are_p2_p3(self):
         items = [item('a', 4, 0.5), item('b', 2, 0.2), item('c', 7, 0.7)]
         digest.assign_tiers(items)

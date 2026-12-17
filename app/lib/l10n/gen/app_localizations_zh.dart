@@ -4994,7 +4994,7 @@ class L10nZh extends L10n {
   String get digestTierP1 => '重要';
 
   @override
-  String get digestPushSubtitle => '突发立即提醒；每天 08:00 / 18:00 一条摘要';
+  String get digestPushSubtitle => '内容每小时更新；只有突发会立即提醒；每天 08:00 / 18:00 另发一条摘要';
 
   @override
   String get digestError => '这次没拉到新内容，稍后再试；已有的还是能看。';
@@ -5102,6 +5102,24 @@ class L10nZh extends L10n {
   String digestSourcesSaveFailed(String error) {
     return '保存失败：$error';
   }
+
+  @override
+  String get digestUnknownDate => '更早';
+
+  @override
+  String get digestSearchTitle => '搜索';
+
+  @override
+  String get digestSearchHint => '搜索标题、摘要和全文提炼';
+
+  @override
+  String get digestSearchEmpty => '搜索全部推送';
+
+  @override
+  String get digestSearchNoResults => '没有找到相关内容';
+
+  @override
+  String get digestSearchFailed => '搜索失败';
 
   @override
   String get engineNewChatDefaultsLast => '新对话默认（上次选择）';
@@ -7678,7 +7696,7 @@ class L10nZh extends L10n {
 
   @override
   String get helpDigestBody =>
-      '「消息」tab 是兴趣推送：服务端每小时按你的方向挑内容，只有突发（P0）会立即提醒，其余安静进列表；每天 08:00 / 18:00 发一条今日摘要。点一下卡片就算已读。订阅源在设置 → 订阅源里开关（内置源都可关），也可以添加自己的 RSS/Atom。';
+      '「消息」tab 按日期展示你订阅的内容：点开卡片看完整摘要和全文提炼，点一下就算已读。总开关和订阅源都在 设置 → 兴趣推送 里；消息页只保留搜索和往下翻。服务端每小时更新内容，只有突发会立即提醒，每天 08:00 / 18:00 另发一条摘要。';
 
   @override
   String get helpPluginsTitle => '插件';

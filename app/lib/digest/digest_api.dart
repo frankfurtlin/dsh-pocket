@@ -145,6 +145,11 @@ int _int(Object? value) {
   return parsed == null || parsed < 0 ? 0 : parsed;
 }
 
+double _double(Object? value) {
+  final parsed = value is num ? value.toDouble() : (value is String ? double.tryParse(value.trim()) : null);
+  return parsed == null || parsed < 0 ? 0 : parsed;
+}
+
 /// 服务端「兴趣摘要」里的一条内容。
 class DigestItem {
   const DigestItem({
@@ -156,6 +161,9 @@ class DigestItem {
     required this.publishedAt,
     required this.tags,
     this.tier = '',
+    this.feedAt = '',
+    this.rank = 0,
+    this.score = 0,
     this.aiSummary,
     this.aiDetail,
     this.related = const [],
@@ -171,6 +179,13 @@ class DigestItem {
 
   /// 服务端分的重要度：P0 突发 / P1 重要 / P2 值得看 / P3 背景；旧数据为空。
   final String tier;
+
+  /// 这一条属于哪一批（时间线批次号 timestamp），列表按它分日期；旧数据可能为空。
+  final String feedAt;
+
+  /// 排序分量；列表里按天挑「重要」时用，避免只按日期先后。
+  final double rank;
+  final double score;
 
   /// 中文 AI 摘要；主机还没生成时是 null（列表与阅读器都退回 [summary]）。
   final DigestAiSummary? aiSummary;
@@ -198,6 +213,9 @@ class DigestItem {
     return DigestItem(
       id: json['id'] as String? ?? title,
       tier: (json['tier'] as String? ?? '').trim(),
+      feedAt: (json['feedAt'] as String? ?? '').trim(),
+      rank: _double(json['rank']),
+      score: _double(json['score']),
       title: title,
       summary: (json['summary'] as String? ?? '').trim(),
       source: json['source'] as String? ?? '',
@@ -212,6 +230,54 @@ class DigestItem {
       // 主机给 0–3 条；多了也只摆前三条 —— 阅读器里它是「看看别家怎么说」，
       // 不是第二份列表。先解析再截断，坏条目不能把后面的好条目顶掉。
       related: related.take(3).toList(),
+    );
+  }
+}
+
+/// `/timeline` 一页：条目 + 下一页游标。
+class DigestTimelinePage {
+  const DigestTimelinePage({required this.items, this.nextCursor, required this.hasMore});
+
+  final List<DigestItem> items;
+  final String? nextCursor;
+  final bool hasMore;
+
+  static const empty = DigestTimelinePage(items: [], hasMore: false);
+
+  static DigestTimelinePage parse(Object? json) {
+    final map = json is Map ? json : const {};
+    return DigestTimelinePage(
+      items: [
+        for (final entry in (map['items'] is List ? map['items'] as List : const []))
+          ?DigestItem.fromJson(entry),
+      ],
+      nextCursor: map['nextCursor'] is String && (map['nextCursor'] as String).isNotEmpty
+          ? map['nextCursor'] as String
+          : null,
+      hasMore: map['hasMore'] == true,
+    );
+  }
+}
+
+/// `/search` 一页：条目 + 下一页 offset。
+class DigestSearchResults {
+  const DigestSearchResults({required this.items, required this.hasMore, this.nextOffset});
+
+  final List<DigestItem> items;
+  final bool hasMore;
+  final int? nextOffset;
+
+  static const empty = DigestSearchResults(items: [], hasMore: false);
+
+  static DigestSearchResults parse(Object? json) {
+    final map = json is Map ? json : const {};
+    return DigestSearchResults(
+      items: [
+        for (final entry in (map['items'] is List ? map['items'] as List : const []))
+          ?DigestItem.fromJson(entry),
+      ],
+      hasMore: map['hasMore'] == true,
+      nextOffset: map['nextOffset'] is num ? (map['nextOffset'] as num).toInt() : null,
     );
   }
 }
@@ -403,7 +469,38 @@ class DigestApi {
   static DateTime? _lastRead;
   static const _fresh = Duration(minutes: 10);
 
-  /// 订阅源配置（GET /sources）：内置源开关 + 自定义 RSS/Atom。
+  /// 消息页第一页 / 下一批：服务端 `/timeline` 按条分页，不一次拉全部历史。
+  static Future<DigestTimelinePage> timeline({String? cursor, int limit = 20}) async {
+    final base = await directory();
+    if (base == null) return DigestTimelinePage.empty;
+    final query = <String, String>{'limit': '$limit'};
+    if (cursor != null && cursor.isNotEmpty) query['cursor'] = cursor;
+    final uri = Uri.parse('${base}timeline').replace(queryParameters: query);
+    final raw = await _getJson(uri.toString());
+    return DigestTimelinePage.parse(jsonDecode(raw));
+  }
+
+  /// 搜索全部历史（标题、摘要、全文提炼）；q 为空返回空页。
+  static Future<DigestSearchResults> search(String query, {int offset = 0, int limit = 20}) async {
+    final base = await directory();
+    if (base == null || query.trim().isEmpty) return DigestSearchResults.empty;
+    final uri = Uri.parse('${base}search').replace(queryParameters: {
+      'q': query.trim(),
+      'offset': '$offset',
+      'limit': '$limit',
+    });
+    final raw = await _getJson(uri.toString());
+    return DigestSearchResults.parse(jsonDecode(raw));
+  }
+
+  /// 只读开关（设置里的兴趣推送二级页用），不触发网络拉取。
+  static Future<bool> enabled() async {
+    if (!native) return _readEnabled();
+    final result = await _channel.invokeMapMethod<String, Object?>('load');
+    return result?['enabled'] as bool? ?? true;
+  }
+
+  /// 订阅源配置（GET /sources）：内置源开关 + 自定义 RSS/Atom。  /// 订阅源配置（GET /sources）：内置源开关 + 自定义 RSS/Atom。
   static Future<DigestSources> loadSources() async {
     final base = await directory();
     if (base == null) return DigestSources.parse(const {});

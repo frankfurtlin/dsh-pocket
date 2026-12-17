@@ -1,141 +1,127 @@
-// 兴趣推送页（消息 tab）：作为根页面时没有返回键，下拉/刷新按钮拿回来的新条目
-// 不能把「兴趣推送」这个开关弹回去 —— Kotlin 侧的 refresh 返回里不带开关。
+// 消息 tab：没有大标题/开关/刷新按钮；进入自动拉第一页 timeline；按日期分组，
+// 卡片只显示标题 + 一段摘要；搜索图标进入搜索页。
 
 import 'dart:convert';
 
 import 'package:dsh_app/digest/digest_api.dart';
 import 'package:dsh_app/digest/digest_page.dart';
+import 'package:dsh_app/digest/digest_search_page.dart';
 import 'package:dsh_app/digest/digest_tile.dart';
 import 'package:dsh_app/l10n/l10n.dart';
 import 'package:dsh_app/ui/theme/theme.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-const _channel = MethodChannel('top.frankfurtlin.dshfusion/digest');
+const _dir = 'https://feed.example/pocket/secret/';
+const _feedUrl = '${_dir}digest.json';
+const _at = '2026-12-17T22:22:00+08:00';
 
-/// 一部 360×800 的手机（AppPage 的左右留白在这一档是 0，页面自己的栅格
-/// 才是唯一的左右内边距）。
-const _phone = Size(1080, 2400);
-const _dpr = 3.0;
-
-/// 首次读到的缓存：一条，开关是关着的。
-Map<String, Object?> _cached() => {
-  'enabled': false,
-  'json': jsonEncode({
-    'generatedAt': '2026-11-29T09:00:00+08:00',
-    'items': [
-      {
-        'id': 'a',
-        'title': '缓存里的这一条',
-        'summary': '摘要',
-        'source': 'X',
-        'url': 'https://example.com/a',
-        'publishedAt': '2026-11-29T08:00:00Z',
-        'tags': ['AI'],
-      },
-    ],
-  }),
+Map<String, Object?> _item(int i, {String tier = 'P2'}) => {
+  'id': 'i$i',
+  'title': '标题 $i',
+  'summary': '原文摘要 $i',
+  'source': 'X',
+  'url': 'https://example.com/$i',
+  'publishedAt': _at,
+  'tags': const ['AI'],
+  'tier': tier,
+  'rank': 0.9 - i * 0.1,
+  'score': 20 - i,
+  'feedAt': _at,
+  'aiSummary': {'tldr': 'AI 摘要 $i', 'points': ['要点 $i-1', '要点 $i-2', '要点 $i-3'], 'why': '为什么 $i'},
 };
 
-/// 手动刷新拿到的：两条，返回里没有开关（Kotlin 侧的 refresh 就是这样）。
-Map<String, Object?> _refreshed() => {
-  'fresh': true,
-  'json': jsonEncode({
-    'generatedAt': '2026-11-29T12:00:00+08:00',
-    'items': [
-      {'id': 'a', 'title': '缓存里的这一条', 'url': 'https://example.com/a'},
-      {'id': 'b', 'title': '刷新拿到的这一条', 'url': 'https://example.com/b'},
-    ],
-  }),
-};
+String _timeline(List<Map<String, Object?>> items, {String? next, bool more = false}) =>
+    jsonEncode({'ok': true, 'items': items, 'nextCursor': next, 'hasMore': more});
+
+Widget _app(Widget home) => MaterialApp(
+  debugShowCheckedModeBanner: false,
+  theme: buildLightTheme(),
+  locale: AppLocale.zhCN,
+  supportedLocales: AppLocale.supported,
+  localizationsDelegates: appLocalizationsDelegates,
+  home: home,
+);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-
-  final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+  final zh = lookupL10n(AppLocale.zhCN);
   final wasNative = DigestApi.native;
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
-    DigestApi.native = true;
-    messenger.setMockMethodCallHandler(_channel, (call) async {
-      return switch (call.method) {
-        'load' => _cached(),
-        'refresh' => _refreshed(),
-        'setEnabled' => call.arguments as bool,
-        _ => null,
-      };
-    });
+    DigestApi.native = false;
+    DigestApi.feedUrl = _feedUrl;
+    DigestApi.forgetCached();
   });
 
   tearDown(() {
-    messenger.setMockMethodCallHandler(_channel, null);
     DigestApi.native = wasNative;
+    DigestApi.jsonFetcher = null;
+    DigestApi.forgetCached();
   });
 
-  Future<void> pumpPage(WidgetTester tester) async {
-    tester.view.physicalSize = _phone;
-    tester.view.devicePixelRatio = _dpr;
+  Future<void> pump(WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(
-      ProviderScope(
-        child: MaterialApp(
-          debugShowCheckedModeBanner: false,
-          theme: buildLightTheme(),
-          locale: AppLocale.zhCN,
-          supportedLocales: AppLocale.supported,
-          localizationsDelegates: appLocalizationsDelegates,
-          home: const DigestPage(),
-        ),
-      ),
-    );
+    await tester.pumpWidget(_app(const DigestPage()));
     await tester.pumpAndSettle();
   }
 
-  testWidgets('a root page: the cached item, the switch as it was, no back key', (tester) async {
-    await pumpPage(tester);
+  testWidgets('no title, switch, or refresh button; first page is loaded automatically', (tester) async {
+    DigestApi.jsonFetcher = (url) async {
+      if (url == _feedUrl) return jsonEncode({'generatedAt': _at, 'items': [_item(0)]});
+      if (url.contains('/timeline')) return _timeline([_item(0), _item(1)]);
+      throw StateError('unexpected $url');
+    };
+    await pump(tester);
 
-    expect(find.text('缓存里的这一条'), findsOneWidget);
-    expect(tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value, isFalse);
-    // 根路由：不摆一个按了没反应的后退键（push 上来时才有）。
-    expect(find.byTooltip(lookupL10n(AppLocale.zhCN).commonBack), findsNothing);
+    expect(find.text('兴趣推送'), findsNothing);
+    expect(find.byType(SwitchListTile), findsNothing);
+    expect(find.byKey(const ValueKey('digest-refresh')), findsNothing);
+    // 日期头 + 标题 + 一段 AI 摘要；要点留在阅读器里。
+    expect(find.textContaining(zh.digestToday), findsOneWidget);
+    expect(find.text('标题 1'), findsOneWidget);
+    expect(find.text('AI 摘要 1'), findsOneWidget);
+    expect(find.text('要点 1-1'), findsNothing);
+    expect(find.byType(DigestTile), findsNWidgets(2));
   });
 
-  testWidgets('the switch row starts on the same column as the item cards', (tester) async {
-    // 这一页是根内容，AppPage 在手机宽度上不给左右内边距；留白归这一页自己
-    // （AppSpace.gutter）。开关行和卡片必须从同一条竖线开始，否则开关行就贴着
-    // 屏幕边（真机反馈）。未读圆点在卡片内部占 15px，所以比的是卡片的左边缘，
-    // 不是标题文字；标题自己再缩进 15，那是圆点的位置。
-    await pumpPage(tester);
-
-    final row = tester.getTopLeft(
-      find.descendant(of: find.byType(SwitchListTile), matching: find.text(lookupL10n(AppLocale.zhCN).digestPushTitle)),
-    );
-    final card = tester.getTopLeft(find.byType(DigestTile).first);
-    final title = tester.getTopLeft(
-      find.descendant(of: find.byType(DigestTile), matching: find.text('缓存里的这一条')),
-    );
-
-    expect(row.dx, card.dx, reason: '开关行和卡片要同一条竖线');
-    expect(row.dx, AppSpace.gutter, reason: '左右内边距就是项目的页面栅格');
-    expect(card.dx, AppSpace.gutter);
-    expect(title.dx, greaterThan(card.dx), reason: '未读时标题给圆点让出位置');
+  testWidgets('cached content survives when the timeline refresh fails', (tester) async {
+    DigestApi.jsonFetcher = (url) async {
+      if (url == _feedUrl) {
+        return jsonEncode({'generatedAt': _at, 'items': [_item(0)]});
+      }
+      throw StateError('offline');
+    };
+    await pump(tester);
+    expect(find.text('标题 0'), findsOneWidget);
+    expect(find.text('AI 摘要 0'), findsOneWidget);
   });
 
-  testWidgets('refresh brings the new items and leaves the switch alone', (tester) async {
-    await pumpPage(tester);
+  testWidgets('tags are rare: only the top two P1 get 重要 in a day with contrast', (tester) async {
+    final items = [for (var i = 0; i < 5; i++) _item(i, tier: 'P1')];
+    DigestApi.jsonFetcher = (url) async {
+      if (url == _feedUrl) return jsonEncode({'generatedAt': _at, 'items': items});
+      if (url.contains('/timeline')) return _timeline(items);
+      throw StateError('unexpected $url');
+    };
+    await pump(tester);
+    expect(find.text(zh.digestTierP1), findsNWidgets(2));
+  });
 
-    await tester.tap(find.byKey(const ValueKey('digest-refresh')));
+  testWidgets('search button opens the search page', (tester) async {
+    DigestApi.jsonFetcher = (url) async {
+      if (url == _feedUrl) return jsonEncode({'generatedAt': _at, 'items': [_item(0)]});
+      if (url.contains('/timeline')) return _timeline([_item(0)]);
+      throw StateError('unexpected $url');
+    };
+    await pump(tester);
+    await tester.tap(find.byKey(const ValueKey('digest-search')));
     await tester.pumpAndSettle();
-
-    expect(find.text('刷新拿到的这一条'), findsOneWidget);
-    expect(
-      tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
-      isFalse,
-      reason: 'refresh 的返回里没有开关，别把它弹回开启',
-    );
+    expect(find.byType(DigestSearchPage), findsOneWidget);
+    expect(find.byKey(const ValueKey('digest-search-field')), findsOneWidget);
   });
 }

@@ -4,7 +4,7 @@
 
 import 'package:material_ui/material_ui.dart';
 
-import '../../../digest/digest_page.dart';
+import '../../../digest/digest_settings_page.dart';
 import '../../../digest/digest_sources_page.dart';
 
 import '../../../bridge/bridge_settings_page.dart';
@@ -50,7 +50,7 @@ export 'spots.dart';
 /// shows its preset).
 Widget settingsPage(SettingsPageId id, {String? sessionId}) => switch (id) {
   SettingsPageId.hub => const SettingsScreen(),
-  SettingsPageId.digest => const DigestPage(),
+  SettingsPageId.digest => const DigestSettingsPage(),
   SettingsPageId.digestSources => const DigestSourcesPage(),
   SettingsPageId.appearance => const AppearancePage(),
   SettingsPageId.pets => const PetSettingsPage(),

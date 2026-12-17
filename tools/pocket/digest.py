@@ -2187,12 +2187,20 @@ def assign_tiers(items: list[dict], cfg: dict | None = None) -> None:
         and (it.get('alsoIn') or float(it.get('rank') or 0) >= 0.85)
     ]
     p0 = max(eligible, key=lambda it: float(it.get('score') or 0)) if eligible else None
+    # 2026-12-17：P1 只标每批最强的两条，其余默认不标。以前 rank≥0.6 几乎条条中，
+    # 一批 12 条全是「重要」，标签失去意义（用户截图反馈）。
+    p1_pool = sorted(
+        (it for it in items if it is not p0
+         and (float(it.get('rank') or 0) >= 0.6 or float(it.get('score') or 0) >= 6)),
+        key=lambda it: (float(it.get('rank') or 0), float(it.get('score') or 0)),
+        reverse=True,
+    )[:2]
+    p1_ids = {id(it) for it in p1_pool}
     for it in items:
         rank = float(it.get('rank') or 0)
-        score = float(it.get('score') or 0)
         if it is p0:
             it['tier'] = 'P0'
-        elif rank >= 0.6 or score >= 6:
+        elif id(it) in p1_ids:
             it['tier'] = 'P1'
         elif rank >= 0.35:
             it['tier'] = 'P2'

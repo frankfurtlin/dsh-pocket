@@ -13,10 +13,12 @@ import 'dart:ui' show Tristate;
 
 import 'package:dsh_app/digest/digest_api.dart';
 import 'package:dsh_app/digest/digest_page.dart';
+import 'package:dsh_app/digest/digest_settings_page.dart';
 import 'package:dsh_app/l10n/l10n.dart';
 import 'package:dsh_app/state/android_features.dart';
 import 'package:dsh_app/state/home_tab_state.dart';
 import 'package:dsh_app/ui/settings/settings_screen.dart';
+import 'package:dsh_app/ui/settings/settings_widgets.dart';
 import 'package:dsh_app/ui/shell/home_shell.dart';
 import 'package:dsh_app/ui/shell/home_tab_bar.dart';
 import 'package:dsh_app/ui/theme/theme.dart';
@@ -119,11 +121,28 @@ void main() {
     // The digest tab reads through the Kotlin side on Android; the test host
     // isn't one, so it says it is and mocks that channel.
     DigestApi.native = true;
+    DigestApi.jsonFetcher = (url) async {
+      if (url.contains('/timeline')) {
+        return jsonEncode({
+          'ok': true,
+          'items': [
+            for (final item in (_digestFeed['items'] as List))
+              {...(item as Map<String, Object?>), 'feedAt': _digestFeed['generatedAt']},
+          ],
+          'hasMore': false,
+        });
+      }
+      throw StateError('unexpected \$url');
+    };
     testMessenger.setMockMethodCallHandler(_digestChannel, (call) async {
       switch (call.method) {
         case 'load':
         case 'refresh':
-          return {'enabled': true, 'json': jsonEncode(_digestFeed)};
+          return {
+            'enabled': true,
+            'url': 'https://feed.example/pocket/secret/digest.json',
+            'json': jsonEncode(_digestFeed),
+          };
         case 'setEnabled':
           return true;
       }
@@ -134,6 +153,7 @@ void main() {
   tearDown(() {
     testMessenger.setMockMethodCallHandler(_digestChannel, null);
     DigestApi.native = wasNative;
+    DigestApi.jsonFetcher = null;
   });
 
   testWidgets('opens on 对话, with the bar naming all three tabs', (tester) async {
@@ -175,8 +195,8 @@ void main() {
 
     expect(_tab(tester), HomeTab.messages);
     expect(find.byType(DigestPage), findsOneWidget);
-    // The feed itself, not an empty frame: the large title and the item.
-    expect(find.text(_zh.digestTitle), findsWidgets);
+    // The feed itself, not an empty frame: the item shows without a page title.
+    expect(find.text(_zh.digestTitle), findsNothing);
     expect(find.text(_digestItem), findsOneWidget);
     expect(find.text(_chat), findsNothing);
     // A root page: no back key of its own, and nothing pushed over the shell.
@@ -193,7 +213,7 @@ void main() {
     expect(find.byType(DigestPage), findsNothing);
   });
 
-  testWidgets('the settings hub\'s 兴趣推送 row switches to the 消息 tab', (tester) async {
+  testWidgets('the settings hub\'s 兴趣推送 row opens the interest-push page', (tester) async {
     // A tall phone so the row is on screen without scrolling the hub.
     await _pumpShell(tester, logical: _tallPhone);
 
@@ -204,11 +224,9 @@ void main() {
     await tester.tap(find.text(_zh.digestPushSubtitle));
     await tester.pumpAndSettle();
 
-    expect(_tab(tester), HomeTab.messages);
-    expect(find.byType(DigestPage), findsOneWidget);
-    expect(find.byType(SettingsScreen), findsNothing);
-    // In place under the shell: the row switches tabs, it doesn't push a page.
-    expect(Navigator.of(tester.element(find.byType(HomeShell))).canPop(), isFalse);
+    expect(find.byType(DigestSettingsPage), findsOneWidget);
+    expect(find.byType(SettingsSwitchTile), findsOneWidget);
+    expect(find.text(_zh.digestSourcesTitle), findsWidgets);
   });
 
   testWidgets('设置 is a root page under the bar, not a pushed one', (tester) async {

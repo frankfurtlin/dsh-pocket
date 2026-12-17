@@ -8,8 +8,7 @@ import '../../state/android_features.dart';
 import '../../state/connection_state.dart';
 import '../../state/engine_settings_state.dart';
 import '../../state/features_state.dart';
-import '../../state/home_tab_state.dart';
-import '../../digest/digest_sources_page.dart';
+import '../../digest/digest_settings_page.dart';
 import '../../state/hosts_state.dart';
 import '../../state/phone_state.dart';
 import '../../state/plugins_state.dart';
@@ -37,7 +36,6 @@ import '../providers/providers_page.dart';
 import '../remote/host_status.dart';
 import '../remote/remote_screen.dart';
 import '../shell/brand_mark.dart';
-import '../shell/home_tab_nav.dart' show showHomeTab;
 import '../shell/page_frame.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
@@ -142,14 +140,7 @@ class SettingsScreen extends ConsumerWidget {
               tint: SettingsHues.ai,
               spot: SettingsIndex.entry(SettingsPageId.digest),
               subtitle: l10n.digestPushSubtitle,
-              onTap: () => showHomeTab(context, HomeTab.messages),
-            ),
-            SettingsTile(
-              icon: AppIcons.plugin,
-              tint: SettingsHues.ai,
-              spot: SettingsIndex.entry(SettingsPageId.digestSources),
-              subtitle: l10n.digestSourcesSubtitle,
-              onTap: () => _push(context, const DigestSourcesPage()),
+              onTap: () => _push(context, const DigestSettingsPage()),
             ),
             SettingsTile(
               icon: AppIcons.providers,

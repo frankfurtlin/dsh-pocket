@@ -1,4 +1,4 @@
-// 重要度徽章：P0/P1 才显示，P2/P3 不占位。
+// 重要度徽章：只在页面传入 tag 时显示；P2/P3 不占位。
 
 import 'package:dsh_app/digest/digest_api.dart';
 import 'package:dsh_app/digest/digest_tile.dart';
@@ -18,22 +18,22 @@ DigestItem item(String tier) => DigestItem(
   tier: tier,
 );
 
-Widget app(DigestItem item) => MaterialApp(
+Widget app(DigestItem item, {String? tag}) => MaterialApp(
   theme: buildLightTheme(),
   locale: AppLocale.zhCN,
   supportedLocales: AppLocale.supported,
   localizationsDelegates: appLocalizationsDelegates,
-  home: Scaffold(body: DigestTile(item: item)),
+  home: Scaffold(body: DigestTile(item: item, tag: tag)),
 );
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final zh = lookupL10n(AppLocale.zhCN);
 
-  testWidgets('P0 and P1 show a badge, P2 does not', (tester) async {
-    await tester.pumpWidget(app(item('P0')));
+  testWidgets('P0 and P1 tags show, no tag means neither badge', (tester) async {
+    await tester.pumpWidget(app(item('P0'), tag: 'P0'));
     expect(find.text(zh.digestTierP0), findsOneWidget);
-    await tester.pumpWidget(app(item('P1')));
+    await tester.pumpWidget(app(item('P1'), tag: 'P1'));
     expect(find.text(zh.digestTierP1), findsOneWidget);
     await tester.pumpWidget(app(item('P2')));
     expect(find.text(zh.digestTierP0), findsNothing);

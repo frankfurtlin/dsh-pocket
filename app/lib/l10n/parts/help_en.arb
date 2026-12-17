@@ -9,7 +9,7 @@
   "helpPhoneTitle": "Phone control",
   "helpPhoneBody": "When on, the agent on this phone can read the screen, tap and open apps to do phone tasks for you. It asks according to Confirm mode before acting; turn the master switch off in Settings → Phone control when you do not need it.",
   "helpDigestTitle": "Messages and interest push",
-  "helpDigestBody": "The Messages tab is interest push: the server picks new items for your directions every hour. Only breaking items (P0) notify immediately; the rest land quietly in the list, plus one daily summary at 08:00 and 18:00. Tapping a card marks it read. Sources live under Settings → Sources: toggle any built-in source or add your own RSS/Atom.",
+  "helpDigestBody": "The Messages tab shows your subscribed content grouped by date: tap a card for the full summary and AI details; tapping also marks it read. The switch and sources live under Settings → Interest push, while the Messages tab keeps only search and scrolling. Content updates hourly; only breaking items alert immediately, plus one summary at 08:00 and 18:00.",
   "helpPluginsTitle": "Plugins",
   "helpPluginsBody": "Settings → Plugins lists the bundles installed on the host and opens the market. Plugins extend host capabilities (models, tools, UI) and are configured on their settings pages; the phone itself installs no plugins.",
   "helpModelsTitle": "Models and web search",

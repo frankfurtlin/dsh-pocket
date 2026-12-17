@@ -9245,7 +9245,7 @@ abstract class L10n {
   /// No description provided for @digestPushSubtitle.
   ///
   /// In zh, this message translates to:
-  /// **'突发立即提醒；每天 08:00 / 18:00 一条摘要'**
+  /// **'内容每小时更新；只有突发会立即提醒；每天 08:00 / 18:00 另发一条摘要'**
   String get digestPushSubtitle;
 
   /// No description provided for @digestError.
@@ -9445,6 +9445,42 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'保存失败：{error}'**
   String digestSourcesSaveFailed(String error);
+
+  /// No description provided for @digestUnknownDate.
+  ///
+  /// In zh, this message translates to:
+  /// **'更早'**
+  String get digestUnknownDate;
+
+  /// No description provided for @digestSearchTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'搜索'**
+  String get digestSearchTitle;
+
+  /// No description provided for @digestSearchHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'搜索标题、摘要和全文提炼'**
+  String get digestSearchHint;
+
+  /// No description provided for @digestSearchEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'搜索全部推送'**
+  String get digestSearchEmpty;
+
+  /// No description provided for @digestSearchNoResults.
+  ///
+  /// In zh, this message translates to:
+  /// **'没有找到相关内容'**
+  String get digestSearchNoResults;
+
+  /// No description provided for @digestSearchFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'搜索失败'**
+  String get digestSearchFailed;
 
   /// No description provided for @engineNewChatDefaultsLast.
   ///
@@ -14135,7 +14171,7 @@ abstract class L10n {
   /// No description provided for @helpDigestBody.
   ///
   /// In zh, this message translates to:
-  /// **'「消息」tab 是兴趣推送：服务端每小时按你的方向挑内容，只有突发（P0）会立即提醒，其余安静进列表；每天 08:00 / 18:00 发一条今日摘要。点一下卡片就算已读。订阅源在设置 → 订阅源里开关（内置源都可关），也可以添加自己的 RSS/Atom。'**
+  /// **'「消息」tab 按日期展示你订阅的内容：点开卡片看完整摘要和全文提炼，点一下就算已读。总开关和订阅源都在 设置 → 兴趣推送 里；消息页只保留搜索和往下翻。服务端每小时更新内容，只有突发会立即提醒，每天 08:00 / 18:00 另发一条摘要。'**
   String get helpDigestBody;
 
   /// No description provided for @helpPluginsTitle.

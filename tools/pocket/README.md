@@ -6,7 +6,8 @@ App 连的是**你自己的 DSH 主机**（`dsh.frankfurtlin.top`，DSH 本体�
 | 能力 | 位置 | 跑在哪 | App 侧入口 |
 |---|---|---|---|
 | 手机桥（HTTP + WebSocket） | `packages/bridge-server/` | `dsh-pocket-bridge.service` | `dsh.frankfurtlin.top/bridge/ws` |
-| 兴趣推送生成 | `tools/pocket/digest.py`（cron `17 */6 * * *`） | 本机 cron | `hermes.frankfurtlin.top/pocket/<secret>/digest.json` + `history/` |
+| 兴趣推送生成 | `tools/pocket/digest.py`（cron 每小时 17 分） | 本机 cron | `hermes.frankfurtlin.top/pocket/<secret>/digest.json` + `history/` |
+| 消息时间线 / 搜索 | `tools/pocket/log_server.py` | `pocket-log.service` | `/pocket/<secret>/timeline`（游标分页 20 条）、`/pocket/<secret>/search` |
 | 推送历史归档 | `tools/pocket/archive_history.py`（cron `27 */6 * * *`） | 本机 cron | 无（备份到 COS `pocket/digest/<secret>/`，App 读本地那份） |
 | 推送摘要 / 全文提炼 | `tools/pocket/llm-bridge/`（DSH 主机插件，通用模型桥） | 你的 DSH profile（`cordis.patch.yml` 里 link 一行） | App 不直连；由 `digest.py` 在生成时调用 |
 | 更新分发 | `tools/pocket/{cnb_release.py,cnb_fetch_sign.py,release.py,manifest_sign.py}` | 手动执行（APK 只由 CNB 云端编译） | `static.frankfurtlin.top/apps/pocket/apk/…` + `update.json` |

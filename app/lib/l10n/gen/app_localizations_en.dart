@@ -5332,7 +5332,8 @@ class L10nEn extends L10n {
   String get digestTierP1 => 'Important';
 
   @override
-  String get digestPushSubtitle => 'Breaking alerts immediately; one summary at 08:00 and 18:00';
+  String get digestPushSubtitle =>
+      'Content updates hourly; only breaking items alert immediately; one summary at 08:00 and 18:00';
 
   @override
   String get digestError => 'Couldn\'t fetch new items this time; what\'s cached is still here.';
@@ -5443,6 +5444,24 @@ class L10nEn extends L10n {
   String digestSourcesSaveFailed(String error) {
     return 'Couldn’t save: $error';
   }
+
+  @override
+  String get digestUnknownDate => 'Earlier';
+
+  @override
+  String get digestSearchTitle => 'Search';
+
+  @override
+  String get digestSearchHint => 'Search titles, summaries and AI details';
+
+  @override
+  String get digestSearchEmpty => 'Search all pushes';
+
+  @override
+  String get digestSearchNoResults => 'No matching items';
+
+  @override
+  String get digestSearchFailed => 'Search failed';
 
   @override
   String get engineNewChatDefaultsLast => 'New chat defaults (last choice)';
@@ -8137,7 +8156,7 @@ class L10nEn extends L10n {
 
   @override
   String get helpDigestBody =>
-      'The Messages tab is interest push: the server picks new items for your directions every hour. Only breaking items (P0) notify immediately; the rest land quietly in the list, plus one daily summary at 08:00 and 18:00. Tapping a card marks it read. Sources live under Settings → Sources: toggle any built-in source or add your own RSS/Atom.';
+      'The Messages tab shows your subscribed content grouped by date: tap a card for the full summary and AI details; tapping also marks it read. The switch and sources live under Settings → Interest push, while the Messages tab keeps only search and scrolling. Content updates hourly; only breaking items alert immediately, plus one summary at 08:00 and 18:00.';
 
   @override
   String get helpPluginsTitle => 'Plugins';

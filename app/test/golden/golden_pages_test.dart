@@ -29,7 +29,7 @@ import 'dart:convert';
 
 import 'package:dsh_app/digest/digest_api.dart';
 import 'package:dsh_app/digest/digest_page.dart';
-import 'package:dsh_app/digest/digest_tile.dart' show DigestChip, DigestTile;
+import 'package:dsh_app/digest/digest_tile.dart' show DigestTile;
 import 'package:dsh_app/l10n/l10n.dart';
 import 'package:dsh_app/remote/relay/relay_backend.dart';
 import 'package:dsh_app/remote/web/web_host_config.dart';
@@ -112,11 +112,28 @@ void main() {
     AppLocale.use(AppLocale.zhCN);
     // The digest tab's data comes from the Kotlin side; the test host isn't one.
     DigestApi.native = true;
+    DigestApi.jsonFetcher = (url) async {
+      if (url.contains('/timeline')) {
+        return jsonEncode({
+          'ok': true,
+          'items': [
+            for (final item in (_digestFeed['items'] as List))
+              {...(item as Map<String, Object?>), 'feedAt': _digestFeed['generatedAt']},
+          ],
+          'hasMore': false,
+        });
+      }
+      throw StateError('unexpected \$url');
+    };
     messenger.setMockMethodCallHandler(digestChannel, (call) async {
       switch (call.method) {
         case 'load':
         case 'refresh':
-          return {'enabled': true, 'json': jsonEncode(_digestFeed)};
+          return {
+            'enabled': true,
+            'url': 'https://feed.example/pocket/secret/digest.json',
+            'json': jsonEncode(_digestFeed),
+          };
         case 'setEnabled':
           return true;
       }
@@ -127,6 +144,7 @@ void main() {
   tearDown(() {
     messenger.setMockMethodCallHandler(digestChannel, null);
     DigestApi.native = wasDigestNative;
+    DigestApi.jsonFetcher = null;
   });
 
   testWidgets('settings hub: AI / 能力 / 外观 with 兴趣推送 still there', (tester) async {
@@ -171,17 +189,14 @@ void main() {
 
   testWidgets('interest feed: the item cards', (tester) async {
     await _pumpPage(tester, const DigestPage(), overrides: [operatingSystemProvider.overrideWithValue('android')]);
-    // The large title and the switch row share the word 兴趣推送.
-    expect(find.text(_zh.digestPushTitle), findsWidgets);
+    // 没有大标题、没有开关；卡片只钉标题 + 一句摘要，要点在阅读器里。
+    expect(find.text(_zh.digestPushTitle), findsNothing);
+    expect(find.byType(SwitchListTile), findsNothing);
     expect(find.byType(DigestTile), findsNWidgets(2));
     expect(find.text('手机端 golden 基线'), findsOneWidget);
-    // The first item carries an AI summary: tldr, the first three points (a
-    // bullet each) and one meta line. The second one has none and keeps the
-    // old title + summary + chips layout — the baseline pins both.
     expect(find.text('一句话：基线只钉布局，不钉文案。'), findsOneWidget);
-    expect(find.text('· '), findsNWidgets(3));
-    expect(find.text('DSH Pocket · 2026-11-27 · ${_zh.digestSummaryPointCount(3)}'), findsOneWidget);
-    expect(find.byType(DigestChip), findsNWidgets(3), reason: '第二条没有摘要，还是 chip 那一排');
+    expect(find.text('· '), findsNothing);
+    expect(find.text('每页一张基线图'), findsNothing);
     await expectLater(find.byType(DigestPage), matchesGoldenFile('golden/digest_zh.png'));
   });
 

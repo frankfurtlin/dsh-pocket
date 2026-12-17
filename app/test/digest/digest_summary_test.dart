@@ -135,44 +135,46 @@ void main() {
   });
 
   group('卡片', () {
-    testWidgets('with an aiSummary: tldr, the first three points, and one meta line', (tester) async {
+    testWidgets('with an aiSummary: only title and one paragraph (tldr)', (tester) async {
       await tester.pumpWidget(_app(Scaffold(body: ListView(children: [DigestTile(item: _item(aiSummary: _ai))]))));
 
-      // 标题还在：摘要说的都是它。
       expect(find.text('端侧推理的这一条'), findsOneWidget);
       expect(find.text(_ai.tldr), findsOneWidget);
-      // 只摆前三条，每条前面一个「· 」。
-      for (final point in _ai.points.take(DigestTile.maxPoints)) {
-        expect(find.text(point), findsOneWidget);
+      // 列表不摆要点、why 和元信息；这些都在阅读器里。
+      for (final point in _ai.points) {
+        expect(find.text(point), findsNothing);
       }
-      expect(find.text(_ai.points.last), findsNothing, reason: '第四条留给阅读器');
-      expect(find.text('· '), findsNWidgets(DigestTile.maxPoints));
-      // 元信息一行：来源 · 日期 · 总要点数（不是摆出来的三条）。
-      expect(find.text('arXiv · 2026-11-29 · ${zh.digestSummaryPointCount(4)}'), findsOneWidget);
-      // 摘要版不再摆标签 chip。
-      expect(find.byType(DigestChip), findsNothing);
+      expect(find.text('· '), findsNothing);
+      expect(find.textContaining(zh.digestSummaryPointCount(4)), findsNothing);
     });
 
-    testWidgets('without an aiSummary: the original summary and its chips, no blank card', (tester) async {
+    testWidgets('without an aiSummary: falls back to the original summary only', (tester) async {
       await tester.pumpWidget(_app(Scaffold(body: ListView(children: [DigestTile(item: _item())]))));
 
       expect(find.text('端侧推理的这一条'), findsOneWidget);
       expect(find.text('原文摘要：手机上跑大模型这件事。'), findsOneWidget, reason: '回退到原文摘要，不留空白');
-      expect(find.byType(DigestChip), findsNWidgets(3), reason: '来源 / 标签 / 日期还是老样子');
-      expect(find.text('· '), findsNothing, reason: '没有要点就没有行首的点');
-      expect(find.textContaining(zh.digestSummaryPointCount(4)), findsNothing);
+      expect(find.text('· '), findsNothing);
     });
 
     testWidgets('an empty aiSummary object falls back instead of showing a blank card', (tester) async {
-      // 手写一个全空的对象（解析时已经会变成 null，这里兜的是调用方自己拼的）。
       const empty = DigestAiSummary(tldr: '', points: <String>[], why: '');
       await tester.pumpWidget(_app(Scaffold(body: ListView(children: [DigestTile(item: _item(aiSummary: empty))]))));
 
       expect(find.text('原文摘要：手机上跑大模型这件事。'), findsOneWidget);
-      expect(find.byType(DigestChip), findsNWidgets(3), reason: '退回老排法，不留白');
     });
 
-    testWidgets('the card opens the reader, which starts on the summary', (tester) async {
+    testWidgets('the page decides the tag, not the item tier', (tester) async {
+      final withTier = DigestItem(
+        id: 'a', title: '标题', summary: '摘要', source: 'X', url: 'https://example.com',
+        publishedAt: '2026-12-15T08:00:00+08:00', tags: const [], tier: 'P1',
+      );
+      await tester.pumpWidget(_app(Scaffold(body: ListView(children: [DigestTile(item: withTier)]))));
+      expect(find.text(zh.digestTierP1), findsNothing, reason: '没传 tag 就不显示，避免每条都important');
+      await tester.pumpWidget(_app(Scaffold(body: ListView(children: [DigestTile(item: withTier, tag: 'P1')]))));
+      expect(find.text(zh.digestTierP1), findsOneWidget);
+    });
+
+    testWidgets('the card opens the reader, which still shows all points', (tester) async {
       await tester.pumpWidget(_app(Scaffold(body: ListView(children: [DigestTile(item: _item(aiSummary: _ai))]))));
 
       await tester.tap(find.byType(DigestTile));
@@ -180,7 +182,6 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
 
       expect(find.byType(DigestReaderPage), findsOneWidget);
-      // 阅读器里给全部要点（卡片只给了三条）。
       expect(find.text(_ai.points.last), findsOneWidget);
       expect(find.text(_ai.why), findsOneWidget);
     });

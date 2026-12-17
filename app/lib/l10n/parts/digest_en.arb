@@ -4,7 +4,7 @@
   "digestPushTitle": "Interest push",
   "digestTierP0": "Breaking",
   "digestTierP1": "Important",
-  "digestPushSubtitle": "Breaking alerts immediately; one summary at 08:00 and 18:00",
+  "digestPushSubtitle": "Content updates hourly; only breaking items alert immediately; one summary at 08:00 and 18:00",
   "digestError": "Couldn't fetch new items this time; what's cached is still here.",
   "digestEmptyTitle": "Nothing yet",
   "digestEmptyDetail": "The server checks hourly and publishes when there is something new. Pull down to refresh now.",
@@ -44,5 +44,11 @@
   "digestSourcesDeleteConfirm": "Delete this feed?",
   "digestSourcesEmpty": "No custom feeds yet",
   "digestSourcesSaved": "Saved",
-  "digestSourcesSaveFailed": "Couldn’t save: {error}"
+  "digestSourcesSaveFailed": "Couldn’t save: {error}",
+  "digestUnknownDate": "Earlier",
+  "digestSearchTitle": "Search",
+  "digestSearchHint": "Search titles, summaries and AI details",
+  "digestSearchEmpty": "Search all pushes",
+  "digestSearchNoResults": "No matching items",
+  "digestSearchFailed": "Search failed"
 }
