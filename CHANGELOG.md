@@ -2,6 +2,11 @@
 
 格式：`版本 · 日期`，只记用户能感知的变化。
 
+## 1.7.33 · 2026-12-18
+
+- 修新对话不进侧边栏：App 没处理 Host 的 `api-session/activity`（首条用户消息）事件，新建会话一直保持 blank 被抽屉过滤，只能等之后某次全量刷新。现在 activity 事件会立刻把该行变成可见会话，并更新排序时间
+- 首轮全量 `session/list` 期间落下的事件，不再被 20 秒后台刷新节流吞掉；会等首读完成后补读一次
+
 ## 1.7.32 · 2026-12-18
 
 - 修复 DSH 0.2.2 起 Word / PPT 预览失效：Office 转 PDF 的 Remote 方法从 `officeToPdf/render` 改名为 `officeKit/render`；App 优先调新接口，旧主机自动回退旧接口；远程白名单和二进制结果列表同步加入 `officeKit/*`

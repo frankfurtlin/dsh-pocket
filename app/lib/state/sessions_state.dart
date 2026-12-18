@@ -255,6 +255,7 @@ class SessionsController extends AsyncNotifier<List<SessionSummary>> {
       if (event is SessionAddedEvent ||
           event is SessionRemovedEvent ||
           event is SessionStatusEvent ||
+          event is SessionActivityEvent ||
           event is HostReadyEvent) {
         if (_applyInPlace(event)) return;
         // Ready alone changes no conversation: it doesn't read the list a
@@ -269,7 +270,7 @@ class SessionsController extends AsyncNotifier<List<SessionSummary>> {
           // A pre-ready response, newer pending/failing read or later change
           // still needs the existing recovery path.
           if (!change && readyAt != null && _appliedRefreshSeq == _loadSeq && _appliedRefreshSeq > readyAt) return;
-          unawaited(_refresh(afterBuild: change));
+          unawaited(_refresh(afterBuild: change, force: change));
         });
       }
     });
@@ -450,9 +451,11 @@ class SessionsController extends AsyncNotifier<List<SessionSummary>> {
   /// has no paging: a remote Host sends all of them, projections and all,
   /// through the Relay on each read; 187 rows measured 2.4 s on a phone's
   /// SSH tunnel). That covers a conversation added or re-announced (the edge
-  /// carries its row), a listed conversation starting or ending a turn, a
-  /// removal, and any edge of a subagent child (hidden here, kept for the
-  /// lineage). Only a conversation not listed yet reads the list.
+  /// carries its row), a listed conversation starting or ending a turn, its
+  /// first user message (an activity edge makes the blank row a real
+  /// conversation so the drawer can show it at once), a removal, and any edge
+  /// of a subagent child (hidden here, kept for the lineage). Only a
+  /// conversation not listed yet reads the list.
   bool _applyInPlace(HostEvent event) {
     if (_listsOut > 0 || !state.hasValue || state.isLoading) return false;
     final SessionSummary row;
@@ -465,6 +468,13 @@ class SessionsController extends AsyncNotifier<List<SessionSummary>> {
         // 轮末也是就地更新：活动时间按 Host 的排序改成现在，不重读整表。
         // 标题可能到轮末才落，所以顺手只补这一行（一次 projections）。
         row = listed.copyWith(running: running, updatedAt: running ? null : DateTime.now());
+      case SessionActivityEvent(:final sessionId, :final updatedAt):
+        final listed = _all.where((s) => s.sessionId == sessionId).firstOrNull;
+        if (listed == null) return false;
+        // The Host emits this edge only for a committed user message; a row
+        // still marked blank is the just-created conversation, which the
+        // drawer otherwise hides until a later full list read.
+        row = listed.copyWith(blank: false, updatedAt: updatedAt);
       case SessionRemovedEvent(:final sessionId):
         if (sessionId.isEmpty) return false;
         if (!_all.any((s) => s.sessionId == sessionId)) return true;
@@ -695,7 +705,7 @@ class SessionsController extends AsyncNotifier<List<SessionSummary>> {
 
   /// [refresh]; without [afterBuild] only the list being read lands (a host
   /// event that changed no conversation).
-  Future<void> _refresh({required bool afterBuild}) async {
+  Future<void> _refresh({required bool afterBuild, bool force = false}) async {
     final r = ref;
     final conn = r.read(readListLiveConnectionProvider);
     if (conn == null) return;
@@ -708,10 +718,12 @@ class SessionsController extends AsyncNotifier<List<SessionSummary>> {
         return;
       }
       if (!afterBuild || !r.mounted) return;
-      // Refreshes asked for meanwhile share the one read.
-      return _afterBuild ??= _refreshNow().whenComplete(() => _afterBuild = null);
+      // Refreshes asked for meanwhile share the one read. A change that
+      // landed while the list was loading is newer than that read, so it
+      // must not be dropped by the 20 s background-refresh throttle.
+      return _afterBuild ??= _refreshNow(force: force).whenComplete(() => _afterBuild = null);
     }
-    return _refreshNow();
+    return _refreshNow(force: force);
   }
 
   /// Last successful read, for the refresh throttle. Kept per controller.
