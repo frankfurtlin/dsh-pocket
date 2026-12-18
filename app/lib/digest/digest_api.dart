@@ -469,6 +469,17 @@ class DigestApi {
   static DateTime? _lastRead;
   static const _fresh = Duration(minutes: 10);
 
+  /// 最近一次成功的 `/timeline` 第一页。tab 切换会销毁页面；下次进来先用它
+  /// 铺第一屏，不能退回较旧的 digest.json 缓存再被新第一页换掉（会闪一下）。
+  static DigestTimelinePage? _lastTimeline;
+
+  /// 给消息页的同步首屏：`null` 时再由 [load] 的旧摘要兜底。
+  static DigestTimelinePage? get cachedTimeline => _lastTimeline;
+
+  static void rememberTimeline(DigestTimelinePage page) {
+    _lastTimeline = page;
+  }
+
   /// 消息页第一页 / 下一批：服务端 `/timeline` 按条分页，不一次拉全部历史。
   static Future<DigestTimelinePage> timeline({String? cursor, int limit = 20}) async {
     final base = await directory();
@@ -574,6 +585,7 @@ class DigestApi {
   static void forgetCached() {
     _last = null;
     _lastRead = null;
+    _lastTimeline = null;
   }
 
   /// 读缓存的摘要；离线可用（Android 由 Kotlin 侧缓存，别处读本机那次）。

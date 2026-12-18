@@ -1,6 +1,7 @@
 // 消息 tab：没有大标题/开关/刷新按钮；进入自动拉第一页 timeline；按日期分组，
 // 卡片只显示标题 + 一段摘要；搜索图标进入搜索页。
 
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:dsh_app/digest/digest_api.dart';
@@ -99,6 +100,38 @@ void main() {
     await pump(tester);
     expect(find.text('标题 0'), findsOneWidget);
     expect(find.text('AI 摘要 0'), findsOneWidget);
+  });
+
+  testWidgets('re-entering starts from the last timeline page, not the old digest cache', (tester) async {
+    final old = _item(9);
+    DigestApi.jsonFetcher = (url) async {
+      if (url == _feedUrl) return jsonEncode({'generatedAt': _at, 'items': [old]});
+      if (url.contains('/timeline')) return _timeline([_item(0), _item(1)]);
+      throw StateError('unexpected $url');
+    };
+    await pump(tester);
+    expect(find.text('标题 1'), findsOneWidget);
+
+    // A tab switch disposes the page. The next entry has an old digest cache
+    // and a timeline request still in flight.
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
+    final timeline = Completer<String>();
+    DigestApi.jsonFetcher = (url) async {
+      if (url == _feedUrl) return jsonEncode({'generatedAt': _at, 'items': [old]});
+      if (url.contains('/timeline')) return timeline.future;
+      throw StateError('unexpected $url');
+    };
+    await tester.pumpWidget(_app(const DigestPage()));
+    for (var i = 0; i < 5; i++) {
+      await tester.pump();
+    }
+    expect(find.text('标题 1'), findsOneWidget, reason: '重进页面先用上次的 timeline 页，不能先画旧摘要缓存');
+    expect(find.text('旧标题'), findsNothing);
+
+    timeline.complete(_timeline([_item(1)]));
+    await tester.pumpAndSettle();
+    expect(find.text('标题 1'), findsOneWidget);
   });
 
   testWidgets('tags are rare: only the top two P1 get 重要 in a day with contrast', (tester) async {

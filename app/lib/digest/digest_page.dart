@@ -53,6 +53,16 @@ class _DigestPageState extends State<DigestPage> {
         unawaited(_refreshFirstPage(silent: true));
       },
     );
+    // 上次离开时留下的第一页是这一页最新的内容。先用它同步铺第一屏；若没有，
+    // 才在 _load 里退回 digest.json 缓存。
+    final cached = DigestApi.cachedTimeline;
+    if (cached != null) {
+      _items.addAll(cached.items);
+      _seen.addAll(cached.items.map((item) => item.id));
+      _nextCursor = cached.nextCursor;
+      _hasMore = cached.hasMore;
+      _loading = cached.items.isEmpty;
+    }
     _load();
   }
 
@@ -71,24 +81,36 @@ class _DigestPageState extends State<DigestPage> {
   }
 
   Future<void> _load() async {
-    // 先用本地缓存的当前一批上屏，再只刷新第一页。
+    // 有上一页时 initState 已经同步铺好，不再让旧的 digest.json 缓存盖一次。
+    final cached = DigestApi.cachedTimeline;
     try {
-      final snapshot = await DigestApi.load();
-      final read = await _readStore.load();
-      if (!mounted) return;
-      setState(() {
-        _items
-          ..clear()
-          ..addAll(snapshot.items);
-        _seen
-          ..clear()
-          ..addAll(snapshot.items.map((item) => item.id));
-        _read
-          ..clear()
-          ..addAll(read);
-        _snapshotAt = snapshot.generatedAt;
-        _loading = _items.isEmpty;
-      });
+      if (cached != null) {
+        final read = await _readStore.load();
+        if (!mounted) return;
+        setState(() {
+          _read
+            ..clear()
+            ..addAll(read);
+          _loading = _items.isEmpty;
+        });
+      } else {
+        final snapshot = await DigestApi.load();
+        final read = await _readStore.load();
+        if (!mounted) return;
+        setState(() {
+          _items
+            ..clear()
+            ..addAll(snapshot.items);
+          _seen
+            ..clear()
+            ..addAll(snapshot.items.map((item) => item.id));
+          _read
+            ..clear()
+            ..addAll(read);
+          _snapshotAt = snapshot.generatedAt;
+          _loading = _items.isEmpty;
+        });
+      }
     } catch (_) {
       // 本地缓存读失败也继续尝试服务端第一页。
     }
@@ -103,6 +125,7 @@ class _DigestPageState extends State<DigestPage> {
     try {
       final page = await DigestApi.timeline(limit: _pageSize);
       if (!mounted) return;
+      DigestApi.rememberTimeline(page);
       setState(() {
         _items
           ..clear()
