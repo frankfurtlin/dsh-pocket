@@ -8,6 +8,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../pets/pet_pack.dart';
@@ -88,7 +89,6 @@ class PetSprite extends StatefulWidget {
 }
 
 class PetSpriteState extends State<PetSprite> with WidgetsBindingObserver {
-  final _repaint = ValueNotifier<int>(0);
   ui.Image? _image;
 
   /// The animation [_image] belongs to (the previous one while the new
@@ -105,6 +105,11 @@ class PetSpriteState extends State<PetSprite> with WidgetsBindingObserver {
   bool _appVisible = true;
   bool _ended = false;
   int _generation = 0;
+
+  /// Bumped whenever the cell or sheet on screen changes. The painter compares
+  /// it so a rebuild with a new frame always repaints, even on engines that
+  /// coalesce CustomPainter repaint notifications.
+  int _revision = 0;
 
   /// Index into the animation's frames now showing.
   @visibleForTesting
@@ -168,7 +173,6 @@ class PetSpriteState extends State<PetSprite> with WidgetsBindingObserver {
     _cancelTimer();
     _clock.stop();
     _image?.dispose();
-    _repaint.dispose();
     super.dispose();
   }
 
@@ -193,12 +197,27 @@ class PetSpriteState extends State<PetSprite> with WidgetsBindingObserver {
     }, onError: (Object _) {});
   }
 
+  /// [didUpdateWidget]/[didChangeDependencies] run during the build phase;
+  /// setState there is illegal, but the build that follows will see the new
+  /// fields. Timers and image loaders run outside it and must schedule one.
+  void _change(VoidCallback change) {
+    if (SchedulerBinding.instance.schedulerPhase == SchedulerPhase.persistentCallbacks) {
+      change();
+    } else if (mounted) {
+      setState(change);
+    } else {
+      change();
+    }
+  }
+
   void _show(PetAnimation anim, ui.Image image) {
-    _image?.dispose();
-    _image = image;
-    _shown = anim;
-    _frame = 0;
-    _repaint.value++;
+    _change(() {
+      _image?.dispose();
+      _image = image;
+      _shown = anim;
+      _frame = 0;
+      _revision++;
+    });
     _schedule();
     widget.onShown?.call();
   }
@@ -212,8 +231,10 @@ class PetSpriteState extends State<PetSprite> with WidgetsBindingObserver {
     if (anim == null || anim != widget.anim || _ended) return;
     if (_still) {
       if (_frame != 0) {
-        _frame = 0;
-        _repaint.value++;
+        _change(() {
+          _frame = 0;
+          _revision++;
+        });
       }
       // One-off plays still end after one pass, unless explicitly paused.
       if (!anim.loop && !widget.still) {
@@ -267,17 +288,20 @@ class PetSpriteState extends State<PetSprite> with WidgetsBindingObserver {
     final anim = _shown;
     if (anim == null || !mounted) return;
     final previousCell = anim.frames[_frame].i;
-    if (_frame + 1 >= anim.frames.length) {
-      if (!anim.loop) {
-        _end();
-        return;
-      }
-      _frame = 0;
-    } else {
-      _frame++;
+    final next = _frame + 1 >= anim.frames.length ? (anim.loop ? 0 : _frame) : _frame + 1;
+    if (!anim.loop && _frame + 1 >= anim.frames.length) {
+      _end();
+      return;
     }
     // Repeated cells still advance on their original clock, without repainting.
-    if (anim.frames[_frame].i != previousCell) _repaint.value++;
+    if (anim.frames[next].i != previousCell) {
+      _change(() {
+        _frame = next;
+        _revision++;
+      });
+    } else {
+      _frame = next;
+    }
     _schedule();
   }
 
@@ -295,7 +319,16 @@ class PetSpriteState extends State<PetSprite> with WidgetsBindingObserver {
       child: SizedBox.fromSize(
         size: size,
         child: CustomPaint(
-          painter: _SpritePainter(state: this, pack: pack, scale: widget.scale, flip: widget.flip, repaint: _repaint),
+          // Each cell's pixels change; nothing here benefits from an Impeller
+          // raster cache keeping the previous one around.
+          willChange: true,
+          painter: _SpritePainter(
+            state: this,
+            revision: _revision,
+            pack: pack,
+            scale: widget.scale,
+            flip: widget.flip,
+          ),
         ),
       ),
     );
@@ -305,13 +338,14 @@ class PetSpriteState extends State<PetSprite> with WidgetsBindingObserver {
 class _SpritePainter extends CustomPainter {
   _SpritePainter({
     required this.state,
+    required this.revision,
     required this.pack,
     required this.scale,
     required this.flip,
-    required Listenable repaint,
-  }) : super(repaint: repaint);
+  });
 
   final PetSpriteState state;
+  final int revision;
   final PetPack pack;
   final double scale;
   final bool flip;
@@ -342,5 +376,9 @@ class _SpritePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_SpritePainter old) =>
-      old.state != state || old.pack != pack || old.scale != scale || old.flip != flip;
+      old.state != state ||
+      old.revision != revision ||
+      old.pack != pack ||
+      old.scale != scale ||
+      old.flip != flip;
 }

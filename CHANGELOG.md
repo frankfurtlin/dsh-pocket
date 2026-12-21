@@ -2,6 +2,11 @@
 
 格式：`版本 · 日期`，只记用户能感知的变化。
 
+## 1.7.35 · 2026-12-21
+
+- 修噜噜闲时自动上下动时的“重影”（旧姿势的半透明残留；小米/Redmi HyperOS 上复现）：宠物精灵此前只靠 `CustomPainter` 的 repaint 监听通知下一帧，画面还允许进 raster cache；在 Impeller 上通知被合并或旧帧缓存未清时会叠在新姿势下。现在每帧由 widget 重建触发重绘，并给该绘制标 `willChange: true` 禁止缓存旧帧
+- 新增 `app/test/pets/pet_sprite_test.dart`：验证 Lulu 待机帧推进、切到 `waiting` 时立即重绘，以及该绘制不会进缓存
+
 ## 1.7.34 · 2026-12-19
 
 - 修复每次进入「消息」页先闪旧内容：页面在切 tab 时被销毁，重进只记得较旧的 `digest.json` 缓存，先铺较旧的 `digest.json` 缓存，再被 `/timeline` 第一页覆盖。现在记住最近一次成功的 `/timeline` 第一页，重进时同步铺首屏，再静默拉新
