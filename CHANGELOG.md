@@ -2,9 +2,15 @@
 
 格式：`版本 · 日期`，只记用户能感知的变化。
 
+## 1.7.36 · 2026-12-21
+
+- 噜噜待机“重影”第二次修复：1.7.35 改掉 repaint 通知后，真机截图里仍有一只不动的旧姿势（半透明背景）压在正在下蹲的噜噜下面，说明上一帧留在了外层合成层。现在每个动画帧都换一个新的 `RepaintBoundary`（key 含 generation/revision），不再复用上一帧的 layer
+- 外层 `AnimatedOpacity` 换成 `TweenAnimationBuilder` + `Opacity`：静止时 `Opacity` 不保留常驻 `OpacityLayer`，只有淡入淡出过程中才用图层
+- 回归测试补充：帧号变化后 `RepaintBoundary` key 必须变化，切换贴图必须当帧重绘
+
 ## 1.7.35 · 2026-12-21
 
-- 修噜噜闲时自动上下动时的“重影”（旧姿势的半透明残留；小米/Redmi HyperOS 上复现）：宠物精灵此前只靠 `CustomPainter` 的 repaint 监听通知下一帧，画面还允许进 raster cache；在 Impeller 上通知被合并或旧帧缓存未清时会叠在新姿势下。现在每帧由 widget 重建触发重绘，并给该绘制标 `willChange: true` 禁止缓存旧帧
+- 首次修噜噜闲时自动上下动时的“重影”（旧姿势的半透明残留；小米/Redmi HyperOS 上复现）：宠物精灵此前只靠 `CustomPainter` 的 repaint 监听通知下一帧，画面还允许进 raster cache；现在每帧由 widget 重建触发重绘，并给该绘制标 `willChange: true` 禁止缓存旧帧。**1.7.35 真机仍有残影，见 1.7.36**
 - 新增 `app/test/pets/pet_sprite_test.dart`：验证 Lulu 待机帧推进、切到 `waiting` 时立即重绘，以及该绘制不会进缓存
 
 ## 1.7.34 · 2026-12-19

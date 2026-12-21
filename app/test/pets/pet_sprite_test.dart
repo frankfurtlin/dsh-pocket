@@ -19,7 +19,9 @@ void main() {
   tearDown(PetSheets.instance.clear);
 
   testWidgets('Lulu repaints each idle frame and the sheet switch', (tester) async {
-    final pack = PetPack.parse(jsonDecode(File('assets/pets/lulu/pack.json').readAsStringSync()) as Map<String, Object?>);
+    final pack = PetPack.parse(
+      jsonDecode(File('assets/pets/lulu/pack.json').readAsStringSync()) as Map<String, Object?>,
+    );
     final idle = pack.animFor(PetStateName.idle);
     final waiting = pack.animations['waiting']!;
     PetSheets.enabled = true;
@@ -49,9 +51,14 @@ void main() {
       return bytes!.buffer.asUint8List();
     }))!;
 
+    Object? cellBoundary() => tester
+        .widget<RepaintBoundary>(find.descendant(of: find.byType(PetSprite), matching: find.byType(RepaintBoundary)))
+        .key;
+
     await tester.pumpWidget(sprite(idle));
     await tester.pump();
     final first = await shot();
+    final firstKey = cellBoundary();
     expect(tester.state<PetSpriteState>(find.byType(PetSprite)).shown, idle);
 
     // idle's first frame lasts 280 ms; crossing it must change the painted cell
@@ -60,10 +67,14 @@ void main() {
     final next = await shot();
     expect(next, isNot(equals(first)));
     expect(tester.state<PetSpriteState>(find.byType(PetSprite)).frame, 1);
+    // A new cell must not reuse the previous cell's cached layer.
+    expect(cellBoundary(), isNot(firstKey));
     // The previous cell must not be eligible for the raster cache on the way
     // out: HyperOS/Impeller showed it as a ghost under the next one.
     expect(
-      tester.widget<CustomPaint>(find.descendant(of: find.byType(PetSprite), matching: find.byType(CustomPaint))).willChange,
+      tester
+          .widget<CustomPaint>(find.descendant(of: find.byType(PetSprite), matching: find.byType(CustomPaint)))
+          .willChange,
       isTrue,
     );
 

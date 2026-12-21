@@ -318,16 +318,23 @@ class PetSpriteState extends State<PetSprite> with WidgetsBindingObserver {
     return ExcludeSemantics(
       child: SizedBox.fromSize(
         size: size,
-        child: CustomPaint(
-          // Each cell's pixels change; nothing here benefits from an Impeller
-          // raster cache keeping the previous one around.
-          willChange: true,
-          painter: _SpritePainter(
-            state: this,
-            revision: _revision,
-            pack: pack,
-            scale: widget.scale,
-            flip: widget.flip,
+        child: RepaintBoundary(
+          // A fresh boundary for every cell: reusing one boundary's layer lets
+          // some Impeller/Vulkan (Adreno) builds keep the previous pose under
+          // the new one. Nothing here is expensive enough to cache across
+          // frames, so trading that layer for a correct picture is cheap.
+          key: ValueKey('pet-cell-$_generation-$_revision'),
+          child: CustomPaint(
+            // Each cell's pixels change; nothing here benefits from an Impeller
+            // raster cache keeping the previous one around.
+            willChange: true,
+            painter: _SpritePainter(
+              state: this,
+              revision: _revision,
+              pack: pack,
+              scale: widget.scale,
+              flip: widget.flip,
+            ),
           ),
         ),
       ),
@@ -376,9 +383,5 @@ class _SpritePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_SpritePainter old) =>
-      old.state != state ||
-      old.revision != revision ||
-      old.pack != pack ||
-      old.scale != scale ||
-      old.flip != flip;
+      old.state != state || old.revision != revision || old.pack != pack || old.scale != scale || old.flip != flip;
 }

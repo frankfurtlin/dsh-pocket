@@ -920,10 +920,9 @@ class PetLayerState extends ConsumerState<PetLayer> with TickerProviderStateMixi
       offset: origin,
       child: IgnorePointer(
         ignoring: !shown,
-        child: AnimatedOpacity(
-          opacity: shown ? 1 : 0,
+        child: _PetFade(
+          shown: shown,
           duration: fadeDuration,
-          curve: AppMotion.std,
           onEnd: () {
             // A show request may have arrived since the fade began.
             if (shown) return;
@@ -948,24 +947,22 @@ class PetLayerState extends ConsumerState<PetLayer> with TickerProviderStateMixi
               onPanCancel: _onDragEnd,
               child: _HitRect(
                 rect: hitRect,
-                child: RepaintBoundary(
-                  child: SizedBox.fromSize(
-                    key: const ValueKey('pet-body'),
-                    size: canvas,
-                    child: PetSprite(
-                      pack: pack,
-                      anim: anim,
-                      scale: s,
-                      flip: flip,
-                      paused: pauseSprite,
-                      onShown: () {
-                        if (_ready) return;
-                        // Shown during a frame: ready right after it.
-                        WidgetsBinding.instance.addPostFrameCallback((_) {
-                          if (mounted && !_ready) setState(() => _ready = true);
-                        });
-                      },
-                    ),
+                child: SizedBox.fromSize(
+                  key: const ValueKey('pet-body'),
+                  size: canvas,
+                  child: PetSprite(
+                    pack: pack,
+                    anim: anim,
+                    scale: s,
+                    flip: flip,
+                    paused: pauseSprite,
+                    onShown: () {
+                      if (_ready) return;
+                      // Shown during a frame: ready right after it.
+                      WidgetsBinding.instance.addPostFrameCallback((_) {
+                        if (mounted && !_ready) setState(() => _ready = true);
+                      });
+                    },
                   ),
                 ),
               ),
@@ -1028,6 +1025,34 @@ class PetLayerState extends ConsumerState<PetLayer> with TickerProviderStateMixi
     _unhideTimer = Timer(wait + const Duration(milliseconds: 10), () {
       if (mounted) setState(() {});
     });
+  }
+}
+
+/// A visibility fade that is a plain `Opacity` at rest.
+///
+/// `AnimatedOpacity` keeps an `OpacityLayer` for as long as it is non-zero.
+/// That extra cached layer sat under our live sprite and, on the same
+/// Impeller/Vulkan path, let the previous pose stay behind the new one. A
+/// `TweenAnimationBuilder` only uses the layer while actually fading; at
+/// opacity 1 `RenderOpacity` takes its no-layer fast path.
+class _PetFade extends StatelessWidget {
+  const _PetFade({required this.shown, required this.duration, required this.onEnd, required this.child});
+
+  final bool shown;
+  final Duration duration;
+  final VoidCallback onEnd;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: 0, end: shown ? 1.0 : 0.0),
+      duration: duration,
+      curve: AppMotion.std,
+      onEnd: onEnd,
+      builder: (context, opacity, child) => Opacity(opacity: opacity, child: child),
+      child: child,
+    );
   }
 }
 

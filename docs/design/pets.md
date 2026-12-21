@@ -480,7 +480,9 @@ pet_svg_frames.py；整张精灵表要先拆帧或导出 Aseprite JSON。
 - **高倍率包**（`scale > 1` 或 `pixelArt: false`）：用 `FilterQuality.medium`，`k` 不要求是整数，但锚点仍然对齐物理像素。
 - 用 `CustomPainter` 或 `RawImage` 画当前帧，只在帧号变化时重绘，不要每个 vsync 都重绘。
   App 内这张 `CustomPaint` 每帧由 widget 重建触发重绘（不依赖 repaint 监听通知），并标 `willChange: true`
-  禁止进 raster cache —— 2026-12-21 修噜噜待机重影时踩过：HyperOS 上 Impeller 会留下旧帧的半透明残影。
+  禁止进 raster cache；每个动画帧还要换一个新的 `RepaintBoundary` key，避免复用上一帧的合成缓存。
+  外层淡入淡出用 `TweenAnimationBuilder` + `Opacity`，不要用 `AnimatedOpacity` 常驻 `OpacityLayer` ——
+  2026-12-21 修噜噜待机重影时踩过：HyperOS 上旧姿势会在这些缓存层里留下半透明残影。
 - 宠物所在的子树用 `RepaintBoundary` 隔开，宠物动起来时不能让聊天列表跟着重绘。
 - 浅色和深色主题下都不给宠物描边、不调色。气泡用现有的玻璃表面令牌，跟随 App 字号。
 
