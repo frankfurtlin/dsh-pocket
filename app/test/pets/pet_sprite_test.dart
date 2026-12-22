@@ -1,6 +1,8 @@
-// The in-app pet plays Lulu's idle loop and switches to the idle extra sheet.
-// Every frame must repaint without the parent rebuilding; a missed frame shows
-// the previous pose under the new one on some Android renderers.
+// Lulu's idle is intentionally a single frame: its original high-res and
+// pixelated sheets were checked frame by frame and contain no ghost, but the
+// live idle loop kept showing the previous pose behind the next one on the
+// user's device even after layer and renderer workarounds. The static fallback
+// is the agreed fix. Other animations still repaint per cell and switch sheets.
 
 import 'dart:convert';
 import 'dart:io';
@@ -15,35 +17,21 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-void main() {
-  tearDown(PetSheets.instance.clear);
+PetPack _pack(String id) =>
+    PetPack.parse(jsonDecode(File('assets/pets/$id/pack.json').readAsStringSync()) as Map<String, Object?>);
 
-  testWidgets('Lulu repaints each idle frame and the sheet switch', (tester) async {
-    final pack = PetPack.parse(
-      jsonDecode(File('assets/pets/lulu/pack.json').readAsStringSync()) as Map<String, Object?>,
-    );
-    final idle = pack.animFor(PetStateName.idle);
-    final waiting = pack.animations['waiting']!;
-    PetSheets.enabled = true;
-    await tester.runAsync(() async {
-      for (final anim in [idle, waiting]) {
-        final image = await PetSheets.instance.load(pack, anim, rootBundle);
-        image.dispose();
-      }
-    });
+Widget _sprite(GlobalKey boundary, PetPack pack, PetAnimation anim) => Directionality(
+  textDirection: TextDirection.ltr,
+  child: Center(
+    child: RepaintBoundary(
+      key: boundary,
+      child: PetSprite(pack: pack, anim: anim, scale: 1),
+    ),
+  ),
+);
 
-    final boundary = GlobalKey();
-    Widget sprite(PetAnimation anim) => Directionality(
-      textDirection: TextDirection.ltr,
-      child: Center(
-        child: RepaintBoundary(
-          key: boundary,
-          child: PetSprite(pack: pack, anim: anim, scale: 1),
-        ),
-      ),
-    );
-
-    Future<Uint8List> shot() async => (await tester.runAsync(() async {
+Future<Uint8List> _shot(WidgetTester tester, GlobalKey boundary) async =>
+    (await tester.runAsync(() async {
       final render = boundary.currentContext!.findRenderObject()! as RenderRepaintBoundary;
       final image = await render.toImage(pixelRatio: 1);
       final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
@@ -51,26 +39,63 @@ void main() {
       return bytes!.buffer.asUint8List();
     }))!;
 
+void main() {
+  tearDown(PetSheets.instance.clear);
+
+  test('Lulu idle is one frame with no idle extra; the other two idle sheets still animate', () {
+    final lulu = _pack('lulu');
+    final idle = lulu.animFor(PetStateName.idle);
+    expect(idle.frames, hasLength(1));
+    expect(idle.frames.single.i, 0);
+    expect(lulu.idles, isEmpty, reason: 'waiting must not sneak back in as an idle extra');
+
+    for (final id in ['deepy-whale', 'whale-girl']) {
+      expect(_pack(id).animFor(PetStateName.idle).frames.length, greaterThan(1), reason: id);
+    }
+  });
+
+  testWidgets('Lulu idle stays on the same frame and picture over time', (tester) async {
+    final pack = _pack('lulu');
+    final idle = pack.animFor(PetStateName.idle);
+    PetSheets.enabled = true;
+    await tester.runAsync(() async {
+      final image = await PetSheets.instance.load(pack, idle, rootBundle);
+      image.dispose();
+    });
+
+    final boundary = GlobalKey();
+    await tester.pumpWidget(_sprite(boundary, pack, idle));
+    await tester.pump();
+    final first = await _shot(tester, boundary);
+
+    await tester.pump(const Duration(milliseconds: 1500));
+    final later = await _shot(tester, boundary);
+    expect(later, equals(first));
+    expect(tester.state<PetSpriteState>(find.byType(PetSprite)).frame, 0);
+  });
+
+  testWidgets('animated sheets still repaint each cell and switch sheets', (tester) async {
+    final pack = _pack('lulu');
+    final waiting = pack.animations['waiting']!;
+    final jump = pack.animations['jump']!;
+    PetSheets.enabled = true;
+    await tester.runAsync(() async {
+      for (final anim in [waiting, jump]) {
+        final image = await PetSheets.instance.load(pack, anim, rootBundle);
+        image.dispose();
+      }
+    });
+
+    final boundary = GlobalKey();
     Object? cellBoundary() => tester
         .widget<RepaintBoundary>(find.descendant(of: find.byType(PetSprite), matching: find.byType(RepaintBoundary)))
         .key;
 
-    await tester.pumpWidget(sprite(idle));
+    await tester.pumpWidget(_sprite(boundary, pack, waiting));
     await tester.pump();
-    final first = await shot();
+    final first = await _shot(tester, boundary);
     final firstKey = cellBoundary();
-    expect(tester.state<PetSpriteState>(find.byType(PetSprite)).shown, idle);
-
-    // idle's first frame lasts 280 ms; crossing it must change the painted cell
-    // without PetSprite's parent doing anything.
-    await tester.pump(const Duration(milliseconds: 300));
-    final next = await shot();
-    expect(next, isNot(equals(first)));
-    expect(tester.state<PetSpriteState>(find.byType(PetSprite)).frame, 1);
-    // A new cell must not reuse the previous cell's cached layer.
-    expect(cellBoundary(), isNot(firstKey));
-    // The previous cell must not be eligible for the raster cache on the way
-    // out: HyperOS/Impeller showed it as a ghost under the next one.
+    expect(tester.state<PetSpriteState>(find.byType(PetSprite)).shown, waiting);
     expect(
       tester
           .widget<CustomPaint>(find.descendant(of: find.byType(PetSprite), matching: find.byType(CustomPaint)))
@@ -78,13 +103,21 @@ void main() {
       isTrue,
     );
 
+    // waiting's first frame is 150 ms; crossing it must change the painted cell
+    // without PetSprite's parent doing anything.
+    await tester.pump(Duration(milliseconds: waiting.frames.first.ms + 30));
+    final next = await _shot(tester, boundary);
+    expect(next, isNot(equals(first)));
+    expect(tester.state<PetSpriteState>(find.byType(PetSprite)).frame, 1);
+    expect(cellBoundary(), isNot(firstKey), reason: 'a new cell must not reuse the previous cell cached layer');
+
     // Switching to another sheet during a parent rebuild must show that sheet
     // on the same frame, not one notification later.
-    await tester.pumpWidget(sprite(waiting));
+    await tester.pumpWidget(_sprite(boundary, pack, jump));
     await tester.pump();
-    final switched = await shot();
+    final switched = await _shot(tester, boundary);
     expect(switched, isNot(equals(next)));
-    expect(tester.state<PetSpriteState>(find.byType(PetSprite)).shown, waiting);
+    expect(tester.state<PetSpriteState>(find.byType(PetSprite)).shown, jump);
     expect(tester.state<PetSpriteState>(find.byType(PetSprite)).frame, 0);
   });
 }
