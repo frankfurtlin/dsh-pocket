@@ -367,6 +367,11 @@
                 android:resource="@xml/dsh_file_paths" />
         </provider>
 
+        <!-- 1.7.37 残影排查：暂时使用 Skia 后端，验证噜噜旧姿势残留是否来自
+             Impeller/Vulkan 的旧帧清理；确认后再决定保留还是按设备回退。 -->
+        <meta-data
+            android:name="io.flutter.embedding.android.EnableImpeller"
+            android:value="false" />
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

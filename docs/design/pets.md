@@ -486,6 +486,14 @@ pet_svg_frames.py；整张精灵表要先拆帧或导出 Aseprite JSON。
 - 宠物所在的子树用 `RepaintBoundary` 隔开，宠物动起来时不能让聊天列表跟着重绘。
 - 浅色和深色主题下都不给宠物描边、不调色。气泡用现有的玻璃表面令牌，跟随 App 字号。
 
+### 5.1 渲染后端排查（2026-12-22）
+
+三只宠物共用 `PetSprite` / `PetLayer` 的同一套绘制路径，没有 Lulu 专属分支。Lulu 的差异只在数据：
+真彩 RGBA 图集、所有图集固定 1152×208、源图集到显示框是 2× 下采样、待机 6 帧且整身下沉；
+Deepy / 鲸娘是索引色 PNG，图集尺寸和帧数各不相同，待机动作更细碎。1.7.35/1.7.36 去掉 repaint 通知、
+常驻 `OpacityLayer`、每帧换 `RepaintBoundary` 后仍复现，因此 1.7.37 暂时在 Android 关闭 Impeller
+（Skia），验证是否 Vulkan 旧帧清理问题。确认结论后回写这里。
+
 ## 6. 悬浮窗（Kotlin）技术规范
 
 ### 6.1 窗口
