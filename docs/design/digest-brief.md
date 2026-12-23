@@ -74,7 +74,9 @@
 ## 测试
 
 - `app/test/digest/digest_brief_page_test.dart`：默认简报、新突发、全部历史折叠与归档无未读点、
-  点开简报清圆点、今天看完了/撤销、重启后记住、缓存简报先绘第一屏。
+  点开简报清圆点、今天看完了/撤销、重启后记住、缓存简报先绘第一屏、显示简报时把版本 id 告知
+  原生侧以免后台补弹。
+- `app/test/digest/digest_http_test.dart`：没有原生侧时 `markSeen` / `markSummarySeen` 是安全的。
 - `app/test/digest/digest_read_state_test.dart`：done summary、水位线的存取与坏值、水位线比较。
 - `app/test/digest/digest_search_test.dart`：超过水位线的搜索结果不显示未读点。
 - `app/test/digest/digest_summary_test.dart`：`DigestSummary` 解析与坏字段容错。
