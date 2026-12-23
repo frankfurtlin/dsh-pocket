@@ -1210,6 +1210,7 @@ class CurrentSessionController extends Notifier<String?> {
     final host = ref.read(activeHostProvider);
     ref.read(pendingSessionFolderProvider.notifier).select(null);
     state = sessionId;
+    ref.read(sessionEntryProvider.notifier).enter(sessionId);
     unawaited(_persist(host, sessionId));
   }
 
@@ -1225,3 +1226,23 @@ class CurrentSessionController extends Notifier<String?> {
 }
 
 final currentSessionProvider = NotifierProvider<CurrentSessionController, String?>(CurrentSessionController.new);
+
+/// How many times each conversation has been entered from the list.
+///
+/// A controller can outlive the screen (a running turn, a pending request, or a
+/// keepalive link from the previous frame). Merely switching to it would then
+/// rebuild nothing and reuse its old follow, so the chat page would show the
+/// cached transcript without asking the Host for a fresh snapshot. Watching
+/// this per-session counter in [ChatController] makes each selection of a live
+/// conversation re-run its follow.
+class SessionEntryController extends Notifier<Map<String, int>> {
+  @override
+  Map<String, int> build() => const {};
+
+  void enter(String? sessionId) {
+    if (sessionId == null || sessionId.isEmpty) return;
+    state = {...state, sessionId: (state[sessionId] ?? 0) + 1};
+  }
+}
+
+final sessionEntryProvider = NotifierProvider<SessionEntryController, Map<String, int>>(SessionEntryController.new);

@@ -739,6 +739,10 @@ class ChatController extends Notifier<ChatState> {
     _syncScope = Object();
     _resyncFuture = null;
     _resyncOwner = null;
+    // 再次选中仍活着的会话（后台在跑/保活）：让本次 build 重新 follow，不能
+    // 只把内存里的旧 ChatState 重新显示出来。计数只增在本会话上，选别的
+    // 会话不会让还开着的控制器重建。
+    ref.watch(sessionEntryProvider.select((entered) => entered[sessionId] ?? 0));
     // 系统内存吃紧：先把远处事件的负载放掉（图由 memory_pressure 那边清）。
     ref.listen(memoryPressureProvider, (_, _) => _compactTranscript());
     // 一次只留一个会话在内存里（见 [_ChatKeepAlive]）：切走的那一份立刻释放，
@@ -771,6 +775,7 @@ class ChatController extends Notifier<ChatState> {
     _cache ??= ref.read(transcriptCacheProvider);
     unawaited(_loadOutbox());
     final client = ref.watch(activeConnectionProvider.select((c) => c.value?.client));
+    final wakeLock = ref.read(wakeLockPolicyProvider);
     ref.onDispose(() {
       // Invalidation runs before a lazy rebuild replaces the still-mounted Ref.
       _modelChange = null;
@@ -784,7 +789,7 @@ class ChatController extends Notifier<ChatState> {
       _syncDebounce?.cancel();
       // Leaving the screen keeps the last transcript for the next visit.
       _saveCache();
-      ref.read(wakeLockPolicyProvider).forget(sessionId);
+      wakeLock.forget(sessionId);
       unawaited(_sub?.cancel());
       unawaited(_states?.cancel());
     });
