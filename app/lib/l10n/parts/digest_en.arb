@@ -4,7 +4,7 @@
   "digestPushTitle": "Interest push",
   "digestTierP0": "Breaking",
   "digestTierP1": "Important",
-  "digestPushSubtitle": "Content updates hourly; the daily brief is generated at 08:15 and 18:15 and opens first in Messages, with the rest filed into history; only breaking items raise notifications (checked in the background about every 30 minutes)",
+  "digestPushSubtitle": "Content updates hourly; the 08:15 and 18:15 daily brief is pinned on top with every message below by date and filterable by day; only opening an item or Done for today marks it read; breaking alerts are checked about every 30 minutes",
   "digestError": "Couldn't fetch new items this time; what's cached is still here.",
   "digestEmptyTitle": "Nothing yet",
   "digestEmptyDetail": "The server checks hourly and publishes when there is something new, with a daily brief at 08:15 and 18:15. Pull down to refresh now.",
@@ -57,6 +57,9 @@
   "digestBriefDone": "Done for today",
   "digestBriefDoneToast": "Today's brief is done",
   "digestBriefUndo": "Undo",
-  "digestBriefAllHistory": "All history",
-  "digestBriefHideHistory": "Hide history"
+  "digestPickDate": "Pick a date",
+  "digestAllDates": "All dates",
+  "digestAllMessages": "All messages",
+  "digestDateEmptyTitle": "No messages on this day",
+  "digestDateEmptyDetail": "Pick another day, or choose All dates to see every message."
 }

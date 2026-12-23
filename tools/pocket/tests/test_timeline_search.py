@@ -68,6 +68,47 @@ class TimelineSearchTest(unittest.TestCase):
         page = server._timeline_payload('abc', None, 2)
         self.assertEqual(page['items'][0]['feedAt'], '2026-12-17T22:00:00+08:00')
 
+    def test_timeline_filters_one_calendar_day(self):
+        history = os.path.join(self.root, 'history')
+        index_path = os.path.join(history, 'index.json')
+        with open(index_path, encoding='utf-8') as handle:
+            index = json.load(handle)
+        index['batches'].append({'id': 'b0', 'at': '2026-12-16T23:30:00+08:00'})
+        self._write(index_path, index)
+        self._write(os.path.join(history, 'b0.json'), {'items': [{'id': 'b0', 'title': '昨天'}]})
+
+        page = server._timeline_payload('abc', None, 10, '2026-12-17')
+        self.assertEqual([item['id'] for item in page['items']], ['c1', 'c2', 'b2', 'b2b', 'b1'])
+        page = server._timeline_payload('abc', None, 10, '2026-12-16')
+        self.assertEqual([item['id'] for item in page['items']], ['b0'])
+        empty = server._timeline_payload('abc', None, 10, '2026-12-18')
+        self.assertEqual(empty['items'], [])
+        self.assertFalse(empty['hasMore'])
+        with self.assertRaises(ValueError):
+            server._timeline_payload('abc', None, 10, 'not-a-day')
+
+    def test_filtered_timeline_paginates_with_its_own_cursor(self):
+        history = os.path.join(self.root, 'history')
+        index_path = os.path.join(history, 'index.json')
+        with open(index_path, encoding='utf-8') as handle:
+            index = json.load(handle)
+        index['batches'].append({'id': 'b0', 'at': '2026-12-16T23:30:00+08:00'})
+        self._write(index_path, index)
+        self._write(os.path.join(history, 'b0.json'), {'items': [{'id': 'b0'}]})
+
+        seen, cursor, pages = [], None, 0
+        while True:
+            page = server._timeline_payload('abc', cursor, 2, '2026-12-17')
+            pages += 1
+            seen.extend(item['id'] for item in page['items'])
+            cursor = page['nextCursor']
+            if not page['hasMore']:
+                break
+            self.assertIsNotNone(cursor)
+            self.assertLess(pages, 10)
+        self.assertEqual(seen, ['c1', 'c2', 'b2', 'b2b', 'b1'])
+        self.assertNotIn('b0', seen)
+
     def test_search_uses_ai_summary_and_paginates(self):
         first = server._search_payload('abc', '中文摘要', 0, 1)
         self.assertTrue(first['hasMore'])

@@ -1,6 +1,6 @@
-// 已读状态：精确条目的 id 列表（最新在后，超过上限从最旧的开始丢）之外，
-// 还有「最后一版已完成的简报」和「已读水位线」。历史内容由水位线覆盖，
-// 不再依赖 4000 个 id；界面行为在 digest_brief_page_test.dart 里。
+// 已读状态：一份旧的单列表 + 每条一个 key，精确记录每次手动点开和「今天看完了」。
+// 不再靠自动水位线覆盖历史，也不会在最旧 4000 个 id 后把旧内容重新变未读。
+// 界面行为在 digest_brief_page_test.dart 和 digest_feed_test.dart 里。
 
 import 'package:dsh_app/digest/digest_read_state.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -18,41 +18,53 @@ void main() {
     expect(await const DigestReadStore().load(), isEmpty);
   });
 
-  test('marking an item survives a new store instance', () async {
+  test('marking items survives a new store instance', () async {
     const store = DigestReadStore();
-    final afterFirst = await store.mark('a', const []);
-    expect(afterFirst, ['a']);
-    final afterSecond = await store.mark('b', afterFirst);
-    expect(afterSecond, ['a', 'b']);
-    expect(await const DigestReadStore().load(), ['a', 'b']);
+    await store.addAll(['a']);
+    await store.addAll(['b']);
+    expect(await const DigestReadStore().load(), containsAll(['a', 'b']));
   });
 
   test('marking the same item twice keeps one entry', () async {
     const store = DigestReadStore();
-    final ids = await store.mark('a', const []);
-    expect(await store.mark('a', ids), ['a']);
-    expect(await const DigestReadStore().load(), ['a']);
+    await store.addAll(['a']);
+    await store.addAll(['a']);
+    expect((await const DigestReadStore().load()).where((id) => id == 'a').length, 1);
   });
 
-  test('the list is trimmed from the oldest end', () async {
-    // 直接铺满，别真循环四千次 —— 每次 mark 都会重写整份列表。
-    final full = [for (var i = 0; i < DigestReadStore.maxIds; i++) 'id-$i'];
-    SharedPreferences.setMockInitialValues({DigestReadStore.key: full});
+  test('legacy ids and per-item markers are read together', () async {
+    SharedPreferences.setMockInitialValues({
+      DigestReadStore.key: ['legacy'],
+      '${DigestReadStore.itemPrefix}a': true,
+      '${DigestReadStore.itemPrefix}b': true,
+    });
+    final ids = await const DigestReadStore().load();
+    expect(ids, containsAll(['legacy', 'a', 'b']));
+  });
+
+  test('old reads are no longer trimmed at the legacy 4000 cap', () async {
+    final many = [for (var i = 0; i < 5000; i++) 'old-$i'];
+    SharedPreferences.setMockInitialValues({DigestReadStore.key: many});
     const store = DigestReadStore();
-
-    final ids = await store.mark('newest', await store.load());
-    expect(ids.length, DigestReadStore.maxIds);
-    expect(ids.first, 'id-1');
-    expect(ids.last, 'newest');
-    expect(await store.load(), ids);
+    await store.addAll(['newest']);
+    final ids = await store.load();
+    expect(ids.length, 5001);
+    expect(ids, containsAll(['old-0', 'old-4999', 'newest']));
   });
 
-  test('a broken read behaves like no reads', () async {
+  test('removeAll takes ids out of the in-memory marks and the disk markers', () async {
+    const store = DigestReadStore();
+    await store.addAll(['a', 'b']);
+    await store.removeAll(['a']);
+    expect(await const DigestReadStore().load(), ['b']);
+  });
+
+  test('a broken legacy read behaves like no legacy reads', () async {
     SharedPreferences.setMockInitialValues({'digest.read.ids': 'not a list'});
     expect(await const DigestReadStore().load(), isEmpty);
   });
 
-  test('done summary and read watermark survive a new store instance', () async {
+  test('done summary and legacy read watermark survive a new store instance', () async {
     const store = DigestReadStore();
     final through = DateTime.utc(2026, 12, 22, 10, 30);
     await store.saveDoneSummary('20261222-08');
@@ -73,7 +85,7 @@ void main() {
     expect(await const DigestReadStore().loadThrough(), isNull);
   });
 
-  test('the watermark covers older items and leaves newer ones unread', () {
+  test('the legacy watermark covers older items and leaves newer ones unread', () {
     final through = DateTime.utc(2026, 12, 22, 10, 30);
     expect(digestReadByThrough('2026-12-22T10:00:00Z', through), isTrue);
     expect(digestReadByThrough('2026-12-22T11:00:00Z', through), isFalse);

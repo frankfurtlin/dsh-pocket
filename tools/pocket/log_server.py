@@ -89,7 +89,8 @@ class Handler(BaseHTTPRequestHandler):
         match = TIMELINE_PATH.match(path)
         if match:
             try:
-                body = _timeline_payload(match.group(1), *_query_int(self.path, 'cursor', 'limit'))
+                cursor, limit = _query_int(self.path, 'cursor', 'limit')
+                body = _timeline_payload(match.group(1), cursor, limit, _query_date(self.path))
             except ValueError as exc:
                 self._deny(400, str(exc))
                 return
@@ -377,6 +378,19 @@ def _query_int(path: str, cursor_key: str, limit_key: str) -> tuple[str | None, 
     return cursor, max(1, min(TIMELINE_MAX, limit))
 
 
+def _query_date(path: str) -> str | None:
+    """Optional `date=YYYY-MM-DD` filter; the day is Asia/Shanghai, like the UI."""
+    query = parse_qs(urlparse(path).query)
+    raw = str((query.get('date') or [''])[0]).strip()
+    if not raw:
+        return None
+    try:
+        datetime.strptime(raw, '%Y-%m-%d')
+    except ValueError:
+        raise ValueError('invalid date') from None
+    return raw
+
+
 def _query_search(path: str) -> tuple[str, int, int]:
     query = parse_qs(urlparse(path).query)
     text = str((query.get('q') or [''])[0]).strip()[:80]
@@ -443,10 +457,26 @@ def _feed_refs(secret: str) -> list[dict] | None:
     return refs
 
 
-def _timeline_payload(secret: str, cursor: str | None, limit: int) -> dict | None:
+def _feed_day(at: str) -> str:
+    try:
+        when = datetime.fromisoformat(str(at).replace('Z', '+00:00'))
+    except ValueError:
+        return ''
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=TZ)
+    return when.astimezone(TZ).strftime('%Y-%m-%d')
+
+
+def _timeline_payload(secret: str, cursor: str | None, limit: int, date: str | None = None) -> dict | None:
     refs = _feed_refs(secret)
     if refs is None:
         return None
+    if date:
+        try:
+            datetime.strptime(date, '%Y-%m-%d')
+        except ValueError:
+            raise ValueError('invalid date') from None
+        refs = [ref for ref in refs if _feed_day(ref['at']) == date]
     start_ridx, start_off = 0, 0
     if cursor:
         decoded = _decode_cursor(cursor)

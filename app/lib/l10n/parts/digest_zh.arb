@@ -4,7 +4,7 @@
   "digestPushTitle": "兴趣推送",
   "digestTierP0": "突发",
   "digestTierP1": "重要",
-  "digestPushSubtitle": "内容每小时更新；每天 08:15 / 18:15 生成每日简报，消息页先看它，其余归入历史；只有突发会弹通知（后台约每 30 分钟检查一次）",
+  "digestPushSubtitle": "内容每小时更新；每天 08:15 / 18:15 的每日简报置顶，下面按日期显示全部消息、可筛选日期；只有点开或「今天看完了」才标已读；突发通知约每 30 分钟检查一次",
   "digestError": "这次没拉到新内容，稍后再试；已有的还是能看。",
   "digestEmptyTitle": "还没有内容",
   "digestEmptyDetail": "服务器每小时检查一次，有新批次才推送；每天 08:15 / 18:15 生成每日简报。下拉可以立即刷新。",
@@ -85,6 +85,9 @@
   "digestBriefDone": "今天看完了",
   "digestBriefDoneToast": "今天的简报看完了",
   "digestBriefUndo": "撤销",
-  "digestBriefAllHistory": "全部历史",
-  "digestBriefHideHistory": "收起历史"
+  "digestPickDate": "选择日期",
+  "digestAllDates": "全部日期",
+  "digestAllMessages": "全部消息",
+  "digestDateEmptyTitle": "这一天没有消息",
+  "digestDateEmptyDetail": "换一天，或点「全部日期」查看全部消息。"
 }

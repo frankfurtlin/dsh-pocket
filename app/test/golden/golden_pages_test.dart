@@ -188,7 +188,7 @@ void main() {
   // 语音页（识别方式 / 实时字幕 / 通话）在 1.2.2 随语音输入与语音通话删除，
   // 它和 golden 基线 golden/voice_settings_zh.png 一起没了。
 
-  testWidgets('interest brief: the daily brief in front, history behind a toggle', (tester) async {
+  testWidgets('interest brief: the daily brief in front, every message in date groups below', (tester) async {
     final items = [
       for (final item in (_digestFeed['items'] as List))
         {...(item as Map<String, Object?>), 'feedAt': _digestFeed['generatedAt'], 'tier': 'P2'},
@@ -211,10 +211,10 @@ void main() {
     await _pumpPage(tester, const DigestPage(), overrides: [operatingSystemProvider.overrideWithValue('android')]);
 
     expect(find.byKey(const ValueKey('digest-brief-title')), findsOneWidget);
-    expect(find.byType(DigestTile), findsNWidgets(2));
+    expect(find.byKey(const ValueKey('digest-date-filter')), findsOneWidget);
+    expect(find.byType(DigestTile), findsNWidgets(5));
     expect(find.byKey(const ValueKey('digest-brief-done')), findsOneWidget);
-    expect(find.byKey(const ValueKey('digest-brief-history-toggle')), findsOneWidget);
-    expect(find.text('更早的一条'), findsNothing);
+    expect(find.text('更早的一条'), findsOneWidget);
     await expectLater(find.byType(DigestPage), matchesGoldenFile('golden/digest_brief_zh.png'));
   });
 

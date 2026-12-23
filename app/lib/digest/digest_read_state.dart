@@ -1,11 +1,13 @@
 // Read state for 消息, kept on this phone.
 //
 // 2026-12-11 the feed got a read/unread distinction: a card is marked when its
-// reader opens. 2026-12-22 (每日简报收件箱) that exact-id set only backs the current
-// brief and newer P0 items; the rest of the history is covered by a read
-// watermark, so old items no longer turn unread again once the four-thousand-id
-// list is trimmed. The watermark and the completed brief id live in their own
-// SharedPreferences entries.
+// reader opens. 2026-12-23 (date-grouped messages) only an explicit open or
+// "今天看完了" marks an item read; loading, generating or archiving never does.
+// Each read id now has its own preference key (plus the old single list), so
+// opening one card neither rewrites nor trims the others. The legacy read
+// watermark is still consulted for history that was already auto-read before
+// that change, but nothing writes it anymore; the completed brief id lives
+// beside it.
 
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -13,13 +15,18 @@ import 'package:shared_preferences/shared_preferences.dart';
 class DigestReadStore {
   const DigestReadStore();
 
+  /// Legacy single list (still read; no longer appended to).
   static const key = 'digest.read.ids';
+
+  /// One key per exact id: `digest.read.item.<id>` = true. Individual writes
+  /// never overwrite another card's read marker and there is no length cap.
+  static const itemPrefix = 'digest.read.item.';
 
   /// 最新一份已经按下「今天看完了」的简报版本号（`20261222-18`）。
   static const doneKey = 'digest.read.summary';
 
-  /// 已读水位线（ISO 8601，UTC）。早于它的条目不参与未读；存档和搜索按它
-  /// 判断，不再依赖 4000 个 id 记住多年历史。
+  /// Legacy read watermark (ISO 8601, UTC). It covers history auto-archived by
+  /// versions before 1.7.41; the page no longer moves it. 早于它的条目不参与未读。
   static const throughKey = 'digest.read.through';
 
   /// Ids marked in this process. A page can be rebuilt (tab switch, back from the
@@ -31,37 +38,59 @@ class DigestReadStore {
   @visibleForTesting
   static void forgetPending() => _pending.clear();
 
-  /// How many exact ids are kept for items newer than the watermark. Older
-  /// history is read by [throughKey], so trimming the oldest ids no longer
-  /// resurrects it as unread. Only brief/P0 exceptions stay in this list.
-  static const maxIds = 4000;
-
-  /// The ids read so far, oldest first.
+  /// The ids read so far (legacy list + per-id keys + in-process marks).
   Future<List<String>> load() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final stored = prefs.getStringList(key) ?? const <String>[];
-      if (_pending.isEmpty) return stored;
-      return <String>{...stored, ..._pending}.toList();
+      final ids = <String>{};
+      try {
+        ids.addAll(prefs.getStringList(key) ?? const <String>[]);
+      } catch (_) {
+        // A corrupt legacy list must not hide the per-item markers.
+      }
+      final keys = prefs.getKeys().where((name) => name.startsWith(itemPrefix)).toList()..sort();
+      for (final name in keys) {
+        final id = name.substring(itemPrefix.length);
+        if (id.isNotEmpty) ids.add(id);
+      }
+      ids.addAll(_pending);
+      return ids.toList();
     } catch (_) {
       return const [];
     }
   }
 
-  /// Marks [id]. Returns the new list (oldest first), even if the write failed —
-  /// the in-memory page keeps working, only a restart would forget it.
-  Future<List<String>> mark(String id, Iterable<String> current) async {
-    _pending.add(id);
-    final ids = [...current];
-    if (!ids.contains(id)) ids.add(id);
-    final trimmed = ids.length > maxIds ? ids.sublist(ids.length - maxIds) : ids;
+  /// Marks [ids] read with one key each. Best effort: the in-memory page keeps
+  /// working if a write fails, only a restart would forget it.
+  Future<void> addAll(Iterable<String> ids) async {
+    final incoming = {
+      for (final id in ids)
+        if (id.isNotEmpty) id,
+    };
+    if (incoming.isEmpty) return;
+    _pending.addAll(incoming);
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setStringList(key, trimmed);
+      await Future.wait([for (final id in incoming) prefs.setBool('$itemPrefix$id', true)]);
     } catch (_) {
-      // Unsaved: the item is unread again after a restart, which is the safe side.
+      // Unsaved: a restart would forget it, which is the safe side.
     }
-    return trimmed;
+  }
+
+  /// Removes [ids] again (used by «今天看完了» undo); best effort.
+  Future<void> removeAll(Iterable<String> ids) async {
+    final outgoing = {
+      for (final id in ids)
+        if (id.isNotEmpty) id,
+    };
+    if (outgoing.isEmpty) return;
+    _pending.removeAll(outgoing);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await Future.wait([for (final id in outgoing) prefs.remove('$itemPrefix$id')]);
+    } catch (_) {
+      // Best effort.
+    }
   }
 
   /// 已经按下「今天看完了」的那一份简报；没有就是 null。
@@ -88,7 +117,7 @@ class DigestReadStore {
     }
   }
 
-  /// 已读水位线；坏字符串当作没有。
+  /// Legacy read watermark; bad strings count as no watermark.
   Future<DateTime?> loadThrough() async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -113,7 +142,7 @@ class DigestReadStore {
   }
 }
 
-/// 早于水位线的条目算已经归档/读过。没有 `feedAt` 的旧条目不自动算。
+/// 早于旧水位线的条目算已经归档/读过。没有 `feedAt` 的旧条目不自动算。
 bool digestReadByThrough(String feedAt, DateTime? through) {
   if (through == null) return false;
   final at = DateTime.tryParse(feedAt);

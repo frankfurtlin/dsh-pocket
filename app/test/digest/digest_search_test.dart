@@ -105,4 +105,62 @@ void main() {
     expect(find.text('很久以前的文章'), findsOneWidget);
     expect(find.byKey(const ValueKey('digest-unread-a')), findsNothing);
   });
+
+  testWidgets('a current brief result stays unread even under the legacy watermark', (tester) async {
+    final through = DateTime.utc(2026, 12, 18);
+    SharedPreferences.setMockInitialValues({
+      DigestReadStore.throughKey: through.toIso8601String(),
+    });
+    DigestApi.rememberSummary(
+      DigestSummary(
+        id: '20261217-18',
+        at: '2026-12-17T18:15:00+08:00',
+        items: [DigestItem.fromJson(_item('a', '当前简报这条'))!],
+      ),
+    );
+    DigestApi.jsonFetcher = (url) async {
+      if (!url.contains('/search')) throw StateError('unexpected $url');
+      return jsonEncode({
+        'ok': true,
+        'items': [_item('a', '当前简报这条')],
+        'hasMore': false,
+        'nextOffset': null,
+      });
+    };
+    await tester.pumpWidget(_app());
+    await tester.enterText(find.byKey(const ValueKey('digest-search-field')), '当前');
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('digest-unread-a')), findsOneWidget, reason: '旧水位线不能替当前简报做已读');
+  });
+
+  testWidgets('a done current brief result stays read in search', (tester) async {
+    SharedPreferences.setMockInitialValues({
+      DigestReadStore.throughKey: DateTime.utc(2026, 12, 18).toIso8601String(),
+      DigestReadStore.doneKey: '20261217-18',
+    });
+    DigestApi.rememberSummary(
+      DigestSummary(
+        id: '20261217-18',
+        at: '2026-12-17T18:15:00+08:00',
+        items: [DigestItem.fromJson(_item('a', '当前简报这条'))!],
+      ),
+    );
+    DigestApi.jsonFetcher = (url) async {
+      if (!url.contains('/search')) throw StateError('unexpected $url');
+      return jsonEncode({
+        'ok': true,
+        'items': [_item('a', '当前简报这条')],
+        'hasMore': false,
+        'nextOffset': null,
+      });
+    };
+    await tester.pumpWidget(_app());
+    await tester.enterText(find.byKey(const ValueKey('digest-search-field')), '当前');
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('digest-unread-a')), findsNothing);
+  });
 }

@@ -525,11 +525,13 @@ class DigestApi {
   }
 
   /// 消息页第一页 / 下一批：服务端 `/timeline` 按条分页，不一次拉全部历史。
-  static Future<DigestTimelinePage> timeline({String? cursor, int limit = 20}) async {
+  /// [date] 是 `YYYY-MM-DD`，只返回那一天的批次（按 Asia/Shanghai 切日）。
+  static Future<DigestTimelinePage> timeline({String? cursor, int limit = 20, String? date}) async {
     final base = await directory();
     if (base == null) return DigestTimelinePage.empty;
     final query = <String, String>{'limit': '$limit'};
     if (cursor != null && cursor.isNotEmpty) query['cursor'] = cursor;
+    if (date != null && date.isNotEmpty) query['date'] = date;
     final uri = Uri.parse('${base}timeline').replace(queryParameters: query);
     final raw = await _getJson(uri.toString());
     return DigestTimelinePage.parse(jsonDecode(raw));

@@ -5333,7 +5333,7 @@ class L10nEn extends L10n {
 
   @override
   String get digestPushSubtitle =>
-      'Content updates hourly; the daily brief is generated at 08:15 and 18:15 and opens first in Messages, with the rest filed into history; only breaking items raise notifications (checked in the background about every 30 minutes)';
+      'Content updates hourly; the 08:15 and 18:15 daily brief is pinned on top with every message below by date and filterable by day; only opening an item or Done for today marks it read; breaking alerts are checked about every 30 minutes';
 
   @override
   String get digestError => 'Couldn\'t fetch new items this time; what\'s cached is still here.';
@@ -5485,10 +5485,19 @@ class L10nEn extends L10n {
   String get digestBriefUndo => 'Undo';
 
   @override
-  String get digestBriefAllHistory => 'All history';
+  String get digestPickDate => 'Pick a date';
 
   @override
-  String get digestBriefHideHistory => 'Hide history';
+  String get digestAllDates => 'All dates';
+
+  @override
+  String get digestAllMessages => 'All messages';
+
+  @override
+  String get digestDateEmptyTitle => 'No messages on this day';
+
+  @override
+  String get digestDateEmptyDetail => 'Pick another day, or choose All dates to see every message.';
 
   @override
   String get engineNewChatDefaultsLast => 'New chat defaults (last choice)';
@@ -8183,7 +8192,7 @@ class L10nEn extends L10n {
 
   @override
   String get helpDigestBody =>
-      'The Messages tab opens on the latest daily brief (top 8 from the last 24 hours, generated at 08:15 and 18:15): tap a card for the full summary and AI details; tapping also marks it read. Unread covers only this brief and any new breaking items after it. Everything else is filed under All history with no unread dot, while search and paging still cover it. Tap Done for today to clear the brief; Undo is available for a few seconds. The switch and sources live under Settings → Interest push; content updates hourly. The app checks in the background roughly every 30 minutes; only breaking items raise notifications, and notifications may arrive after generation.';
+      'The Messages tab pins the latest daily brief on top (top 8 from the last 24 hours, generated at 08:15 and 18:15); below it every message is grouped by date, and the control at the top can narrow the list to one day. Only opening a card or tapping Done for today marks an item read; loading, generating a brief or archiving never marks history read. Tap Done for today to clear only the current brief and any later P0 items; Undo is available for a few seconds and other unread history is left alone. Tap a card for the full summary and AI details. The switch and sources live under Settings → Interest push; content updates hourly. The app checks in the background roughly every 30 minutes; only breaking items raise notifications, and notifications may arrive after generation.';
 
   @override
   String get helpPluginsTitle => 'Plugins';

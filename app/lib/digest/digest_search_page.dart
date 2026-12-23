@@ -29,6 +29,7 @@ class _DigestSearchPageState extends State<DigestSearchPage> {
   final Set<String> _read = {};
   final Set<String> _seen = {};
   DateTime? _through;
+  String? _doneSummary;
   String _query = '';
   int? _nextOffset;
   bool _hasMore = false;
@@ -46,6 +47,9 @@ class _DigestSearchPageState extends State<DigestSearchPage> {
     });
     _readStore.loadThrough().then((through) {
       if (mounted) setState(() => _through = through);
+    });
+    _readStore.loadDoneSummary().then((done) {
+      if (mounted) setState(() => _doneSummary = done);
     });
   }
 
@@ -134,18 +138,25 @@ class _DigestSearchPageState extends State<DigestSearchPage> {
     }
   }
 
-  bool _isRead(DigestItem item) => _read.contains(item.id) || digestReadByThrough(item.feedAt, _through);
+  bool _isRead(DigestItem item) {
+    if (_read.contains(item.id)) return true;
+    final summary = DigestApi.cachedSummary;
+    if (summary != null && summary.items.any((entry) => entry.id == item.id)) {
+      // 当前简报这一版归「今天看完了」管；旧水位线不能把它算成已读。
+      return _doneSummary != null && _doneSummary == summary.id;
+    }
+    return digestReadByThrough(item.feedAt, _through);
+  }
 
   void _markSeen(DigestItem item) {
     if (_isRead(item)) return;
     setState(() => _read.add(item.id));
-    unawaited(_readStore.mark(item.id, _read));
+    unawaited(_readStore.addAll([item.id]));
     unawaited(DigestApi.reportSeen(item));
   }
 
   Future<void> _open(DigestItem item) async {
     _markSeen(item);
-    if (!digestReadByThrough(item.feedAt, _through)) await _readStore.mark(item.id, _read);
     if (!mounted) return;
     await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => DigestReaderPage(item: item)));
   }

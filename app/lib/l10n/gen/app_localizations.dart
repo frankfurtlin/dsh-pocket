@@ -9245,7 +9245,7 @@ abstract class L10n {
   /// No description provided for @digestPushSubtitle.
   ///
   /// In zh, this message translates to:
-  /// **'内容每小时更新；每天 08:15 / 18:15 生成每日简报，消息页先看它，其余归入历史；只有突发会弹通知（后台约每 30 分钟检查一次）'**
+  /// **'内容每小时更新；每天 08:15 / 18:15 的每日简报置顶，下面按日期显示全部消息、可筛选日期；只有点开或「今天看完了」才标已读；突发通知约每 30 分钟检查一次'**
   String get digestPushSubtitle;
 
   /// No description provided for @digestError.
@@ -9518,17 +9518,35 @@ abstract class L10n {
   /// **'撤销'**
   String get digestBriefUndo;
 
-  /// No description provided for @digestBriefAllHistory.
+  /// No description provided for @digestPickDate.
   ///
   /// In zh, this message translates to:
-  /// **'全部历史'**
-  String get digestBriefAllHistory;
+  /// **'选择日期'**
+  String get digestPickDate;
 
-  /// No description provided for @digestBriefHideHistory.
+  /// No description provided for @digestAllDates.
   ///
   /// In zh, this message translates to:
-  /// **'收起历史'**
-  String get digestBriefHideHistory;
+  /// **'全部日期'**
+  String get digestAllDates;
+
+  /// No description provided for @digestAllMessages.
+  ///
+  /// In zh, this message translates to:
+  /// **'全部消息'**
+  String get digestAllMessages;
+
+  /// No description provided for @digestDateEmptyTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'这一天没有消息'**
+  String get digestDateEmptyTitle;
+
+  /// No description provided for @digestDateEmptyDetail.
+  ///
+  /// In zh, this message translates to:
+  /// **'换一天，或点「全部日期」查看全部消息。'**
+  String get digestDateEmptyDetail;
 
   /// No description provided for @engineNewChatDefaultsLast.
   ///
@@ -14219,7 +14237,7 @@ abstract class L10n {
   /// No description provided for @helpDigestBody.
   ///
   /// In zh, this message translates to:
-  /// **'「消息」tab 先显示最新一份每日简报（每天 08:15 / 18:15 从最近 24 小时里选 8 条）：点开卡片看完整摘要和全文提炼，点一下就算已读。未读只算这份简报和简报之后的新突发；其余内容默认收进「全部历史」，不画未读点，但仍可搜索和翻看。看完点「今天看完了」，几秒内可撤销。总开关和订阅源都在 设置 → 兴趣推送；服务端每小时更新内容，App 大约每 30 分钟在后台检查一次，只有突发会弹通知，通知可能晚于生成时间。'**
+  /// **'「消息」tab 顶部是最新一份每日简报（每天 08:15 / 18:15 从最近 24 小时里选 8 条）；下面按日期分组显示全部消息，顶部可按某一天筛选。只有点开卡片或按「今天看完了」才会标已读，加载、生成简报和归档都不会自动标已读；看完简报点「今天看完了」只清当前简报和它之后的新 P0，几秒内可撤销，不会动其它未读历史。点开卡片看完整摘要和全文提炼。总开关和订阅源都在 设置 → 兴趣推送；服务端每小时更新内容，App 大约每 30 分钟在后台检查一次，只有突发会弹通知，通知可能晚于生成时间。'**
   String get helpDigestBody;
 
   /// No description provided for @helpPluginsTitle.
