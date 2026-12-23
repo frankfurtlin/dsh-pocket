@@ -66,6 +66,7 @@ class _DigestPageState extends State<DigestPage> {
     if (summary != null && !summary.isEmpty) {
       _summary = summary;
       _loading = false;
+      unawaited(DigestApi.markSummarySeen(summary.id));
     }
     final cached = DigestApi.cachedTimeline;
     if (cached != null) {
@@ -171,6 +172,8 @@ class _DigestPageState extends State<DigestPage> {
         _summary = summary;
         _error = null;
       });
+      // 用户已经看到这一版简报；后台之后不必再为它补一条通知。
+      unawaited(DigestApi.markSummarySeen(summary.id));
     } catch (_) {
       // 摘要不可用时保留手里那份；完全没有就走时间线/旧摘要兜底。
     }

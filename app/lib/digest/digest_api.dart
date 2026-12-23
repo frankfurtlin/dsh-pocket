@@ -758,4 +758,12 @@ class DigestApi {
     if (!native) return;
     await _channel.invokeMethod<void>('markSeen');
   }
+
+  /// 消息页已经显示某一版每日简报：记下这个 id，后台之后不再为这一版补弹
+  /// 「每日简报」通知。只在不能倒退到旧版时写；没有通知的系统上什么也不做。
+  static Future<void> markSummarySeen(String id) async {
+    final trimmed = id.trim();
+    if (!native || trimmed.isEmpty) return;
+    await _channel.invokeMethod<void>('markSummarySeen', trimmed);
+  }
 }

@@ -5333,7 +5333,7 @@ class L10nEn extends L10n {
 
   @override
   String get digestPushSubtitle =>
-      'Content updates hourly; Messages opens on the daily brief at 08:00 and 18:00, with the rest filed into history; only breaking items alert immediately';
+      'Content updates hourly; the daily brief is generated at 08:15 and 18:15 and opens first in Messages, with the rest filed into history; only breaking items raise notifications (checked in the background about every 30 minutes)';
 
   @override
   String get digestError => 'Couldn\'t fetch new items this time; what\'s cached is still here.';
@@ -5343,7 +5343,7 @@ class L10nEn extends L10n {
 
   @override
   String get digestEmptyDetail =>
-      'The server checks hourly and publishes when there is something new, with a daily brief at 08:00 and 18:00. Pull down to refresh now.';
+      'The server checks hourly and publishes when there is something new, with a daily brief at 08:15 and 18:15. Pull down to refresh now.';
 
   @override
   String get digestAiSummary => 'AI summary';
@@ -8183,7 +8183,7 @@ class L10nEn extends L10n {
 
   @override
   String get helpDigestBody =>
-      'The Messages tab opens on the latest daily brief (top 8 from the last 24 hours, generated at 08:00 and 18:00): tap a card for the full summary and AI details; tapping also marks it read. Unread covers only this brief and any new breaking items after it. Everything else is filed under All history with no unread dot, while search and paging still cover it. Tap Done for today to clear the brief; Undo is available for a few seconds. The switch and sources live under Settings → Interest push; content updates hourly and only breaking items alert immediately.';
+      'The Messages tab opens on the latest daily brief (top 8 from the last 24 hours, generated at 08:15 and 18:15): tap a card for the full summary and AI details; tapping also marks it read. Unread covers only this brief and any new breaking items after it. Everything else is filed under All history with no unread dot, while search and paging still cover it. Tap Done for today to clear the brief; Undo is available for a few seconds. The switch and sources live under Settings → Interest push; content updates hourly. The app checks in the background roughly every 30 minutes; only breaking items raise notifications, and notifications may arrive after generation.';
 
   @override
   String get helpPluginsTitle => 'Plugins';

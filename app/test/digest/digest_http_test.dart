@@ -97,6 +97,7 @@ void main() {
 
     // 没有通知可标记：不能抛 MissingPluginException。
     await expectLater(DigestApi.markSeen(), completes);
+    await expectLater(DigestApi.markSummarySeen('20261223-08'), completes);
   });
 
   test('the switch is kept on this phone, and refresh goes to the server', () async {

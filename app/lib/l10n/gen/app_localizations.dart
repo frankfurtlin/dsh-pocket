@@ -9245,7 +9245,7 @@ abstract class L10n {
   /// No description provided for @digestPushSubtitle.
   ///
   /// In zh, this message translates to:
-  /// **'内容每小时更新；消息页先看每天 08:00 / 18:00 的每日简报，其余归入历史；只有突发会立即提醒'**
+  /// **'内容每小时更新；每天 08:15 / 18:15 生成每日简报，消息页先看它，其余归入历史；只有突发会弹通知（后台约每 30 分钟检查一次）'**
   String get digestPushSubtitle;
 
   /// No description provided for @digestError.
@@ -9263,7 +9263,7 @@ abstract class L10n {
   /// No description provided for @digestEmptyDetail.
   ///
   /// In zh, this message translates to:
-  /// **'服务器每小时检查一次，有新批次才推送；每天 08:00 / 18:00 生成每日简报。下拉可以立即刷新。'**
+  /// **'服务器每小时检查一次，有新批次才推送；每天 08:15 / 18:15 生成每日简报。下拉可以立即刷新。'**
   String get digestEmptyDetail;
 
   /// No description provided for @digestAiSummary.
@@ -14219,7 +14219,7 @@ abstract class L10n {
   /// No description provided for @helpDigestBody.
   ///
   /// In zh, this message translates to:
-  /// **'「消息」tab 先显示最新一份每日简报（每天 08:00 / 18:00 从最近 24 小时里选 8 条）：点开卡片看完整摘要和全文提炼，点一下就算已读。未读只算这份简报和简报之后的新突发；其余内容默认收进「全部历史」，不画未读点，但仍可搜索和翻看。看完点「今天看完了」，几秒内可撤销。总开关和订阅源都在 设置 → 兴趣推送；服务端每小时更新内容，只有突发会立即提醒。'**
+  /// **'「消息」tab 先显示最新一份每日简报（每天 08:15 / 18:15 从最近 24 小时里选 8 条）：点开卡片看完整摘要和全文提炼，点一下就算已读。未读只算这份简报和简报之后的新突发；其余内容默认收进「全部历史」，不画未读点，但仍可搜索和翻看。看完点「今天看完了」，几秒内可撤销。总开关和订阅源都在 设置 → 兴趣推送；服务端每小时更新内容，App 大约每 30 分钟在后台检查一次，只有突发会弹通知，通知可能晚于生成时间。'**
   String get helpDigestBody;
 
   /// No description provided for @helpPluginsTitle.

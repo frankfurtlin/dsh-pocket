@@ -11,7 +11,8 @@ import java.util.concurrent.Executors
 /**
  * Dart 侧的入口：读取缓存、手动刷新、开关推送。
  *
- * 方法：`load` / `refresh` / `enabled` / `setEnabled` / `markSeen` / `ensureScheduled`。
+ * 方法：`load` / `refresh` / `enabled` / `setEnabled` / `markSeen` /
+ * `markSummarySeen` / `ensureScheduled`。
  * 真正干活的是 [DigestSync]；这里只把它包成 Flutter 插件。
  */
 class DigestPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
@@ -59,6 +60,10 @@ class DigestPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
             }
             "markSeen" -> {
                 DigestSync.markAllSeen(ctx)
+                result.success(null)
+            }
+            "markSummarySeen" -> {
+                DigestSync.markSummarySeen(ctx, call.arguments as? String ?: "")
                 result.success(null)
             }
             "ensureScheduled" -> {

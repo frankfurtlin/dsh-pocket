@@ -12,6 +12,7 @@ import 'package:dsh_app/digest/digest_reader_page.dart';
 import 'package:dsh_app/digest/digest_tile.dart';
 import 'package:dsh_app/l10n/l10n.dart';
 import 'package:dsh_app/ui/theme/theme.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -146,6 +147,30 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('digest-unread-b0')), findsNothing);
     expect(find.byKey(const ValueKey('digest-brief-done')), findsOneWidget, reason: '其他简报条目仍未读');
+  });
+
+  testWidgets('showing a brief tells Android that issue is already seen', (tester) async {
+    const channel = MethodChannel('top.frankfurtlin.dshfusion/digest');
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final marked = <String?>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      switch (call.method) {
+        case 'load':
+          return {'url': _feedUrl, 'enabled': true, 'json': ''};
+        case 'markSummarySeen':
+          marked.add(call.arguments as String?);
+          return null;
+      }
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    DigestApi.native = true;
+    installFetcher();
+    await pump(tester);
+    await tester.pump();
+
+    // 后台不再为这一版补「每日简报」通知；页面进入时已经告知原生侧。
+    expect(marked, contains(_summaryId));
   });
 
   testWidgets('Done for today clears the brief and breaking, and Undo restores them', (tester) async {

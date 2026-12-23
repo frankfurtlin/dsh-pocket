@@ -22,14 +22,14 @@ import java.util.concurrent.TimeUnit
 
 /**
  * 兴趣推送：后台拉服务端的 digest.json 与 summary.json。默认策略（2026-12-15）：
- * 只有 P0（突发）立即通知；其余只进列表。每天 08:00 / 18:00 的 summary 弹一条
- * 「每日简报」。不再「有新批次就弹」。
+ * 只有 P0（突发）会弹通知；其余只进列表。每天 08:15 / 18:15 的 summary 弹一条
+ * 「每日简报」。不再「有新批次就弹」；消息页已经显示过的简报版本不再补弹。
  *
  * 为什么在 Kotlin 侧做：
  * - Flutter 的后台 isolate 要额外跑引擎，而这些活的全部内容就是"GET 一个 JSON + 发通知"；
  * - 网络用项目已有的 OkHttp，通知复用现有的通知渠道与 MainActivity 入口。
  *
- * 频率与退出：WorkManager 唯一周期任务，1 小时一次，带网络约束，指数退避。
+ * 频率与退出：WorkManager 唯一周期任务，30 分钟一次，带网络约束，指数退避。
  * 用户在设置里关掉 → cancelUniqueWork 并清空 seen；服务端地址为空 → 不排期。
  *
  * 点通知切到「消息」tab（[TAP_URI]）：那是 App 自己的页面链接，Android 侧交给
@@ -78,7 +78,7 @@ object DigestSync {
             cancel(context)
             return
         }
-        // 30 分钟：摘要 08:15 / 18:15 才生成，一小时一次容易拖到下一个整点才弹。
+        // 30 分钟：摘要 08:15 / 18:15 才生成，半小时检查一次，生成后最多再等一轮。
         val request = PeriodicWorkRequestBuilder<DigestWorker>(30, TimeUnit.MINUTES)
             .setConstraints(
                 Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build(),
@@ -166,7 +166,19 @@ object DigestSync {
         prefs(context).edit().putStringSet(KEY_SEEN, ids).apply()
     }
 
-    /** 08:00 / 18:00 的每日简报：summary.json 的 id 变了才弹一次；点开进消息页默认简报。 */
+    /**
+     * 消息页已经显示过这一版每日简报：记下 id，后台之后不再为它补弹通知。
+     * 摘要 id 是 `YYYYMMDD-HH`，按字符串比较就是时间顺序；只前进，不倒退。
+     */
+    fun markSummarySeen(context: Context, id: String) {
+        val target = id.trim()
+        if (target.isEmpty()) return
+        val known = prefs(context).getString(KEY_SUMMARY, null)
+        if (!known.isNullOrEmpty() && target <= known) return
+        prefs(context).edit().putString(KEY_SUMMARY, target).apply()
+    }
+
+    /** 08:15 / 18:15 的每日简报：summary.json 的 id 变了才弹一次；消息页看过的版本不补弹。 */
     private fun notifySummary(context: Context, digestUrl: String) {
         val base = digestUrl.substringBeforeLast('/')
         val summaryUrl = if (base.isEmpty() || base == digestUrl) return else "$base/summary.json"
