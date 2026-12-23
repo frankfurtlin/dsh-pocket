@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/l10n.dart';
-import '../ui/settings/index/spots.dart';
 import '../ui/settings/settings_widgets.dart';
 import '../ui/shell/page_frame.dart';
 import 'digest_api.dart';
@@ -23,16 +22,18 @@ class _DigestSettingsPageState extends State<DigestSettingsPage> {
   @override
   void initState() {
     super.initState();
-    DigestApi.enabled().then((value) {
-      if (mounted) {
-        setState(() {
-          _enabled = value;
-          _loading = false;
+    DigestApi.enabled()
+        .then((value) {
+          if (mounted) {
+            setState(() {
+              _enabled = value;
+              _loading = false;
+            });
+          }
+        })
+        .catchError((_) {
+          if (mounted) setState(() => _loading = false);
         });
-      }
-    }).catchError((_) {
-      if (mounted) setState(() => _loading = false);
-    });
   }
 
   Future<void> _toggle(bool value) async {
@@ -71,9 +72,8 @@ class _DigestSettingsPageState extends State<DigestSettingsPage> {
             SettingsTile(
               spot: SettingsIndex.entry(SettingsPageId.digestSources),
               subtitle: l10n.digestSourcesSubtitle,
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(builder: (_) => const DigestSourcesPage()),
-              ),
+              onTap: () =>
+                  Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const DigestSourcesPage())),
             ),
           ],
         ),

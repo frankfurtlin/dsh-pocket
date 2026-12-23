@@ -248,8 +248,7 @@ class DigestTimelinePage {
     final map = json is Map ? json : const {};
     return DigestTimelinePage(
       items: [
-        for (final entry in (map['items'] is List ? map['items'] as List : const []))
-          ?DigestItem.fromJson(entry),
+        for (final entry in (map['items'] is List ? map['items'] as List : const [])) ?DigestItem.fromJson(entry),
       ],
       nextCursor: map['nextCursor'] is String && (map['nextCursor'] as String).isNotEmpty
           ? map['nextCursor'] as String
@@ -273,8 +272,7 @@ class DigestSearchResults {
     final map = json is Map ? json : const {};
     return DigestSearchResults(
       items: [
-        for (final entry in (map['items'] is List ? map['items'] as List : const []))
-          ?DigestItem.fromJson(entry),
+        for (final entry in (map['items'] is List ? map['items'] as List : const [])) ?DigestItem.fromJson(entry),
       ],
       hasMore: map['hasMore'] == true,
       nextOffset: map['nextOffset'] is num ? (map['nextOffset'] as num).toInt() : null,
@@ -306,6 +304,37 @@ class DigestSnapshot {
     } catch (_) {
       return DigestSnapshot(items: const [], enabled: enabled, generatedAt: '');
     }
+  }
+}
+
+/// 服务端每天 08:15 / 18:15 的简报（`summary.json`）：最新版 top 8。
+///
+/// 消息页把它当作默认的阅读单位；独立于时间线，不随 20 条一页的分页变化。
+class DigestSummary {
+  const DigestSummary({required this.id, required this.at, required this.items});
+
+  /// `20261222-18` 这种版本号；「今天看完了」按它记。
+  final String id;
+
+  /// 生成时间（ISO 8601，带时区）。
+  final String at;
+  final List<DigestItem> items;
+
+  static const empty = DigestSummary(id: '', at: '', items: []);
+
+  bool get isEmpty => items.isEmpty;
+
+  DateTime? get localTime => DateTime.tryParse(at)?.toLocal();
+
+  static DigestSummary parse(Object? json) {
+    final map = json is Map ? json : const {};
+    return DigestSummary(
+      id: map['id'] is String ? (map['id'] as String).trim() : '',
+      at: map['at'] is String ? (map['at'] as String).trim() : '',
+      items: [
+        for (final entry in (map['items'] is List ? map['items'] as List : const [])) ?DigestItem.fromJson(entry),
+      ],
+    );
   }
 }
 
@@ -434,10 +463,16 @@ class DigestSources {
       for (final entry in (map[key] is List ? map[key] as List : const [])) ?DigestFeed.fromJson(entry),
     ];
     return DigestSources(
-      disabled: {for (final v in (map['disabled'] is List ? map['disabled'] as List : const [])) if (v is String) v},
+      disabled: {
+        for (final v in (map['disabled'] is List ? map['disabled'] as List : const []))
+          if (v is String) v,
+      },
       feeds: feedsOf('feeds'),
       defaultFeeds: feedsOf('defaultFeeds'),
-      builtin: [for (final v in (map['builtin'] is List ? map['builtin'] as List : const [])) if (v is String) v],
+      builtin: [
+        for (final v in (map['builtin'] is List ? map['builtin'] as List : const []))
+          if (v is String) v,
+      ],
       topics: [
         for (final t in (map['topics'] is List ? map['topics'] as List : const []))
           if (t is Map && (t['label'] as String? ?? '').isNotEmpty) t['label'] as String,
@@ -473,11 +508,20 @@ class DigestApi {
   /// 铺第一屏，不能退回较旧的 digest.json 缓存再被新第一页换掉（会闪一下）。
   static DigestTimelinePage? _lastTimeline;
 
+  /// 最近一次成功的 `summary.json`。和 timeline 一样，切回 tab 先用它铺第一屏。
+  static DigestSummary? _lastSummary;
+
   /// 给消息页的同步首屏：`null` 时再由 [load] 的旧摘要兜底。
   static DigestTimelinePage? get cachedTimeline => _lastTimeline;
 
   static void rememberTimeline(DigestTimelinePage page) {
     _lastTimeline = page;
+  }
+
+  static DigestSummary? get cachedSummary => _lastSummary;
+
+  static void rememberSummary(DigestSummary summary) {
+    _lastSummary = summary;
   }
 
   /// 消息页第一页 / 下一批：服务端 `/timeline` 按条分页，不一次拉全部历史。
@@ -491,15 +535,22 @@ class DigestApi {
     return DigestTimelinePage.parse(jsonDecode(raw));
   }
 
+  /// 最新一份每日简报。消息页默认显示它；它不可用时再退回时间线。
+  static Future<DigestSummary> summary() async {
+    final base = await directory();
+    if (base == null) return DigestSummary.empty;
+    final raw = await _getJson('${base}summary.json');
+    final summary = DigestSummary.parse(jsonDecode(raw));
+    if (!summary.isEmpty && summary.id.isNotEmpty) _lastSummary = summary;
+    return summary;
+  }
+
   /// 搜索全部历史（标题、摘要、全文提炼）；q 为空返回空页。
   static Future<DigestSearchResults> search(String query, {int offset = 0, int limit = 20}) async {
     final base = await directory();
     if (base == null || query.trim().isEmpty) return DigestSearchResults.empty;
-    final uri = Uri.parse('${base}search').replace(queryParameters: {
-      'q': query.trim(),
-      'offset': '$offset',
-      'limit': '$limit',
-    });
+    final uri = Uri.parse('${base}search')
+        .replace(queryParameters: {'q': query.trim(), 'offset': '$offset', 'limit': '$limit'});
     final raw = await _getJson(uri.toString());
     return DigestSearchResults.parse(jsonDecode(raw));
   }
@@ -527,10 +578,12 @@ class DigestApi {
     try {
       final request = await client.postUrl(Uri.parse('${base}sources')).timeout(const Duration(seconds: 10));
       request.headers.contentType = ContentType.json;
-      request.write(jsonEncode({
-        'disabled': disabled.toList(),
-        'feeds': [for (final f in feeds) f.toJson()],
-      }));
+      request.write(
+        jsonEncode({
+          'disabled': disabled.toList(),
+          'feeds': [for (final f in feeds) f.toJson()],
+        }),
+      );
       final response = await request.close().timeout(const Duration(seconds: 30));
       final body = await response.transform(utf8.decoder).join();
       if (response.statusCode != HttpStatus.ok) {
@@ -552,9 +605,7 @@ class DigestApi {
   /// 失败静默——回执永远不该影响阅读。
   static Future<void> reportSeen(DigestItem item) async {
     if (feedUrl != digestDefaultUrl) return;
-    final base = feedUrl.endsWith('/digest.json')
-        ? feedUrl.substring(0, feedUrl.length - '/digest.json'.length)
-        : '';
+    final base = feedUrl.endsWith('/digest.json') ? feedUrl.substring(0, feedUrl.length - '/digest.json'.length) : '';
     if (base.isEmpty) return;
     final body = jsonEncode({
       'events': [
@@ -586,6 +637,7 @@ class DigestApi {
     _last = null;
     _lastRead = null;
     _lastTimeline = null;
+    _lastSummary = null;
   }
 
   /// 读缓存的摘要；离线可用（Android 由 Kotlin 侧缓存，别处读本机那次）。

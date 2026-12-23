@@ -23,7 +23,7 @@ import java.util.concurrent.TimeUnit
 /**
  * 兴趣推送：后台拉服务端的 digest.json 与 summary.json。默认策略（2026-12-15）：
  * 只有 P0（突发）立即通知；其余只进列表。每天 08:00 / 18:00 的 summary 弹一条
- * 「今日摘要」。不再「有新批次就弹」。
+ * 「每日简报」。不再「有新批次就弹」。
  *
  * 为什么在 Kotlin 侧做：
  * - Flutter 的后台 isolate 要额外跑引擎，而这些活的全部内容就是"GET 一个 JSON + 发通知"；
@@ -166,7 +166,7 @@ object DigestSync {
         prefs(context).edit().putStringSet(KEY_SEEN, ids).apply()
     }
 
-    /** 08:00 / 18:00 的每日摘要：summary.json 的 id 变了才弹一次。 */
+    /** 08:00 / 18:00 的每日简报：summary.json 的 id 变了才弹一次；点开进消息页默认简报。 */
     private fun notifySummary(context: Context, digestUrl: String) {
         val base = digestUrl.substringBeforeLast('/')
         val summaryUrl = if (base.isEmpty() || base == digestUrl) return else "$base/summary.json"
@@ -195,7 +195,7 @@ object DigestSync {
             }
             lines += "· $mark" + item.optString("title")
         }
-        val title = "今日摘要 · ${items.length()} 条"
+        val title = "每日简报 · ${items.length()} 条"
         val intent = tapIntent(context)
         val pending = PendingIntent.getActivity(
             context, NOTIFY_ID_SUMMARY, intent,

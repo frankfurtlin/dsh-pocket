@@ -9,7 +9,7 @@
   "helpPhoneTitle": "Phone control",
   "helpPhoneBody": "When on, the agent on this phone can read the screen, tap and open apps to do phone tasks for you. It asks according to Confirm mode before acting; turn the master switch off in Settings → Phone control when you do not need it.",
   "helpDigestTitle": "Messages and interest push",
-  "helpDigestBody": "The Messages tab shows your subscribed content grouped by date: tap a card for the full summary and AI details; tapping also marks it read. The switch and sources live under Settings → Interest push, while the Messages tab keeps only search and scrolling. Content updates hourly; only breaking items alert immediately, plus one summary at 08:00 and 18:00.",
+  "helpDigestBody": "The Messages tab opens on the latest daily brief (top 8 from the last 24 hours, generated at 08:00 and 18:00): tap a card for the full summary and AI details; tapping also marks it read. Unread covers only this brief and any new breaking items after it. Everything else is filed under All history with no unread dot, while search and paging still cover it. Tap Done for today to clear the brief; Undo is available for a few seconds. The switch and sources live under Settings → Interest push; content updates hourly and only breaking items alert immediately.",
   "helpPluginsTitle": "Plugins",
   "helpPluginsBody": "Settings → Plugins lists the bundles installed on the host and opens the market. Plugins extend host capabilities (models, tools, UI) and are configured on their settings pages; the phone itself installs no plugins.",
   "helpModelsTitle": "Models and web search",

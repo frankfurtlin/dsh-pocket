@@ -28,6 +28,7 @@ class _DigestSearchPageState extends State<DigestSearchPage> {
   final List<DigestItem> _items = [];
   final Set<String> _read = {};
   final Set<String> _seen = {};
+  DateTime? _through;
   String _query = '';
   int? _nextOffset;
   bool _hasMore = false;
@@ -42,6 +43,9 @@ class _DigestSearchPageState extends State<DigestSearchPage> {
     _scroll.addListener(_onScroll);
     _readStore.load().then((ids) {
       if (mounted) setState(() => _read.addAll(ids));
+    });
+    _readStore.loadThrough().then((through) {
+      if (mounted) setState(() => _through = through);
     });
   }
 
@@ -130,8 +134,10 @@ class _DigestSearchPageState extends State<DigestSearchPage> {
     }
   }
 
+  bool _isRead(DigestItem item) => _read.contains(item.id) || digestReadByThrough(item.feedAt, _through);
+
   void _markSeen(DigestItem item) {
-    if (_read.contains(item.id)) return;
+    if (_isRead(item)) return;
     setState(() => _read.add(item.id));
     unawaited(_readStore.mark(item.id, _read));
     unawaited(DigestApi.reportSeen(item));
@@ -139,7 +145,7 @@ class _DigestSearchPageState extends State<DigestSearchPage> {
 
   Future<void> _open(DigestItem item) async {
     _markSeen(item);
-    await _readStore.mark(item.id, _read);
+    if (!digestReadByThrough(item.feedAt, _through)) await _readStore.mark(item.id, _read);
     if (!mounted) return;
     await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => DigestReaderPage(item: item)));
   }
@@ -193,10 +199,7 @@ class _DigestSearchPageState extends State<DigestSearchPage> {
             child: EmptyView(title: l10n.digestSearchEmpty, message: l10n.digestSearchHint),
           )
         else if (_loading)
-          const SliverFillRemaining(
-            hasScrollBody: false,
-            child: Center(child: CircularProgressIndicator()),
-          )
+          const SliverFillRemaining(hasScrollBody: false, child: Center(child: CircularProgressIndicator()))
         else if (_error != null && _items.isEmpty)
           SliverFillRemaining(
             hasScrollBody: false,
@@ -222,12 +225,7 @@ class _DigestSearchPageState extends State<DigestSearchPage> {
               itemCount: _items.length,
               itemBuilder: (context, index) {
                 final item = _items[index];
-                return DigestTile(
-                  item: item,
-                  read: _read.contains(item.id),
-                  onOpen: _open,
-                  onSeen: _markSeen,
-                );
+                return DigestTile(item: item, read: _isRead(item), onOpen: _open, onSeen: _markSeen);
               },
             ),
           ),

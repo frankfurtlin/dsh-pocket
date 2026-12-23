@@ -109,6 +109,7 @@ void main() {
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
+    DigestApi.forgetCached();
     AppLocale.use(AppLocale.zhCN);
     // The digest tab's data comes from the Kotlin side; the test host isn't one.
     DigestApi.native = true;
@@ -186,6 +187,36 @@ void main() {
 
   // 语音页（识别方式 / 实时字幕 / 通话）在 1.2.2 随语音输入与语音通话删除，
   // 它和 golden 基线 golden/voice_settings_zh.png 一起没了。
+
+  testWidgets('interest brief: the daily brief in front, history behind a toggle', (tester) async {
+    final items = [
+      for (final item in (_digestFeed['items'] as List))
+        {...(item as Map<String, Object?>), 'feedAt': _digestFeed['generatedAt'], 'tier': 'P2'},
+    ];
+    final archive = {...items.first, 'id': 'item-old', 'title': '更早的一条', 'feedAt': '2026-11-26T08:00:00+08:00'};
+    DigestApi.forgetCached();
+    DigestApi.jsonFetcher = (url) async {
+      if (url.endsWith('/summary.json')) {
+        return jsonEncode({'schema': 1, 'id': '20261127-08', 'at': _digestFeed['generatedAt'], 'items': items});
+      }
+      if (url.contains('/timeline')) {
+        return jsonEncode({
+          'ok': true,
+          'items': [...items, archive],
+          'hasMore': false,
+        });
+      }
+      throw StateError('unexpected $url');
+    };
+    await _pumpPage(tester, const DigestPage(), overrides: [operatingSystemProvider.overrideWithValue('android')]);
+
+    expect(find.byKey(const ValueKey('digest-brief-title')), findsOneWidget);
+    expect(find.byType(DigestTile), findsNWidgets(2));
+    expect(find.byKey(const ValueKey('digest-brief-done')), findsOneWidget);
+    expect(find.byKey(const ValueKey('digest-brief-history-toggle')), findsOneWidget);
+    expect(find.text('更早的一条'), findsNothing);
+    await expectLater(find.byType(DigestPage), matchesGoldenFile('golden/digest_brief_zh.png'));
+  });
 
   testWidgets('interest feed: the item cards', (tester) async {
     await _pumpPage(tester, const DigestPage(), overrides: [operatingSystemProvider.overrideWithValue('android')]);

@@ -3,6 +3,7 @@
 import 'dart:convert';
 
 import 'package:dsh_app/digest/digest_api.dart';
+import 'package:dsh_app/digest/digest_read_state.dart';
 import 'package:dsh_app/digest/digest_search_page.dart';
 import 'package:dsh_app/digest/digest_tile.dart';
 import 'package:dsh_app/l10n/l10n.dart';
@@ -22,7 +23,11 @@ Map<String, Object?> _item(String id, String title) => {
   'publishedAt': '2026-12-17T08:00:00+08:00',
   'tags': const ['AI'],
   'feedAt': '2026-12-17T22:22:00+08:00',
-  'aiSummary': {'tldr': 'AI 摘要 $title', 'points': ['要点一', '要点二', '要点三'], 'why': '为什么'},
+  'aiSummary': {
+    'tldr': 'AI 摘要 $title',
+    'points': ['要点一', '要点二', '要点三'],
+    'why': '为什么',
+  },
 };
 
 Widget _app() => MaterialApp(
@@ -79,5 +84,25 @@ void main() {
     await tester.pumpWidget(_app());
     await tester.pumpAndSettle();
     expect(find.text(lookupL10n(AppLocale.zhCN).digestSearchEmpty), findsOneWidget);
+  });
+
+  testWidgets('a result older than the read watermark keeps no unread dot', (tester) async {
+    SharedPreferences.setMockInitialValues({DigestReadStore.throughKey: DateTime.utc(2026, 12, 18).toIso8601String()});
+    DigestApi.jsonFetcher = (url) async {
+      if (!url.contains('/search')) throw StateError('unexpected $url');
+      return jsonEncode({
+        'ok': true,
+        'items': [_item('a', '很久以前的文章')],
+        'hasMore': false,
+        'nextOffset': null,
+      });
+    };
+    await tester.pumpWidget(_app());
+    await tester.enterText(find.byKey(const ValueKey('digest-search-field')), '旧文');
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+
+    expect(find.text('很久以前的文章'), findsOneWidget);
+    expect(find.byKey(const ValueKey('digest-unread-a')), findsNothing);
   });
 }

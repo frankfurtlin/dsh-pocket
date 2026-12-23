@@ -9,6 +9,7 @@ App 连的是**你自己的 DSH 主机**（`dsh.frankfurtlin.top`，DSH 本体�
 | 兴趣推送生成 | `tools/pocket/digest.py`（cron 每小时 17 分） | 本机 cron | `hermes.frankfurtlin.top/pocket/<secret>/digest.json` + `history/` |
 | 消息时间线 / 搜索 | `tools/pocket/log_server.py` | `pocket-log.service` | `/pocket/<secret>/timeline`（游标分页 20 条）、`/pocket/<secret>/search` |
 | 推送历史归档 | `tools/pocket/archive_history.py`（cron `27 */6 * * *`） | 本机 cron | 无（备份到 COS `pocket/digest/<secret>/`，App 读本地那份） |
+| 每日简报 | `tools/pocket/daily_summary.py`（cron 08:15 / 18:15） | 本机 cron | `summary.json`；App 消息页默认显示这份 top 8 简报，其余内容进全部历史 |
 | 推送摘要 / 全文提炼 | `tools/pocket/llm-bridge/`（DSH 主机插件，通用模型桥） | 你的 DSH profile（`cordis.patch.yml` 里 link 一行） | App 不直连；由 `digest.py` 在生成时调用 |
 | 更新分发 | `tools/pocket/{cnb_release.py,cnb_fetch_sign.py,release.py,manifest_sign.py}` | 手动执行（APK 只由 CNB 云端编译） | `static.frankfurtlin.top/apps/pocket/apk/…` + `update.json` |
 | 日志接收 | `tools/pocket/log_server.py` + `upload_logs.py` | `pocket-log.service` | App 崩溃/诊断日志上报 |
@@ -84,3 +85,14 @@ App 连的是**你自己的 DSH 主机**（`dsh.frankfurtlin.top`，DSH 本体�
   把 `include:pocket-llm` 停用再启用（2026-12-10 实测即时加载新代码，不重启、令牌不变）；
   热重载不生效再跑 `tools/pocket/repair_summaries.sh`（等空闲 → 重启 → 回填；重启会换
   `dsh web` 令牌，SSH 主机要重填一次）。
+
+## 每日简报（`summary.json`）
+
+- `daily_summary.py` 每天 08:15 / 18:15 从最近 24 小时选出 top 8，写 `pocket/<secret>/summary.json`。
+- App 消息页默认读取这份简报当阅读单位；未读只算简报和之后的新 P0，其余进入「全部历史」。
+- 简报条目除了标题/摘要，还带 `feedAt`、`tags`、`rank`、`aiSummary`、`aiDetail`、`related`，
+  这样从简报点进去仍是完整阅读器。改字段或筛选时同步 `tools/pocket/tests/test_daily_summary.py`
+  和 App 的 `DigestSummary` 解析。
+- 原始批次条目没有 `feedAt`；`daily_summary.py` 合并时从来源批次的 `generatedAt`（或历史文件名）
+  补上，和 `/timeline` 的口径一致。
+- 生成失败或为空时，App 自动退回原来的时间线（仍可搜索、分页），不会空页。

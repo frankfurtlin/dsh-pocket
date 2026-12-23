@@ -4,10 +4,10 @@
   "digestPushTitle": "Interest push",
   "digestTierP0": "Breaking",
   "digestTierP1": "Important",
-  "digestPushSubtitle": "Content updates hourly; only breaking items alert immediately; one summary at 08:00 and 18:00",
+  "digestPushSubtitle": "Content updates hourly; Messages opens on the daily brief at 08:00 and 18:00, with the rest filed into history; only breaking items alert immediately",
   "digestError": "Couldn't fetch new items this time; what's cached is still here.",
   "digestEmptyTitle": "Nothing yet",
-  "digestEmptyDetail": "The server checks hourly and publishes when there is something new. Pull down to refresh now.",
+  "digestEmptyDetail": "The server checks hourly and publishes when there is something new, with a daily brief at 08:00 and 18:00. Pull down to refresh now.",
   "digestAiSummary": "AI summary",
   "digestAiSummaryPoints": "Key points",
   "digestAiSummaryWhy": "Why it matters",
@@ -50,5 +50,13 @@
   "digestSearchHint": "Search titles, summaries and AI details",
   "digestSearchEmpty": "Search all pushes",
   "digestSearchNoResults": "No matching items",
-  "digestSearchFailed": "Search failed"
+  "digestSearchFailed": "Search failed",
+  "digestBriefTitle": "Daily brief",
+  "digestBriefItems": "{count, plural, =1{1 pick} other{{count} picks}}",
+  "digestBriefNewBreaking": "New breaking",
+  "digestBriefDone": "Done for today",
+  "digestBriefDoneToast": "Today's brief is done",
+  "digestBriefUndo": "Undo",
+  "digestBriefAllHistory": "All history",
+  "digestBriefHideHistory": "Hide history"
 }

@@ -40,6 +40,27 @@ def _recent_batch_files(root: str, now_dt: datetime) -> list[str]:
     return sorted(out)
 
 
+def _source_at(path: str, payload: dict) -> str:
+    """The batch timestamp an item came from; matches `/timeline`'s feedAt.
+
+    Raw batch items do not carry `feedAt` (the timeline server stamps them with
+    the batch time). The brief is read straight from `summary.json`, so fill the
+    same field while merging; a missing feedAt also stops the App from telling
+    whether a P0 is newer than the brief.
+    """
+    generated = payload.get('generatedAt')
+    if isinstance(generated, str) and generated:
+        return generated
+    name = os.path.basename(path)
+    if name != 'digest.json' and name.endswith('.json'):
+        try:
+            stamp = datetime.strptime(name[:-5], '%Y%m%d-%H%M').replace(tzinfo=TZ)
+        except ValueError:
+            return ''
+        return stamp.isoformat()
+    return ''
+
+
 def collect(now_dt: datetime) -> list[dict]:
     secret = digest._secret_dir()
     root = digest.history_dir()
@@ -51,9 +72,15 @@ def collect(now_dt: datetime) -> list[dict]:
                 payload = json.load(handle)
         except (OSError, json.JSONDecodeError):
             continue
+        if not isinstance(payload, dict):
+            continue
+        source_at = _source_at(path, payload)
         for item in payload.get('items') or []:
             if isinstance(item, dict) and item.get('id'):
-                pool[str(item['id'])] = item
+                copy = dict(item)
+                if not copy.get('feedAt') and source_at:
+                    copy['feedAt'] = source_at
+                pool[str(copy['id'])] = copy
     items = list(pool.values())
     digest.assign_tiers(items)
     items.sort(key=lambda it: (TIER_ORDER.get(it.get('tier'), 9), -float(it.get('rank') or 0),
@@ -69,7 +96,15 @@ def collect(now_dt: datetime) -> list[dict]:
             'summary': item.get('summary') or '',
             'why': item.get('why') or [],
             'publishedAt': item.get('publishedAt') or '',
+            'feedAt': item.get('feedAt') or '',
+            'tags': item.get('tags') or [],
+            'rank': item.get('rank') or 0,
             'score': item.get('score') or 0,
+            # 消息页的简报直接读 summary.json，点开仍要进完整阅读器：
+            # 这几项跟着条目一起复制，否则服务器上的 AI 摘要/延伸阅读点不到。
+            'aiSummary': item.get('aiSummary'),
+            'aiDetail': item.get('aiDetail'),
+            'related': item.get('related') or [],
         })
     return out
 

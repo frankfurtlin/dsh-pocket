@@ -9245,7 +9245,7 @@ abstract class L10n {
   /// No description provided for @digestPushSubtitle.
   ///
   /// In zh, this message translates to:
-  /// **'内容每小时更新；只有突发会立即提醒；每天 08:00 / 18:00 另发一条摘要'**
+  /// **'内容每小时更新；消息页先看每天 08:00 / 18:00 的每日简报，其余归入历史；只有突发会立即提醒'**
   String get digestPushSubtitle;
 
   /// No description provided for @digestError.
@@ -9263,7 +9263,7 @@ abstract class L10n {
   /// No description provided for @digestEmptyDetail.
   ///
   /// In zh, this message translates to:
-  /// **'服务器每小时检查一次，有新批次才推送。下拉可以立即刷新。'**
+  /// **'服务器每小时检查一次，有新批次才推送；每天 08:00 / 18:00 生成每日简报。下拉可以立即刷新。'**
   String get digestEmptyDetail;
 
   /// No description provided for @digestAiSummary.
@@ -9481,6 +9481,54 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'搜索失败'**
   String get digestSearchFailed;
+
+  /// No description provided for @digestBriefTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'每日简报'**
+  String get digestBriefTitle;
+
+  /// No description provided for @digestBriefItems.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 条精选'**
+  String digestBriefItems(int count);
+
+  /// No description provided for @digestBriefNewBreaking.
+  ///
+  /// In zh, this message translates to:
+  /// **'最新突发'**
+  String get digestBriefNewBreaking;
+
+  /// No description provided for @digestBriefDone.
+  ///
+  /// In zh, this message translates to:
+  /// **'今天看完了'**
+  String get digestBriefDone;
+
+  /// No description provided for @digestBriefDoneToast.
+  ///
+  /// In zh, this message translates to:
+  /// **'今天的简报看完了'**
+  String get digestBriefDoneToast;
+
+  /// No description provided for @digestBriefUndo.
+  ///
+  /// In zh, this message translates to:
+  /// **'撤销'**
+  String get digestBriefUndo;
+
+  /// No description provided for @digestBriefAllHistory.
+  ///
+  /// In zh, this message translates to:
+  /// **'全部历史'**
+  String get digestBriefAllHistory;
+
+  /// No description provided for @digestBriefHideHistory.
+  ///
+  /// In zh, this message translates to:
+  /// **'收起历史'**
+  String get digestBriefHideHistory;
 
   /// No description provided for @engineNewChatDefaultsLast.
   ///
@@ -14171,7 +14219,7 @@ abstract class L10n {
   /// No description provided for @helpDigestBody.
   ///
   /// In zh, this message translates to:
-  /// **'「消息」tab 按日期展示你订阅的内容：点开卡片看完整摘要和全文提炼，点一下就算已读。总开关和订阅源都在 设置 → 兴趣推送 里；消息页只保留搜索和往下翻。服务端每小时更新内容，只有突发会立即提醒，每天 08:00 / 18:00 另发一条摘要。'**
+  /// **'「消息」tab 先显示最新一份每日简报（每天 08:00 / 18:00 从最近 24 小时里选 8 条）：点开卡片看完整摘要和全文提炼，点一下就算已读。未读只算这份简报和简报之后的新突发；其余内容默认收进「全部历史」，不画未读点，但仍可搜索和翻看。看完点「今天看完了」，几秒内可撤销。总开关和订阅源都在 设置 → 兴趣推送；服务端每小时更新内容，只有突发会立即提醒。'**
   String get helpDigestBody;
 
   /// No description provided for @helpPluginsTitle.

@@ -5333,7 +5333,7 @@ class L10nEn extends L10n {
 
   @override
   String get digestPushSubtitle =>
-      'Content updates hourly; only breaking items alert immediately; one summary at 08:00 and 18:00';
+      'Content updates hourly; Messages opens on the daily brief at 08:00 and 18:00, with the rest filed into history; only breaking items alert immediately';
 
   @override
   String get digestError => 'Couldn\'t fetch new items this time; what\'s cached is still here.';
@@ -5343,7 +5343,7 @@ class L10nEn extends L10n {
 
   @override
   String get digestEmptyDetail =>
-      'The server checks hourly and publishes when there is something new. Pull down to refresh now.';
+      'The server checks hourly and publishes when there is something new, with a daily brief at 08:00 and 18:00. Pull down to refresh now.';
 
   @override
   String get digestAiSummary => 'AI summary';
@@ -5462,6 +5462,33 @@ class L10nEn extends L10n {
 
   @override
   String get digestSearchFailed => 'Search failed';
+
+  @override
+  String get digestBriefTitle => 'Daily brief';
+
+  @override
+  String digestBriefItems(int count) {
+    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: '$count picks', one: '1 pick');
+    return '$_temp0';
+  }
+
+  @override
+  String get digestBriefNewBreaking => 'New breaking';
+
+  @override
+  String get digestBriefDone => 'Done for today';
+
+  @override
+  String get digestBriefDoneToast => 'Today\'s brief is done';
+
+  @override
+  String get digestBriefUndo => 'Undo';
+
+  @override
+  String get digestBriefAllHistory => 'All history';
+
+  @override
+  String get digestBriefHideHistory => 'Hide history';
 
   @override
   String get engineNewChatDefaultsLast => 'New chat defaults (last choice)';
@@ -8156,7 +8183,7 @@ class L10nEn extends L10n {
 
   @override
   String get helpDigestBody =>
-      'The Messages tab shows your subscribed content grouped by date: tap a card for the full summary and AI details; tapping also marks it read. The switch and sources live under Settings → Interest push, while the Messages tab keeps only search and scrolling. Content updates hourly; only breaking items alert immediately, plus one summary at 08:00 and 18:00.';
+      'The Messages tab opens on the latest daily brief (top 8 from the last 24 hours, generated at 08:00 and 18:00): tap a card for the full summary and AI details; tapping also marks it read. Unread covers only this brief and any new breaking items after it. Everything else is filed under All history with no unread dot, while search and paging still cover it. Tap Done for today to clear the brief; Undo is available for a few seconds. The switch and sources live under Settings → Interest push; content updates hourly and only breaking items alert immediately.';
 
   @override
   String get helpPluginsTitle => 'Plugins';

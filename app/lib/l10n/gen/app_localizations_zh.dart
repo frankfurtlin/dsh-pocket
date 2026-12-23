@@ -4994,7 +4994,7 @@ class L10nZh extends L10n {
   String get digestTierP1 => '重要';
 
   @override
-  String get digestPushSubtitle => '内容每小时更新；只有突发会立即提醒；每天 08:00 / 18:00 另发一条摘要';
+  String get digestPushSubtitle => '内容每小时更新；消息页先看每天 08:00 / 18:00 的每日简报，其余归入历史；只有突发会立即提醒';
 
   @override
   String get digestError => '这次没拉到新内容，稍后再试；已有的还是能看。';
@@ -5003,7 +5003,7 @@ class L10nZh extends L10n {
   String get digestEmptyTitle => '还没有内容';
 
   @override
-  String get digestEmptyDetail => '服务器每小时检查一次，有新批次才推送。下拉可以立即刷新。';
+  String get digestEmptyDetail => '服务器每小时检查一次，有新批次才推送；每天 08:00 / 18:00 生成每日简报。下拉可以立即刷新。';
 
   @override
   String get digestAiSummary => 'AI 摘要';
@@ -5120,6 +5120,32 @@ class L10nZh extends L10n {
 
   @override
   String get digestSearchFailed => '搜索失败';
+
+  @override
+  String get digestBriefTitle => '每日简报';
+
+  @override
+  String digestBriefItems(int count) {
+    return '$count 条精选';
+  }
+
+  @override
+  String get digestBriefNewBreaking => '最新突发';
+
+  @override
+  String get digestBriefDone => '今天看完了';
+
+  @override
+  String get digestBriefDoneToast => '今天的简报看完了';
+
+  @override
+  String get digestBriefUndo => '撤销';
+
+  @override
+  String get digestBriefAllHistory => '全部历史';
+
+  @override
+  String get digestBriefHideHistory => '收起历史';
 
   @override
   String get engineNewChatDefaultsLast => '新对话默认（上次选择）';
@@ -7696,7 +7722,7 @@ class L10nZh extends L10n {
 
   @override
   String get helpDigestBody =>
-      '「消息」tab 按日期展示你订阅的内容：点开卡片看完整摘要和全文提炼，点一下就算已读。总开关和订阅源都在 设置 → 兴趣推送 里；消息页只保留搜索和往下翻。服务端每小时更新内容，只有突发会立即提醒，每天 08:00 / 18:00 另发一条摘要。';
+      '「消息」tab 先显示最新一份每日简报（每天 08:00 / 18:00 从最近 24 小时里选 8 条）：点开卡片看完整摘要和全文提炼，点一下就算已读。未读只算这份简报和简报之后的新突发；其余内容默认收进「全部历史」，不画未读点，但仍可搜索和翻看。看完点「今天看完了」，几秒内可撤销。总开关和订阅源都在 设置 → 兴趣推送；服务端每小时更新内容，只有突发会立即提醒。';
 
   @override
   String get helpPluginsTitle => '插件';

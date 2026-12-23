@@ -8,11 +8,12 @@
 // CI：`.github/workflows/android-emulator.yml`（GitHub ubuntu runner 开 KVM 跑
 // android-emulator-runner，本文件就是它的测试脚本）。
 //
-// 不需要 DSH 登录：消息页自己从公开 feed 读（这里把 [DigestApi.native] 关掉，
-// 走 Dart HTTP），所以没有账号也能跑。断言三件事：
-//   1. 首屏出条目（真实 feed 已能拉到）；
-//   2. 阅读器没有「译 / 原文」入口（1.4.0 的决定）；
-//   3. 一路往下滑，历史批次被接上、最后出现「已经是全部历史了」。
+// 不需要 DSH 登录：消息页自己从公开 feed/summary 读（这里把 [DigestApi.native] 关掉，
+// 走 Dart HTTP），所以没有账号也能跑。断言四件事：
+//   1. 首屏是每日简报（真实 summary 已能拉到）；
+//   2. 简报之后的内容先收在「全部历史」，展开后才能往下翻；
+//   3. 一路往下滑，历史批次被接上、最后出现「已经是全部历史了」；
+//   4. 阅读器没有「译 / 原文」入口（1.4.0 的决定）。
 //
 // 真实网络是外部依赖：feed 挂了测试就该红 —— 那正是它要冒烟的东西之一。
 
@@ -56,20 +57,32 @@ Widget _app() => MaterialApp(
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('消息页：首屏有条目、滑到底接上全部历史', (tester) async {
+  testWidgets('消息页：首屏是每日简报，展开全部历史后能滑到底', (tester) async {
     final zh = lookupL10n(AppLocale.zhCN);
-    DigestApi.native = false;             // 不依赖 Kotlin 侧的通道
+    DigestApi.native = false; // 不依赖 Kotlin 侧的通道
     DigestApi.feedUrl = digestDefaultUrl; // 线上真实 feed
     DigestApi.forgetCached();
 
     await tester.pumpWidget(_app());
 
-    // 1. 首屏：真实 feed 拉到条目，开关行也在。
-    await pumpUntil(tester, find.byType(DigestTile), timeout: const Duration(seconds: 90));
+    // 1. 首屏：真实 summary 拉到每日简报。没有简报时页面会退回时间线，
+    //    那不是这条冒烟要测的默认体验，所以这里等到简报标题出现。
+    await pumpUntil(tester, find.byKey(const ValueKey('digest-brief-title')), timeout: const Duration(seconds: 90));
     expect(find.byType(DigestTile), findsWidgets);
-    expect(find.text(zh.digestPushTitle), findsWidgets);
 
-    // 2. 一路往下滑：历史批次被接上，最后停在「已经是全部历史了」。
+    // 2. 简报之后的内容在「全部历史」开关后面；真机 8 张简报卡可能把开关推到首屏以下。
+    final toggle = find.byKey(const ValueKey('digest-brief-history-toggle'));
+    for (var i = 0; i < 12 && toggle.evaluate().isEmpty; i++) {
+      await tester.fling(find.byType(CustomScrollView), const Offset(0, -800), 1600);
+      await tester.pump(const Duration(milliseconds: 250));
+    }
+    expect(toggle, findsOneWidget, reason: '每日简报下面要有「全部历史」开关');
+    await tester.ensureVisible(toggle);
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(toggle);
+    await tester.pump(const Duration(milliseconds: 500));
+
+    // 3. 一路往下滑：历史批次被接上，最后停在「已经是全部历史了」。
     //
     // 真机上的「滑一下」是抛物线：fling 之后只 pump 一小段时间让惯性继续走；
     // 每批历史的取回是真实网络（约 0.1-1s）。中途某批失败时页面给的是重试行，
@@ -92,15 +105,16 @@ void main() {
       await tester.fling(find.byType(CustomScrollView), const Offset(0, -2000), 3200);
       await tester.pump(const Duration(milliseconds: 250));
       if (steps % 20 == 0) {
-        debugPrint('[digest-smoke] step=$steps tiles=${find.byType(DigestTile).evaluate().length} '
-            'end=${find.text(zh.digestEndOfHistory).evaluate().isNotEmpty}');
+        debugPrint(
+          '[digest-smoke] step=$steps tiles=${find.byType(DigestTile).evaluate().length} '
+          'end=${find.text(zh.digestEndOfHistory).evaluate().isNotEmpty}',
+        );
       }
     }
-    expect(foundEnd, isTrue,
-        reason: '滑到底应该看到「已经是全部历史了」，而不是还有一批没接上（6 分钟、$steps 次下滑）');
+    expect(foundEnd, isTrue, reason: '滑到底应该看到「已经是全部历史了」，而不是还有一批没接上（6 分钟、$steps 次下滑）');
   });
 
-  testWidgets('阅读器：没有译入口，阅读原文能在 App 内打开网页', (tester) async {
+  testWidgets('阅读器：简报卡片能打开，没有译入口，阅读原文能在 App 内打开网页', (tester) async {
     final zh = lookupL10n(AppLocale.zhCN);
     DigestApi.native = false;
     DigestApi.feedUrl = digestDefaultUrl;

@@ -4,10 +4,10 @@
   "digestPushTitle": "兴趣推送",
   "digestTierP0": "突发",
   "digestTierP1": "重要",
-  "digestPushSubtitle": "内容每小时更新；只有突发会立即提醒；每天 08:00 / 18:00 另发一条摘要",
+  "digestPushSubtitle": "内容每小时更新；消息页先看每天 08:00 / 18:00 的每日简报，其余归入历史；只有突发会立即提醒",
   "digestError": "这次没拉到新内容，稍后再试；已有的还是能看。",
   "digestEmptyTitle": "还没有内容",
-  "digestEmptyDetail": "服务器每小时检查一次，有新批次才推送。下拉可以立即刷新。",
+  "digestEmptyDetail": "服务器每小时检查一次，有新批次才推送；每天 08:00 / 18:00 生成每日简报。下拉可以立即刷新。",
   "digestAiSummary": "AI 摘要",
   "digestAiSummaryPoints": "要点",
   "digestAiSummaryWhy": "为什么重要",
@@ -59,11 +59,32 @@
   "digestSourcesEmpty": "还没有自定义源",
   "digestSourcesSaved": "已保存",
   "digestSourcesSaveFailed": "保存失败：{error}",
-  "@digestSourcesSaveFailed": {"placeholders": {"error": {"type": "String"}}},
+  "@digestSourcesSaveFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "digestUnknownDate": "更早",
   "digestSearchTitle": "搜索",
   "digestSearchHint": "搜索标题、摘要和全文提炼",
   "digestSearchEmpty": "搜索全部推送",
   "digestSearchNoResults": "没有找到相关内容",
-  "digestSearchFailed": "搜索失败"
+  "digestSearchFailed": "搜索失败",
+  "digestBriefTitle": "每日简报",
+  "digestBriefItems": "{count} 条精选",
+  "@digestBriefItems": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "digestBriefNewBreaking": "最新突发",
+  "digestBriefDone": "今天看完了",
+  "digestBriefDoneToast": "今天的简报看完了",
+  "digestBriefUndo": "撤销",
+  "digestBriefAllHistory": "全部历史",
+  "digestBriefHideHistory": "收起历史"
 }

@@ -39,8 +39,12 @@ Map<String, Object?> _json([Object? aiSummary = _missing]) => {
 };
 
 /// 走真的那条路：JSON 字符串 → [DigestSnapshot.parse] → 一条内容。
-DigestItem _parse([Object? aiSummary = _missing]) =>
-    DigestSnapshot.parse(jsonEncode({'items': [_json(aiSummary)]}), enabled: true).items.single;
+DigestItem _parse([Object? aiSummary = _missing]) => DigestSnapshot.parse(
+  jsonEncode({
+    'items': [_json(aiSummary)],
+  }),
+  enabled: true,
+).items.single;
 
 DigestItem _item({DigestAiSummary? aiSummary}) => DigestItem(
   id: 'a',
@@ -136,7 +140,15 @@ void main() {
 
   group('卡片', () {
     testWidgets('with an aiSummary: only title and one paragraph (tldr)', (tester) async {
-      await tester.pumpWidget(_app(Scaffold(body: ListView(children: [DigestTile(item: _item(aiSummary: _ai))]))));
+      await tester.pumpWidget(
+        _app(
+          Scaffold(
+            body: ListView(
+              children: [DigestTile(item: _item(aiSummary: _ai))],
+            ),
+          ),
+        ),
+      );
 
       expect(find.text('端侧推理的这一条'), findsOneWidget);
       expect(find.text(_ai.tldr), findsOneWidget);
@@ -149,7 +161,13 @@ void main() {
     });
 
     testWidgets('without an aiSummary: falls back to the original summary only', (tester) async {
-      await tester.pumpWidget(_app(Scaffold(body: ListView(children: [DigestTile(item: _item())]))));
+      await tester.pumpWidget(
+        _app(
+          Scaffold(
+            body: ListView(children: [DigestTile(item: _item())]),
+          ),
+        ),
+      );
 
       expect(find.text('端侧推理的这一条'), findsOneWidget);
       expect(find.text('原文摘要：手机上跑大模型这件事。'), findsOneWidget, reason: '回退到原文摘要，不留空白');
@@ -158,24 +176,60 @@ void main() {
 
     testWidgets('an empty aiSummary object falls back instead of showing a blank card', (tester) async {
       const empty = DigestAiSummary(tldr: '', points: <String>[], why: '');
-      await tester.pumpWidget(_app(Scaffold(body: ListView(children: [DigestTile(item: _item(aiSummary: empty))]))));
+      await tester.pumpWidget(
+        _app(
+          Scaffold(
+            body: ListView(
+              children: [DigestTile(item: _item(aiSummary: empty))],
+            ),
+          ),
+        ),
+      );
 
       expect(find.text('原文摘要：手机上跑大模型这件事。'), findsOneWidget);
     });
 
     testWidgets('the page decides the tag, not the item tier', (tester) async {
       final withTier = DigestItem(
-        id: 'a', title: '标题', summary: '摘要', source: 'X', url: 'https://example.com',
-        publishedAt: '2026-12-15T08:00:00+08:00', tags: const [], tier: 'P1',
+        id: 'a',
+        title: '标题',
+        summary: '摘要',
+        source: 'X',
+        url: 'https://example.com',
+        publishedAt: '2026-12-15T08:00:00+08:00',
+        tags: const [],
+        tier: 'P1',
       );
-      await tester.pumpWidget(_app(Scaffold(body: ListView(children: [DigestTile(item: withTier)]))));
+      await tester.pumpWidget(
+        _app(
+          Scaffold(
+            body: ListView(children: [DigestTile(item: withTier)]),
+          ),
+        ),
+      );
       expect(find.text(zh.digestTierP1), findsNothing, reason: '没传 tag 就不显示，避免每条都important');
-      await tester.pumpWidget(_app(Scaffold(body: ListView(children: [DigestTile(item: withTier, tag: 'P1')]))));
+      await tester.pumpWidget(
+        _app(
+          Scaffold(
+            body: ListView(
+              children: [DigestTile(item: withTier, tag: 'P1')],
+            ),
+          ),
+        ),
+      );
       expect(find.text(zh.digestTierP1), findsOneWidget);
     });
 
     testWidgets('the card opens the reader, which still shows all points', (tester) async {
-      await tester.pumpWidget(_app(Scaffold(body: ListView(children: [DigestTile(item: _item(aiSummary: _ai))]))));
+      await tester.pumpWidget(
+        _app(
+          Scaffold(
+            body: ListView(
+              children: [DigestTile(item: _item(aiSummary: _ai))],
+            ),
+          ),
+        ),
+      );
 
       await tester.tap(find.byType(DigestTile));
       await tester.pump();
@@ -184,6 +238,48 @@ void main() {
       expect(find.byType(DigestReaderPage), findsOneWidget);
       expect(find.text(_ai.points.last), findsOneWidget);
       expect(find.text(_ai.why), findsOneWidget);
+    });
+  });
+
+  group('每日简报', () {
+    test('parses the issue and keeps the fields the reader needs', () {
+      final summary = DigestSummary.parse({
+        'schema': 1,
+        'id': '20261222-18',
+        'at': '2026-12-22T18:15:00+08:00',
+        'items': [
+          {
+            ..._json({
+              'tldr': '一句话',
+              'points': ['要点'],
+              'why': '重要',
+            }),
+            'feedAt': '2026-12-22T17:00:00+08:00',
+            'tags': ['AI'],
+            'tier': 'P1',
+          },
+        ],
+      });
+
+      expect(summary.id, '20261222-18');
+      expect(summary.at, '2026-12-22T18:15:00+08:00');
+      expect(summary.isEmpty, isFalse);
+      expect(summary.items.single.title, '端侧推理的这一条');
+      expect(summary.items.single.feedAt, '2026-12-22T17:00:00+08:00');
+      expect(summary.items.single.tier, 'P1');
+      expect(summary.items.single.aiSummary?.tldr, '一句话');
+    });
+
+    test('bad or empty issue fields are tolerated', () {
+      expect(DigestSummary.parse(null).isEmpty, isTrue);
+      expect(DigestSummary.parse({'id': 'x', 'at': 42, 'items': 'nope'}).isEmpty, isTrue);
+      final bad = DigestSummary.parse({
+        'id': 5,
+        'at': null,
+        'items': [null, 'x', 1],
+      });
+      expect(bad.id, isEmpty);
+      expect(bad.items, isEmpty);
     });
   });
 }
