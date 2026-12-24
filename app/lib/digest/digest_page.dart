@@ -468,7 +468,7 @@ class _DigestPageState extends State<DigestPage> {
       );
   }
 
-  void _markSeen(DigestItem item) {
+  void _markRead(DigestItem item) {
     if (_isReadForMark(item)) return;
     setState(() => _read.add(item.id));
     unawaited(_readStore.addAll([item.id]));
@@ -476,8 +476,6 @@ class _DigestPageState extends State<DigestPage> {
   }
 
   Future<void> _open(DigestItem item) async {
-    _markSeen(item);
-    if (!mounted) return;
     await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => DigestReaderPage(item: item)));
   }
 
@@ -647,7 +645,13 @@ class _DigestPageState extends State<DigestPage> {
                 }
                 if (row is _FooterRow) return _footer(context);
                 final entry = row as _ItemRow;
-                return DigestTile(item: entry.item, tag: entry.tag, read: entry.read, onOpen: _open, onSeen: _markSeen);
+                return DigestTile(
+                  item: entry.item,
+                  tag: entry.tag,
+                  read: entry.read,
+                  onOpen: _open,
+                  onMarkRead: _markRead,
+                );
               },
             ),
           ),
