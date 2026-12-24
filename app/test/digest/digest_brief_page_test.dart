@@ -142,21 +142,12 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Future<void> swipeReadFromRight(WidgetTester tester, Finder text) async {
+  Future<void> revealAction(WidgetTester tester, Finder text) async {
     final tile = find.ancestor(of: text, matching: find.byType(DigestTile)).first;
     await tester.ensureVisible(tile);
     await tester.pumpAndSettle();
     final rect = tester.getRect(tile);
-    await tester.dragFrom(Offset(rect.right - 20, rect.center.dy), const Offset(-90, 0));
-    await tester.pumpAndSettle();
-  }
-
-  Future<void> dragLeftFromMiddle(WidgetTester tester, Finder text) async {
-    final tile = find.ancestor(of: text, matching: find.byType(DigestTile)).first;
-    await tester.ensureVisible(tile);
-    await tester.pumpAndSettle();
-    final rect = tester.getRect(tile);
-    await tester.dragFrom(Offset(rect.left + 40, rect.center.dy), const Offset(-100, 0));
+    await tester.dragFrom(rect.center, const Offset(-120, 0));
     await tester.pumpAndSettle();
   }
 
@@ -241,30 +232,50 @@ void main() {
     expect(find.text('简报第一条'), findsOneWidget, reason: '切到全部日期也会收起简报，只保留下面全部消息');
   });
 
-  testWidgets('tapping a brief item does not mark it read; right-edge left swipe does', (tester) async {
+  testWidgets('tapping a brief item opens reader and marks it read; pressing alone does not', (tester) async {
     installFetcher();
     await pump(tester);
 
     expect(find.byKey(const ValueKey('digest-unread-b0')), findsNWidgets(2));
-    await tester.tap(find.text('简报第一条').first);
+    final gesture = await tester.startGesture(tester.getCenter(find.text('简报第一条').first));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byKey(const ValueKey('digest-unread-b0')), findsNWidgets(2), reason: '按住还没打开，不能提前标已读');
+    await gesture.up();
     await tester.pumpAndSettle();
     expect(find.byType(DigestReaderPage), findsOneWidget);
     tester.state<NavigatorState>(find.byType(Navigator).first).pop();
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('digest-unread-b0')), findsNWidgets(2), reason: '轻触打开阅读器不等于已读');
-
-    await dragLeftFromMiddle(tester, find.text('简报第一条').first);
-    expect(find.byKey(const ValueKey('digest-unread-b0')), findsNWidgets(2), reason: '不是最右侧左滑不触发');
-    expect(find.byType(DigestReaderPage), findsNothing);
-
-    await swipeReadFromRight(tester, find.text('简报第一条').first);
     expect(find.byKey(const ValueKey('digest-unread-b0')), findsNothing);
-    expect(find.byType(DigestReaderPage), findsNothing, reason: '滑动只标已读，不打开阅读器');
     expect(find.byKey(const ValueKey('digest-unread-b1')), findsNWidgets(2), reason: '其他简报条目仍未读');
-    expect(find.byKey(const ValueKey('digest-brief-done')), findsOneWidget);
   });
 
-  testWidgets('right-edge swipe marks only that message read', (tester) async {
+  testWidgets('swipe reveals QQ-style action; only tapping it marks read or unread', (tester) async {
+    installFetcher();
+    await pump(tester);
+
+    await revealAction(tester, find.text('简报第一条').first);
+    expect(find.byKey(const ValueKey('digest-unread-b0')), findsNWidgets(2), reason: '左滑只露出按钮，不自动已读');
+    expect(find.byType(DigestReaderPage), findsNothing);
+    expect(find.byKey(const ValueKey('digest-swipe-action-b0')), findsOneWidget);
+    expect(find.text(zh.digestMarkRead), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('digest-swipe-action-b0')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('digest-unread-b0')), findsNothing);
+    expect(find.byType(DigestReaderPage), findsNothing, reason: '点操作按钮不打开阅读器');
+    expect(find.byKey(const ValueKey('digest-unread-b1')), findsNWidgets(2), reason: '只改当前条目');
+    expect(find.byKey(const ValueKey('digest-brief-done')), findsOneWidget);
+
+    await revealAction(tester, find.text('简报第一条').first);
+    expect(find.byKey(const ValueKey('digest-unread-b0')), findsNothing, reason: '滑动本身不改状态');
+    expect(find.byKey(const ValueKey('digest-swipe-action-b0')), findsOneWidget);
+    expect(find.text(zh.digestMarkUnread), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('digest-swipe-action-b0')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('digest-unread-b0')), findsNWidgets(2), reason: '取消已读后两处圆点都恢复');
+  });
+
+  testWidgets('opening an unimportant message clears only its own dots', (tester) async {
     installFetcher();
     await pump(tester);
     await tester.tap(find.byKey(const ValueKey('digest-date-clear')));
@@ -276,9 +287,7 @@ void main() {
     expect(find.byType(DigestReaderPage), findsOneWidget);
     tester.state<NavigatorState>(find.byType(Navigator).first).pop();
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('digest-unread-a0')), findsOneWidget, reason: '点开不自动已读');
 
-    await swipeReadFromRight(tester, find.text('归档第一条'));
     expect(find.byKey(const ValueKey('digest-unread-a0')), findsNothing);
     expect(find.byKey(const ValueKey('digest-unread-a1')), findsOneWidget);
     expect(find.byKey(const ValueKey('digest-unread-b0')), findsOneWidget);

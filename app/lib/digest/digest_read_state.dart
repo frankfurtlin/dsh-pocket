@@ -3,6 +3,8 @@
 // 2026-12-11 the feed got a read/unread distinction: a card is marked when its
 // reader opens. 2026-12-23 (date-grouped messages) only an explicit open or
 // "今天看完了" marks an item read; loading, generating or archiving never does.
+// 2026-12-24 explicit "取消已读" overrides live in digest.unread.item.<id> and
+// take precedence over read markers, the done brief and the legacy watermark.
 // Each read id now has its own preference key (plus the old single list), so
 // opening one card neither rewrites nor trims the others. The legacy read
 // watermark is still consulted for history that was already auto-read before
@@ -22,6 +24,10 @@ class DigestReadStore {
   /// never overwrite another card's read marker and there is no length cap.
   static const itemPrefix = 'digest.read.item.';
 
+  /// Explicit "取消已读" override for an item that would otherwise be read by
+  /// 「今天看完了」 or the legacy watermark: `digest.unread.item.<id>` = true.
+  static const unreadPrefix = 'digest.unread.item.';
+
   /// 最新一份已经按下「今天看完了」的简报版本号（`20261222-18`）。
   static const doneKey = 'digest.read.summary';
 
@@ -34,9 +40,15 @@ class DigestReadStore {
   /// for something just read. Disk stays the source of truth across restarts.
   static final Set<String> _pending = {};
 
+  /// Explicit unread overrides in this process, for the same in-flight reason.
+  static final Set<String> _pendingUnread = {};
+
   /// Tests: forget this process's marks between cases.
   @visibleForTesting
-  static void forgetPending() => _pending.clear();
+  static void forgetPending() {
+    _pending.clear();
+    _pendingUnread.clear();
+  }
 
   /// The ids read so far (legacy list + per-id keys + in-process marks).
   Future<List<String>> load() async {
@@ -74,6 +86,52 @@ class DigestReadStore {
       await Future.wait([for (final id in incoming) prefs.setBool('$itemPrefix$id', true)]);
     } catch (_) {
       // Unsaved: a restart would forget it, which is the safe side.
+    }
+  }
+
+  /// Ids explicitly marked unread with 「取消已读」.
+  Future<List<String>> loadUnread() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final ids = <String>{
+        for (final name in prefs.getKeys())
+          if (name.startsWith(unreadPrefix) && name.length > unreadPrefix.length) name.substring(unreadPrefix.length),
+      }..addAll(_pendingUnread);
+      return ids.toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  /// Marks [ids] explicitly unread: overrides 「今天看完了」 / old watermark.
+  Future<void> addUnread(Iterable<String> ids) async {
+    final incoming = {
+      for (final id in ids)
+        if (id.isNotEmpty) id,
+    };
+    if (incoming.isEmpty) return;
+    _pendingUnread.addAll(incoming);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await Future.wait([for (final id in incoming) prefs.setBool('$unreadPrefix$id', true)]);
+    } catch (_) {
+      // Best effort like the read markers.
+    }
+  }
+
+  /// Clears unread overrides (marking read again / 「今天看完了」).
+  Future<void> removeUnread(Iterable<String> ids) async {
+    final outgoing = {
+      for (final id in ids)
+        if (id.isNotEmpty) id,
+    };
+    if (outgoing.isEmpty) return;
+    _pendingUnread.removeAll(outgoing);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await Future.wait([for (final id in outgoing) prefs.remove('$unreadPrefix$id')]);
+    } catch (_) {
+      // Best effort.
     }
   }
 

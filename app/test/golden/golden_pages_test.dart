@@ -224,6 +224,37 @@ void main() {
     await expectLater(find.byType(DigestPage), matchesGoldenFile('golden/digest_brief_zh.png'));
   });
 
+  testWidgets('interest brief: left swipe reveals the 已读 action on the right', (tester) async {
+    final items = [
+      for (final item in (_digestFeed['items'] as List))
+        {...(item as Map<String, Object?>), 'feedAt': _digestFeed['generatedAt'], 'tier': 'P2'},
+    ];
+    DigestApi.forgetCached();
+    DigestApi.jsonFetcher = (url) async {
+      if (url.endsWith('/summary.json')) {
+        return jsonEncode({'schema': 1, 'id': '20261127-08', 'at': _digestFeed['generatedAt'], 'items': items});
+      }
+      if (url.contains('/timeline')) {
+        return jsonEncode({'ok': true, 'items': items, 'hasMore': false});
+      }
+      throw StateError('unexpected $url');
+    };
+    await _pumpPage(
+      tester,
+      DigestPage(now: DateTime(2026, 11, 27)),
+      overrides: [operatingSystemProvider.overrideWithValue('android')],
+    );
+    final tile = find.ancestor(of: find.text('手机端 golden 基线').first, matching: find.byType(DigestTile)).first;
+    await tester.ensureVisible(tile);
+    final rect = tester.getRect(tile);
+    await tester.dragFrom(rect.center, const Offset(-120, 0));
+    await _frames(tester);
+    expect(find.byKey(const ValueKey('digest-swipe-action-item-1')), findsOneWidget);
+    expect(find.text(_zh.digestMarkRead), findsOneWidget);
+    expect(find.byType(DigestPage), findsOneWidget);
+    await expectLater(find.byType(DigestPage), matchesGoldenFile('golden/digest_swipe_zh.png'));
+  });
+
   testWidgets('interest feed: the item cards', (tester) async {
     await _pumpPage(
       tester,

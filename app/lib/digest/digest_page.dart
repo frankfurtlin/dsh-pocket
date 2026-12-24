@@ -40,6 +40,8 @@ class _DigestPageState extends State<DigestPage> {
   final List<DigestItem> _latestItems = [];
   final Set<String> _seen = {};
   final Set<String> _read = {};
+  final Set<String> _unread = {};
+  final _swipeGroup = DigestSwipeGroup();
   String _snapshotAt = '';
 
   DigestSummary? _summary;
@@ -108,6 +110,7 @@ class _DigestPageState extends State<DigestPage> {
     _lifecycle?.dispose();
     _scroll.removeListener(_onScroll);
     _scroll.dispose();
+    _swipeGroup.dispose();
     super.dispose();
   }
 
@@ -131,6 +134,7 @@ class _DigestPageState extends State<DigestPage> {
 
   Future<void> _loadReadState() async {
     final read = await _readStore.load();
+    final unread = await _readStore.loadUnread();
     final done = await _readStore.loadDoneSummary();
     final through = await _readStore.loadThrough();
     if (!mounted) return;
@@ -138,6 +142,9 @@ class _DigestPageState extends State<DigestPage> {
       _read
         ..clear()
         ..addAll(read);
+      _unread
+        ..clear()
+        ..addAll(unread);
       _doneSummary = done;
       _through = through;
     });
@@ -385,6 +392,7 @@ class _DigestPageState extends State<DigestPage> {
   }
 
   bool _isRead(DigestItem item) {
+    if (_unread.contains(item.id)) return false;
     if (_read.contains(item.id)) return true;
     // 当前简报这一版由「今天看完了」或精确 id 决定；旧水位线不能替它做主。
     if (_summaryIds.contains(item.id)) return _briefDone;
@@ -394,7 +402,7 @@ class _DigestPageState extends State<DigestPage> {
   /// 简报条目只看精确 id；水位线和「版本已完成」都不能替代点开记录，否则
   /// 点开简报不会消圆点，或撤销「今天看完了」后这次点开也会被忘掉。
   bool _isReadForMark(DigestItem item) {
-    if (_summaryIds.contains(item.id)) return _read.contains(item.id);
+    if (_summaryIds.contains(item.id)) return _read.contains(item.id) && !_unread.contains(item.id);
     return _isRead(item);
   }
 
@@ -437,12 +445,20 @@ class _DigestPageState extends State<DigestPage> {
         if (!_isRead(item)) item.id,
       for (final item in _breaking) item.id,
     };
+    final clearedUnread = {
+      for (final id in added)
+        if (_unread.contains(id)) id,
+    };
     setState(() {
       _doneSummary = summary.id;
       _read.addAll(added);
+      _unread.removeAll(clearedUnread);
     });
-    await _readStore.addAll(added);
-    await _readStore.saveDoneSummary(summary.id);
+    await Future.wait([
+      _readStore.addAll(added),
+      if (clearedUnread.isNotEmpty) _readStore.removeUnread(clearedUnread),
+      _readStore.saveDoneSummary(summary.id),
+    ]);
     if (!mounted || token != _doneToken) return;
     final messenger = ScaffoldMessenger.maybeOf(context);
     final l10n = context.l10n;
@@ -459,8 +475,10 @@ class _DigestPageState extends State<DigestPage> {
               setState(() {
                 _doneSummary = priorDone;
                 _read.removeAll(added);
+                if (clearedUnread.isNotEmpty) _unread.addAll(clearedUnread);
               });
               unawaited(_readStore.removeAll(added));
+              if (clearedUnread.isNotEmpty) unawaited(_readStore.addUnread(clearedUnread));
               unawaited(_readStore.saveDoneSummary(priorDone));
             },
           ),
@@ -470,17 +488,35 @@ class _DigestPageState extends State<DigestPage> {
 
   void _markRead(DigestItem item) {
     if (_isReadForMark(item)) return;
-    setState(() => _read.add(item.id));
+    setState(() {
+      _unread.remove(item.id);
+      _read.add(item.id);
+    });
+    unawaited(_readStore.removeUnread([item.id]));
     unawaited(_readStore.addAll([item.id]));
     unawaited(DigestApi.reportSeen(item));
   }
 
+  void _markUnread(DigestItem item) {
+    if (!_isRead(item)) return;
+    setState(() {
+      _read.remove(item.id);
+      _unread.add(item.id);
+    });
+    unawaited(_readStore.removeAll([item.id]));
+    unawaited(_readStore.addUnread([item.id]));
+  }
+
   Future<void> _open(DigestItem item) async {
+    _markRead(item);
+    if (!mounted) return;
     await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => DigestReaderPage(item: item)));
   }
 
   Future<void> _openSearch() async {
     await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const DigestSearchPage()));
+    if (!mounted) return;
+    await _loadReadState();
   }
 
   /// 按推送日期分组；缓存里没有 feedAt 的旧条目用当前快照时间兜底。
@@ -651,6 +687,8 @@ class _DigestPageState extends State<DigestPage> {
                   read: entry.read,
                   onOpen: _open,
                   onMarkRead: _markRead,
+                  onMarkUnread: _markUnread,
+                  swipeGroup: _swipeGroup,
                 );
               },
             ),

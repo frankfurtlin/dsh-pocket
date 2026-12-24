@@ -7,7 +7,6 @@ import 'package:dsh_app/digest/digest_api.dart';
 import 'package:dsh_app/digest/digest_page.dart';
 import 'package:dsh_app/digest/digest_read_state.dart';
 import 'package:dsh_app/digest/digest_reader_page.dart';
-import 'package:dsh_app/digest/digest_tile.dart';
 import 'package:dsh_app/l10n/l10n.dart';
 import 'package:dsh_app/ui/theme/theme.dart';
 import 'package:material_ui/material_ui.dart';
@@ -123,7 +122,7 @@ void main() {
     expect(find.text(zh.digestEndOfHistory), findsOneWidget);
   });
 
-  testWidgets('tapping opens without read; right-edge left swipe marks read and keeps no dot', (tester) async {
+  testWidgets('opening an item marks it read and the title keeps no dot afterwards', (tester) async {
     installFetcher();
     await pump(tester);
 
@@ -132,12 +131,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(DigestReaderPage), findsOneWidget);
     tester.state<NavigatorState>(find.byType(Navigator).first).pop();
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('digest-unread-p1-0')), findsOneWidget, reason: '点开阅读器不自动标已读');
-
-    final tile = find.ancestor(of: find.text('今天第 0 条'), matching: find.byType(DigestTile)).first;
-    final rect = tester.getRect(tile);
-    await tester.dragFrom(Offset(rect.right - 20, rect.center.dy), const Offset(-90, 0));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('digest-unread-p1-0')), findsNothing);
   });

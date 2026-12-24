@@ -3,6 +3,9 @@
 //
 // 标签由页面按「当天例外」决定（最多一两条，且必须存在没有标签的对照），不是
 // 每条都戴一个等级；所以这里只渲染传进来的 [tag]，不自己读 item.tier。
+//
+// 已读手势：轻触条目进入阅读器并标已读；在条目上向左滑会从右侧滑出操作区
+// （QQ 式）——未读显示「已读」，已读显示「取消已读」，必须再点按钮才生效。
 
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
@@ -13,57 +16,141 @@ import '../ui/theme/theme.dart';
 import 'digest_api.dart';
 import 'digest_reader_page.dart';
 
+/// 一列消息共用：一次只展开一行的右侧操作区，打开新行时让旧行收回去。
+class DigestSwipeGroup extends ChangeNotifier {
+  Object? _open;
+
+  bool isOpen(Object row) => identical(_open, row);
+
+  void openRow(Object row) {
+    if (identical(_open, row)) return;
+    _open = row;
+    notifyListeners();
+  }
+
+  void closeRow(Object row) {
+    if (identical(_open, row)) _open = null;
+  }
+}
+
 class DigestTile extends StatefulWidget {
-  const DigestTile({super.key, required this.item, this.tag, this.onOpen, this.onMarkRead, this.read = false});
+  const DigestTile({
+    super.key,
+    required this.item,
+    this.tag,
+    this.onOpen,
+    this.onMarkRead,
+    this.onMarkUnread,
+    this.swipeGroup,
+    this.read = false,
+  });
 
   final DigestItem item;
 
   /// 'P0' 突发 / 'P1' 重要；null 表示不标。一天里只有极少数条目有值。
   final String? tag;
 
-  /// 只有从条目最右侧向左滑过阈值才会调用；普通轻触只打开阅读器。
-  final void Function(DigestItem item)? onMarkRead;
-
   final bool read;
   final void Function(DigestItem item)? onOpen;
+  final void Function(DigestItem item)? onMarkRead;
+  final void Function(DigestItem item)? onMarkUnread;
+
+  /// 同一列表的条目传同一个组：左滑新条目时旧的会自动收起。
+  final DigestSwipeGroup? swipeGroup;
 
   @override
   State<DigestTile> createState() => _DigestTileState();
 }
 
-class _DigestTileState extends State<DigestTile> {
-  /// 从最右侧这一小段开始左滑才算；中间左滑不抢页面的其他手势。
-  static const _edgeZone = 84.0;
-  static const _readDistance = 40.0;
+class _DigestTileState extends State<DigestTile> with SingleTickerProviderStateMixin {
+  static const _actionWidth = 88.0;
 
+  late final AnimationController _reveal = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 180),
+  );
   bool _dragging = false;
-  double _distance = 0;
 
-  void _startDrag(DragStartDetails details, double width) {
-    if (widget.read || widget.onMarkRead == null) return;
-    _dragging = width > 0 && details.localPosition.dx >= width - _edgeZone;
-    _distance = 0;
+  @override
+  void initState() {
+    super.initState();
+    widget.swipeGroup?.addListener(_onGroupChanged);
+  }
+
+  @override
+  void didUpdateWidget(covariant DigestTile oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.swipeGroup, widget.swipeGroup)) {
+      oldWidget.swipeGroup?.removeListener(_onGroupChanged);
+      oldWidget.swipeGroup?.closeRow(this);
+      widget.swipeGroup?.addListener(_onGroupChanged);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.swipeGroup
+      ?..removeListener(_onGroupChanged)
+      ..closeRow(this);
+    _reveal.dispose();
+    super.dispose();
+  }
+
+  void _onGroupChanged() {
+    final group = widget.swipeGroup;
+    if (group != null && !group.isOpen(this) && _reveal.value > 0) {
+      _reveal.animateTo(0, curve: Curves.easeOutCubic);
+    }
+  }
+
+  void _startDrag(DragStartDetails details) {
+    _dragging = true;
+    widget.swipeGroup?.openRow(this);
   }
 
   void _updateDrag(DragUpdateDetails details) {
     if (!_dragging) return;
-    _distance = (_distance - details.delta.dx).clamp(0, double.infinity);
+    _reveal.value = (_reveal.value - details.delta.dx / _actionWidth).clamp(0.0, 1.0);
   }
 
   void _endDrag(DragEndDetails details) {
     if (!_dragging) return;
-    final triggered = _distance >= _readDistance;
     _dragging = false;
-    _distance = 0;
-    if (triggered && !widget.read) {
+    final velocity = details.velocity.pixelsPerSecond.dx;
+    final shouldOpen = velocity < -250 || (velocity <= 250 && _reveal.value >= 0.35);
+    if (shouldOpen) {
+      widget.swipeGroup?.openRow(this);
       HapticFeedback.selectionClick();
-      widget.onMarkRead?.call(widget.item);
+      _reveal.animateTo(1, curve: Curves.easeOutCubic);
+    } else {
+      widget.swipeGroup?.closeRow(this);
+      _reveal.animateTo(0, curve: Curves.easeOutCubic);
     }
   }
 
   void _cancelDrag() {
     _dragging = false;
-    _distance = 0;
+    widget.swipeGroup?.closeRow(this);
+    _reveal.animateTo(0, curve: Curves.easeOutCubic);
+  }
+
+  void _close() {
+    widget.swipeGroup?.closeRow(this);
+    _reveal.animateTo(0, curve: Curves.easeOutCubic);
+  }
+
+  void _invokeAction() {
+    if (widget.read) {
+      widget.onMarkUnread?.call(widget.item);
+    } else {
+      widget.onMarkRead?.call(widget.item);
+    }
+  }
+
+  void _triggerAction() {
+    HapticFeedback.selectionClick();
+    _close();
+    _invokeAction();
   }
 
   void _open(BuildContext context) {
@@ -78,82 +165,130 @@ class _DigestTileState extends State<DigestTile> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final l10n = context.l10n;
+    final colors = DshColors.of(context);
     final summary = widget.item.aiSummary?.tldr.trim() ?? '';
     final text = summary.isNotEmpty ? summary : widget.item.summary.trim();
-    final canMarkRead = !widget.read && widget.onMarkRead != null;
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final width = constraints.hasBoundedWidth ? constraints.maxWidth : 360.0;
-        return Semantics(
-          customSemanticsActions: canMarkRead
-              ? {CustomSemanticsAction(label: l10n.digestMarkRead): () => widget.onMarkRead!(widget.item)}
-              : null,
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onHorizontalDragStart: canMarkRead ? (d) => _startDrag(d, width) : null,
-            onHorizontalDragUpdate: canMarkRead ? _updateDrag : null,
-            onHorizontalDragEnd: canMarkRead ? _endDrag : null,
-            onHorizontalDragCancel: canMarkRead ? _cancelDrag : null,
-            child: Padding(
-              padding: const EdgeInsets.only(bottom: AppSpace.md),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(AppShape.md),
-                onTap: widget.item.url.isEmpty ? null : () => _open(context),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: AppSpace.md),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          if (!widget.read)
-                            Padding(
-                              key: ValueKey('digest-unread-${widget.item.id}'),
-                              padding: const EdgeInsets.only(top: 7, right: 8),
-                              child: Container(
-                                width: 7,
-                                height: 7,
-                                decoration: BoxDecoration(color: theme.colorScheme.primary, shape: BoxShape.circle),
-                              ),
-                            ),
-                          if (widget.tag != null)
-                            Padding(
-                              padding: const EdgeInsets.only(top: 1, right: 6),
-                              child: _TierBadge(tier: widget.tag!),
-                            ),
-                          Expanded(
+    final hasAction = (widget.read ? widget.onMarkUnread : widget.onMarkRead) != null;
+    final actionLabel = widget.read ? l10n.digestMarkUnread : l10n.digestMarkRead;
+    final actionColor = widget.read ? colors.warning : theme.colorScheme.primary;
+    final onAction = widget.read ? colors.onWarning : theme.colorScheme.onPrimary;
+    return Semantics(
+      customSemanticsActions: hasAction ? {CustomSemanticsAction(label: actionLabel): _invokeAction} : null,
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: AppSpace.md),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(AppShape.md),
+          child: AnimatedBuilder(
+            animation: _reveal,
+            builder: (context, _) {
+              final value = _reveal.value;
+              final open = value > 0;
+              return Stack(
+                children: [
+                  if (open && hasAction)
+                    Positioned(
+                      top: 0,
+                      bottom: 0,
+                      right: 0,
+                      width: _actionWidth,
+                      child: Material(
+                        color: actionColor,
+                        child: InkWell(
+                          key: ValueKey('digest-swipe-action-${widget.item.id}'),
+                          onTap: _triggerAction,
+                          child: Center(
                             child: Text(
-                              widget.item.title,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.titleSmall?.copyWith(
-                                color: widget.read ? theme.colorScheme.onSurfaceVariant : null,
-                              ),
+                              actionLabel,
+                              maxLines: 1,
+                              style: theme.textTheme.labelLarge?.copyWith(color: onAction, fontWeight: FontWeight.w600),
                             ),
-                          ),
-                        ],
-                      ),
-                      if (text.isNotEmpty) ...[
-                        const SizedBox(height: 6),
-                        Text(
-                          text,
-                          maxLines: 3,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: widget.read ? theme.colorScheme.onSurfaceVariant : theme.colorScheme.onSurface,
-                            height: 1.45,
                           ),
                         ),
-                      ],
-                    ],
+                      ),
+                    ),
+                  Transform.translate(
+                    offset: Offset(-value * _actionWidth, 0),
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onHorizontalDragStart: hasAction ? _startDrag : null,
+                      onHorizontalDragUpdate: hasAction ? _updateDrag : null,
+                      onHorizontalDragEnd: hasAction ? _endDrag : null,
+                      onHorizontalDragCancel: hasAction ? _cancelDrag : null,
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(AppShape.md),
+                        onTap: widget.item.url.isEmpty && !open
+                            ? null
+                            : () {
+                                if (_reveal.value > 0) {
+                                  _close();
+                                  return;
+                                }
+                                _open(context);
+                              },
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: AppSpace.md),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  if (!widget.read)
+                                    Padding(
+                                      key: ValueKey('digest-unread-${widget.item.id}'),
+                                      padding: const EdgeInsets.only(top: 7, right: 8),
+                                      child: Container(
+                                        width: 7,
+                                        height: 7,
+                                        decoration: BoxDecoration(
+                                          color: theme.colorScheme.primary,
+                                          shape: BoxShape.circle,
+                                        ),
+                                      ),
+                                    ),
+                                  if (widget.tag != null)
+                                    Padding(
+                                      padding: const EdgeInsets.only(top: 1, right: 6),
+                                      child: _TierBadge(tier: widget.tag!),
+                                    ),
+                                  Expanded(
+                                    child: Text(
+                                      widget.item.title,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: theme.textTheme.titleSmall?.copyWith(
+                                        color: widget.read ? theme.colorScheme.onSurfaceVariant : null,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              if (text.isNotEmpty) ...[
+                                const SizedBox(height: 6),
+                                Text(
+                                  text,
+                                  maxLines: 3,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.bodyMedium?.copyWith(
+                                    color: widget.read
+                                        ? theme.colorScheme.onSurfaceVariant
+                                        : theme.colorScheme.onSurface,
+                                    height: 1.45,
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
-                ),
-              ),
-            ),
+                ],
+              );
+            },
           ),
-        );
-      },
+        ),
+      ),
     );
   }
 }

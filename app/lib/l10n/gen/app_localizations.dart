@@ -9533,8 +9533,14 @@ abstract class L10n {
   /// No description provided for @digestMarkRead.
   ///
   /// In zh, this message translates to:
-  /// **'标为已读'**
+  /// **'已读'**
   String get digestMarkRead;
+
+  /// No description provided for @digestMarkUnread.
+  ///
+  /// In zh, this message translates to:
+  /// **'取消已读'**
+  String get digestMarkUnread;
 
   /// No description provided for @digestPickDate.
   ///
@@ -14255,7 +14261,7 @@ abstract class L10n {
   /// No description provided for @helpDigestBody.
   ///
   /// In zh, this message translates to:
-  /// **'「消息」tab 默认展示当天消息，最上面是可折叠的每日简报（每天 08:15 / 18:15 从最近 24 小时里选 8 条）；下面按日期分组显示当天全部消息。点日期可切换查看某一天，选完立即收起日期面板并查询那一天，不用再点确认；切日期时简报自动收起，点简报标题可随时展开/折叠；点「全部日期」看全部历史。只有在卡片最右侧向左滑或按「今天看完了」才会标已读，轻触卡片只打开阅读器、不会标已读；加载、生成简报和归档也不会自动标已读。看完简报点「今天看完了」只清当前简报和它之后的新 P0，几秒内可撤销，不会动其它未读历史。点开卡片看完整摘要和全文提炼。总开关和订阅源都在 设置 → 兴趣推送；服务端每小时更新内容，App 大约每 30 分钟在后台检查一次，只有突发会弹通知，通知可能晚于生成时间。'**
+  /// **'「消息」tab 默认展示当天消息，最上面是可折叠的每日简报（每天 08:15 / 18:15 从最近 24 小时里选 8 条）；下面按日期分组显示当天全部消息。点日期可切换查看某一天，选完立即收起日期面板并查询那一天，不用再点确认；切日期时简报自动收起，点简报标题可随时展开/折叠；点「全部日期」看全部历史。轻触卡片会打开阅读器并标为已读；在卡片上向左滑会从右侧露出操作按钮，未读时点「已读」、已读时点「取消已读」，不点按钮不会改状态；按「今天看完了」也会标已读。加载、生成简报和归档都不会自动标已读。看完简报点「今天看完了」只清当前简报和它之后的新 P0，几秒内可撤销，不会动其它未读历史。点开卡片看完整摘要和全文提炼。总开关和订阅源都在 设置 → 兴趣推送；服务端每小时更新内容，App 大约每 30 分钟在后台检查一次，只有突发会弹通知，通知可能晚于生成时间。'**
   String get helpDigestBody;
 
   /// No description provided for @helpPluginsTitle.

@@ -59,6 +59,21 @@ void main() {
     expect(await const DigestReadStore().load(), ['b']);
   });
 
+  test('unread overrides persist separately and can be removed again', () async {
+    const store = DigestReadStore();
+    await store.addAll(['a']);
+    await store.addUnread(['a']);
+    expect(await const DigestReadStore().loadUnread(), ['a']);
+    expect(await const DigestReadStore().load(), ['a'], reason: '读取集合本身不改，页面先用 unread 覆盖');
+
+    await store.removeAll(['a']);
+    expect(await const DigestReadStore().load(), isEmpty);
+    expect(await const DigestReadStore().loadUnread(), ['a']);
+
+    await store.removeUnread(['a']);
+    expect(await const DigestReadStore().loadUnread(), isEmpty);
+  });
+
   test('a broken legacy read behaves like no legacy reads', () async {
     SharedPreferences.setMockInitialValues({'digest.read.ids': 'not a list'});
     expect(await const DigestReadStore().load(), isEmpty);
