@@ -95,6 +95,15 @@ android {
             // Keep the Termux binaries byte-identical to runtime/out (their hashes are in the manifest).
             keepDebugSymbols += listOf("**/libproot.so", "**/libproot-loader.so", "**/libtalloc.so", "**/libandroid-shmem.so", "**/libtawcroot.so")
         }
+        resources {
+            // ADB 证书生成只用 bcpkix 的 X.509/JCA 路径（RSA/ECDSA）；libadb 和 app 都不引用
+            // Picnic/LowMC 后量子参数表。这 3 个 bcprov 自带资源约 1.1 MB（压缩后），排除不进 APK。
+            excludes += listOf(
+                "org/bouncycastle/pqc/crypto/picnic/lowmcL1.bin.properties",
+                "org/bouncycastle/pqc/crypto/picnic/lowmcL3.bin.properties",
+                "org/bouncycastle/pqc/crypto/picnic/lowmcL5.bin.properties",
+            )
+        }
     }
 
     lint {

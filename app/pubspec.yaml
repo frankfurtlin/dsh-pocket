@@ -20,7 +20,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # dsh-go: only the version name is kept here. `+1` is a placeholder: the
 # versionCode is the build minute, stamped by tooling/build-apk.sh (see
 # docs/release.md「构建号」). Don't bump it by hand.
-version: 1.7.45+82
+version: 1.7.46+83
 
 environment:
   sdk: ^3.13.4
@@ -42,9 +42,8 @@ dependencies:
   # gen-l10n output (lib/l10n/gen) imports it; version pinned by flutter_localizations.
   intl: any
 
-  # The following adds the Cupertino Icons font to your application.
-  # Use with the CupertinoIcons class for iOS style icons.
-  cupertino_icons: ^1.0.8
+  # cupertino_icons 已移除：唯一的 Cupertino 用法是 CupertinoDatePicker 时间/日期滚轮，
+  # 不需要 CupertinoIcons 字体；字体不再打进 APK。
   flutter_riverpod: ^3.4.3
   shared_preferences: ^2.5.6
   flutter_secure_storage: ^11.2.0

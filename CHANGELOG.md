@@ -2,6 +2,15 @@
 
 格式：`版本 · 日期`，只记用户能感知的变化。
 
+## 1.7.46 · 2026-12-24
+
+- 安装包第 1 档低风险清理：移除全仓无引用的 `cupertino_icons`（CupertinoIcons 字体不再打进 APK）；
+  Gradle 打包排除 BouncyCastle 的 Picnic/LowMC 后量子参数资源（3 个文件，ADB 证书只用
+  X.509/RSA/ECDSA 路径，libadb 与 App 源码都不引用 PQC）；R8 仍关闭
+- 核实 JetBrainsMono 四个字重都有使用（w500、粗体、注释/强调斜体），保留；`gpt_markdown` 包内
+  重复的 Regular 需修改上游包，价值很小，本次不动
+- APK 体积预计从 37.4 MB 降到约 36.1 MB；新增测试与 CNB 构建验证
+
 ## 1.7.45 · 2026-12-24
 
 - 恢复「点进去已读」：轻触卡片打开阅读器时标为已读（按住不提前标读）；同时保留简报 /

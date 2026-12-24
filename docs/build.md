@@ -161,3 +161,29 @@ python3 tools/pocket/release.py --skip-cos      # 只发 GitHub Release
   需要查阅请用 `git log -- docs/build.md tools/pocket/publish_local.sh`。
 - `tools/build-apk.sh` 与 `tooling/build-apk.sh` 保留为拒绝入口：被误调用时立刻报错，
   不会开始编译。若看到文档/脚本里还有旧的本机构建命令，按本文改成 CNB 流程。
+
+## 7. APK 体积与低风险清理（2026-12-24）
+
+线上 1.7.45+82：37,401,274 B（arm64 单 ABI，R8 关闭）。解包后的大头：
+
+| 部分 | 压缩后 | 说明 |
+|---|---:|---|
+| `libapp.so` + `libflutter.so` | 18.85 MB | Dart AOT + Flutter 引擎，固定成本约一半 |
+| `classes*.dex`（3 个） | 9.35 MB | R8 关闭的 Java/Kotlin 代码 |
+| 其他 `.so`（Conscrypt 等） | 约 2.1 MB | 手机操控/ADB TLS 需要 |
+| 字体 / 资源 / 宠物 / 技能 / 着色器 | 约 5 MB | `app/assets` 原文件仅 4.1 MB |
+
+**已做的第 1 档清理（1.7.46+83）**：
+
+- `cupertino_icons`：全仓无 `CupertinoIcons` 引用；唯一 Cupertino 用法是 `CupertinoDatePicker`
+  时间/日期滚轮，不用图标字体。移出 `pubspec.yaml`，字体资产不再打包。
+- `org/bouncycastle/pqc/crypto/picnic/lowmcL{1,3,5}.bin.properties`：`AdbKeyStore` 只用 bcpkix
+  的 X.509/JCA 路径（RSA/ECDSA）；App 源码与 libadb jar 里没有 Picnic/LowMC 引用。用
+  `packaging.resources.excludes` 排除，免得把 PQC 参数表打进 APK。
+- 核实后保留：JetBrainsMono 四个字重分别用于正文/Medium/粗体/斜体；`gpt_markdown` 自带的
+  Regular 与 App 的重复（压缩后约 0.12 MB），要消除需改上游包，收益太小，不动。
+- R8 仍默认关闭；重开门槛见 §5，本次不碰。
+
+**不要为减体积动的东西**：宠物、鲸尾、技能包、着色器、LaTeX 字体都是用户可见能力，合计只有
+几 MB；Flutter 引擎也不能裁。下一步若还要压到 ~32 MB，只能走 `-Pminify` + 真机四条主路径回归。
+
