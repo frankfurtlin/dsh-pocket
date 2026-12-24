@@ -4994,8 +4994,7 @@ class L10nZh extends L10n {
   String get digestTierP1 => '重要';
 
   @override
-  String get digestPushSubtitle =>
-      '内容每小时更新；每天 08:15 / 18:15 的每日简报置顶，下面按日期显示全部消息、可筛选日期；只有点开或「今天看完了」才标已读；突发通知约每 30 分钟检查一次';
+  String get digestPushSubtitle => '内容每小时更新；默认当天消息，顶部每日简报可折叠；点日期立即切换，全部日期可看历史；只有点开或「今天看完了」才标已读；突发通知约每 30 分钟检查一次';
 
   @override
   String get digestError => '这次没拉到新内容，稍后再试；已有的还是能看。';
@@ -5132,6 +5131,12 @@ class L10nZh extends L10n {
 
   @override
   String get digestBriefNewBreaking => '最新突发';
+
+  @override
+  String get digestBriefExpand => '展开每日简报';
+
+  @override
+  String get digestBriefCollapse => '收起每日简报';
 
   @override
   String get digestBriefDone => '今天看完了';
@@ -7732,7 +7737,7 @@ class L10nZh extends L10n {
 
   @override
   String get helpDigestBody =>
-      '「消息」tab 顶部是最新一份每日简报（每天 08:15 / 18:15 从最近 24 小时里选 8 条）；下面按日期分组显示全部消息，顶部可按某一天筛选。只有点开卡片或按「今天看完了」才会标已读，加载、生成简报和归档都不会自动标已读；看完简报点「今天看完了」只清当前简报和它之后的新 P0，几秒内可撤销，不会动其它未读历史。点开卡片看完整摘要和全文提炼。总开关和订阅源都在 设置 → 兴趣推送；服务端每小时更新内容，App 大约每 30 分钟在后台检查一次，只有突发会弹通知，通知可能晚于生成时间。';
+      '「消息」tab 默认展示当天消息，最上面是可折叠的每日简报（每天 08:15 / 18:15 从最近 24 小时里选 8 条）；下面按日期分组显示当天全部消息。点日期可切换查看某一天，选完立即收起日期面板并查询那一天，不用再点确认；切日期时简报自动收起，点简报标题可随时展开/折叠；点「全部日期」看全部历史。只有点开卡片或按「今天看完了」才会标已读，加载、生成简报和归档都不会自动标已读；看完简报点「今天看完了」只清当前简报和它之后的新 P0，几秒内可撤销，不会动其它未读历史。点开卡片看完整摘要和全文提炼。总开关和订阅源都在 设置 → 兴趣推送；服务端每小时更新内容，App 大约每 30 分钟在后台检查一次，只有突发会弹通知，通知可能晚于生成时间。';
 
   @override
   String get helpPluginsTitle => '插件';
@@ -8199,7 +8204,7 @@ class L10nZh extends L10n {
   String get hubQuickPanelSwipe => '左滑打开';
 
   @override
-  String get hubQuickPanelSwipeHint => '在对话里从右向左滑。代码块、表格这些能横向滚动的内容不受影响。';
+  String get hubQuickPanelSwipeHint => '只在对话页从右向左滑；消息和设置页不会打开。代码块、表格这些能横向滚动的内容不受影响。';
 
   @override
   String get hubQuickPanelItems => '显示的入口';

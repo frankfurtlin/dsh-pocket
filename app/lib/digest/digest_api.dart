@@ -504,18 +504,26 @@ class DigestApi {
   static DateTime? _lastRead;
   static const _fresh = Duration(minutes: 10);
 
-  /// 最近一次成功的 `/timeline` 第一页。tab 切换会销毁页面；下次进来先用它
-  /// 铺第一屏，不能退回较旧的 digest.json 缓存再被新第一页换掉（会闪一下）。
-  static DigestTimelinePage? _lastTimeline;
+  /// 最近几次成功的 `/timeline` 第一页，按日期（`''` 是全部日期）分开。
+  /// tab 切换会销毁页面；下次进来先用同一日期的上一页铺第一屏，不能把别的
+  /// 日期的列表或较旧的 digest.json 当今天的内容先画出来。
+  static final Map<String, DigestTimelinePage> _timelineCache = {};
 
   /// 最近一次成功的 `summary.json`。和 timeline 一样，切回 tab 先用它铺第一屏。
   static DigestSummary? _lastSummary;
 
-  /// 给消息页的同步首屏：`null` 时再由 [load] 的旧摘要兜底。
-  static DigestTimelinePage? get cachedTimeline => _lastTimeline;
+  /// 给消息页的同步首屏：同一天有缓存才用；`null` 时再由 [load] 的旧摘要兜底。
+  static DigestTimelinePage? cachedTimelineFor(String? date) => _timelineCache[date ?? ''];
 
-  static void rememberTimeline(DigestTimelinePage page) {
-    _lastTimeline = page;
+  /// 兼容旧调用：不带日期的那一页。
+  static DigestTimelinePage? get cachedTimeline => cachedTimelineFor(null);
+
+  static void rememberTimeline(DigestTimelinePage page, {String? date}) {
+    final key = date ?? '';
+    _timelineCache[key] = page;
+    while (_timelineCache.length > 4) {
+      _timelineCache.remove(_timelineCache.keys.first);
+    }
   }
 
   static DigestSummary? get cachedSummary => _lastSummary;
@@ -638,7 +646,7 @@ class DigestApi {
   static void forgetCached() {
     _last = null;
     _lastRead = null;
-    _lastTimeline = null;
+    _timelineCache.clear();
     _lastSummary = null;
   }
 

@@ -98,7 +98,7 @@ HomeShell = [ChatScreen] + [SessionsDrawer 左] + [QuickPanel 右] + [SystemEntr
 1. `lib/main.dart`：帧探针 → 载入语言与启动画面 → 注册许可与深链 → `runApp(ProviderScope(DshApp))`。唯一的 `ProviderScope` 在这里（全仓不锁定屏幕方向，平板由自适应布局处理）。
 2. `lib/app.dart`：唯一 MaterialApp；主题/语言/动效/启动层；主题按 accent/语言/blur/instant/fluid 缓存重建（`_themesFor` 的缓存键要同步扩）。
 3. `lib/ui/shell/root_gate.dart`：落地页判定（`initialOnboardingStep()` 是单一判据）：引导 / 首页 / Web 兜底；负责自动起引擎与诊断发布。
-4. `lib/ui/shell/home_shell.dart` + `sessions_drawer.dart` + `quick_panel.dart` + `adaptive/`：原生外壳（聊天 + 左抽屉 + 右快捷面板 + ≥840dp 自适应）。
+4. `lib/ui/shell/home_shell.dart` + `sessions_drawer.dart` + `quick_panel.dart` + `adaptive/`：原生外壳（聊天 + 左抽屉 + 右快捷面板 + ≥840dp 自适应）；右快捷面板只在对话 tab 可左滑打开，消息和设置页不响应。
 5. 二级页统一用 `ui/shell/page_frame.dart` 的 `AppPage`（浮动返回/大标题/滚动淡出）。
 
 ### 2.2 ui/ 目录（40 个子目录，按职责分组）
@@ -147,7 +147,7 @@ HomeShell = [ChatScreen] + [SessionsDrawer 左] + [QuickPanel 右] + [SystemEntr
 - `ChatScreen.build` 只 watch 一个 `select` 元组；全量 `ChatState` 只在 `ChatList.build` 里 watch。
 - 行缓存 `ChatRowsCache` 依赖 item identity、「仅 draft 变化时不清 `_built`」、以及 `deriveRows` 的键比对；
   改行模型要跑 `app/test/chat/chat_rows_test.dart`、`chat_rows_cache_test.dart`、`stream_geometry_test.dart`。
-- 抽屉/快捷面板共用一组 AnimationController，抽屉移动时聊天不得重建。
+- 抽屉/快捷面板共用一组 AnimationController，抽屉移动时聊天不得重建；快捷面板只在对话 tab 启用（消息/设置页左滑不拉出）。
 
 ### 2.4 其余业务目录（app/lib）
 

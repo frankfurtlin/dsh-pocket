@@ -99,8 +99,7 @@ HomeTab _tab(WidgetTester tester) =>
     ProviderScope.containerOf(tester.element(find.byType(HomeShell))).read(homeTabProvider);
 
 /// The tab's own semantic node: one button, its name, selected or not.
-SemanticsNode _tabNode(WidgetTester tester, HomeTab tab) =>
-    tester.getSemantics(find.byKey(HomeTabBar.keyFor(tab)));
+SemanticsNode _tabNode(WidgetTester tester, HomeTab tab) => tester.getSemantics(find.byKey(HomeTabBar.keyFor(tab)));
 
 /// The chat stand-in: its text sits on the column's bottom edge.
 class _ChatStub extends StatelessWidget {
@@ -178,13 +177,37 @@ void main() {
       final node = _tabNode(tester, tab);
       expect(node.label, label, reason: '${tab.name} is announced by name');
       expect(node.flagsCollection.isButton, isTrue);
-      expect(
-        node.flagsCollection.isSelected == Tristate.isTrue,
-        tab == HomeTab.chats,
-        reason: '${tab.name} selection',
-      );
+      expect(node.flagsCollection.isSelected == Tristate.isTrue, tab == HomeTab.chats, reason: '${tab.name} selection');
     }
     semantics.dispose();
+  });
+
+  testWidgets('左滑快捷侧栏只属于对话页，消息和设置页不响应', (tester) async {
+    await _pumpShell(tester);
+    const swipe = Offset(-260, 0);
+
+    await tester.dragFrom(const Offset(300, 300), swipe);
+    await tester.pumpAndSettle();
+    expect(find.text(_zh.shellQuickPanel), findsOneWidget);
+
+    // 点遮罩收起后切到消息页：同样的左滑不该再拉出侧栏。
+    await tester.tapAt(const Offset(20, 300));
+    await tester.pumpAndSettle();
+    expect(find.text(_zh.shellQuickPanel), findsNothing);
+
+    await tester.tap(find.byKey(HomeTabBar.keyFor(HomeTab.messages)));
+    await tester.pumpAndSettle();
+    await tester.dragFrom(const Offset(300, 300), swipe);
+    await tester.pumpAndSettle();
+    expect(find.text(_zh.shellQuickPanel), findsNothing);
+    expect(_tab(tester), HomeTab.messages);
+
+    await tester.tap(find.byKey(HomeTabBar.keyFor(HomeTab.settings)));
+    await tester.pumpAndSettle();
+    await tester.dragFrom(const Offset(300, 300), swipe);
+    await tester.pumpAndSettle();
+    expect(find.text(_zh.shellQuickPanel), findsNothing);
+    expect(_tab(tester), HomeTab.settings);
   });
 
   testWidgets('消息 shows 兴趣推送 as a root page, and 对话 comes back', (tester) async {
@@ -265,9 +288,9 @@ void main() {
   testWidgets('back on another tab comes before the drawer left open over it', (tester) async {
     await _pumpShell(tester, drawerOpen: true);
     // A tab other than 对话 with something pulled over it (a deep link would).
-    ProviderScope.containerOf(tester.element(find.byType(HomeShell))).read(homeTabProvider.notifier).select(
-      HomeTab.settings,
-    );
+    ProviderScope.containerOf(tester.element(find.byType(HomeShell)))
+        .read(homeTabProvider.notifier)
+        .select(HomeTab.settings);
     await tester.pumpAndSettle();
     expect(_tab(tester), HomeTab.settings);
     expect(find.byType(SettingsScreen), findsOneWidget);

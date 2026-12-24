@@ -3199,11 +3199,259 @@ def _charset_of(content_type: str, head: bytes) -> str:
     return 'utf-8'
 
 
+_X_STATUS_RE = re.compile(
+    r'^https?://(?:www\.|mobile\.)?(?:x\.com|twitter\.com)/(?:i/web|[^/]+)/status/(\d+)', re.I)
+_ZHIHU_QUESTION_RE = re.compile(
+    r'^https?://(?:www\.|m\.|api\.)?zhihu\.com/(?:question|questions)/(\d+)', re.I)
+_ZHIHU_DAILY_RE = re.compile(r'^https?://(?:daily\.|d\.)?zhihu\.com/story/(\d+)', re.I)
+_X_CACHE: dict[str, tuple[float, dict | None]] = {}
+_ZHIHU_HOT_CACHE: tuple[float, dict[str, dict]] | None = None
+_X_CACHE_TTL = 300
+
+
+def _x_clean(text: str) -> str:
+    text = html.unescape(str(text or ''))
+    return re.sub(r'\n{3,}', '\n\n', text).strip()
+
+
+def _x_media_text(tweet: dict) -> str:
+    media = tweet.get('media')
+    entries = media.get('all') if isinstance(media, dict) else None
+    if not isinstance(entries, list):
+        return ''
+    out: list[str] = []
+    for entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        alt = _x_clean(entry.get('altText') or entry.get('alt_text') or entry.get('description') or '')
+        kind = str(entry.get('type') or 'media')
+        if alt:
+            out.append(f'{kind}：{alt}')
+        elif kind == 'photo':
+            out.append('配图 1 张')
+        elif kind in ('video', 'gif'):
+            out.append('视频')
+    return '；'.join(dict.fromkeys(out))
+
+
+def _format_x_tweet(tweet: dict, *, nested: bool = False, seen: set[str] | None = None) -> str:
+    seen = seen or set()
+    author = tweet.get('author') if isinstance(tweet.get('author'), dict) else {}
+    name = _x_clean(author.get('name') or author.get('user_name') or '')
+    handle = _x_clean(author.get('screen_name') or author.get('user_screen_name') or '')
+    lines: list[str] = []
+    who = f'{name} (@{handle})' if name and handle else (f'@{handle}' if handle else name)
+    if who:
+        lines.append(('引用帖子：' if nested else 'X 帖子：') + who)
+    created = _x_clean(tweet.get('created_at') or tweet.get('date') or '')
+    if created:
+        lines.append(f'发布时间：{created}')
+    text = _x_clean(tweet.get('text') or tweet.get('raw_text') or '')
+    article = tweet.get('article')
+    if isinstance(article, dict):
+        title = _x_clean(article.get('title') or '')
+        body = _x_clean(article.get('content') or article.get('preview_text') or article.get('text') or '')
+        if title:
+            lines.append(f'长文标题：{title}')
+        if body:
+            lines.append(f'正文：\n{body}')
+    if text:
+        lines.append(f'正文：\n{text}')
+    media_text = _x_media_text(tweet)
+    if media_text:
+        lines.append(f'媒体：{media_text}')
+    counts = []
+    for label, key in (('赞', 'likes'), ('转发', 'retweets'), ('评论', 'replies'), ('浏览', 'views')):
+        value = tweet.get(key)
+        if value not in (None, '', 'None'):
+            counts.append(f'{label} {value}')
+    if counts:
+        lines.append('互动：' + '，'.join(counts))
+    quote = tweet.get('quote')
+    if isinstance(quote, dict):
+        quote_url = str(quote.get('url') or '')
+        quote_text = _x_clean(quote.get('text') or '')
+        if quote_text and _X_STATUS_RE.match(quote_text):
+            quote_url = quote_text
+        if quote_url:
+            quote_id = _X_STATUS_RE.match(quote_url)
+            if quote_id and quote_id.group(1) not in seen and not quote.get('author'):
+                fetched = _x_tweet(quote_id.group(1))
+                if fetched:
+                    quote = fetched
+        quote_id = str(quote.get('id') or '')
+        if quote_id and quote_id in seen:
+            quote = None
+        if isinstance(quote, dict) and quote:
+            if quote_id:
+                seen.add(quote_id)
+            lines.append(_format_x_tweet(quote, nested=True, seen=seen))
+    return '\n'.join(part for part in lines if part).strip()
+
+
+def _x_tweet(status_id: str, timeout: int = DETAIL_DEFAULTS['fetch_timeout']) -> dict | None:
+    now_ts = time.time()
+    cached = _X_CACHE.get(status_id)
+    if cached is not None and now_ts - cached[0] < _X_CACHE_TTL:
+        return cached[1]
+    tweet = None
+    raw = fetch(f'https://api.fxtwitter.com/status/{status_id}', timeout=timeout)
+    if raw:
+        try:
+            data = json.loads(raw)
+            value = data.get('tweet') if isinstance(data, dict) else None
+            if isinstance(value, dict) and (value.get('text') or value.get('raw_text')):
+                tweet = value
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            pass
+    if tweet is None:
+        raw = fetch(f'https://api.vxtwitter.com/status/{status_id}', timeout=timeout)
+        if raw:
+            try:
+                value = json.loads(raw)
+            except (json.JSONDecodeError, UnicodeDecodeError):
+                value = None
+            if isinstance(value, dict) and (value.get('text') or value.get('raw_text')):
+                tweet = {
+                    'id': status_id,
+                    'text': value.get('text') or '',
+                    'author': {
+                        'name': value.get('user_name') or '',
+                        'screen_name': value.get('user_screen_name') or '',
+                    },
+                    'created_at': value.get('date') or '',
+                    'likes': value.get('likes'),
+                    'retweets': value.get('retweets') or value.get('reposts'),
+                    'replies': value.get('replies'),
+                    'quote': value.get('quote'),
+                    'media': value.get('media'),
+                }
+    if tweet is not None:
+        _X_CACHE[status_id] = (now_ts, tweet)
+    return tweet
+
+
+def _fetch_x_status_text(status_id: str, timeout: int) -> str | None:
+    tweet = _x_tweet(status_id, timeout=timeout)
+    if not tweet:
+        return None
+    seen = {status_id}
+    parents: list[dict] = []
+    handle = str(((tweet.get('author') or {}).get('screen_name')) or '')
+    current = tweet
+    for _ in range(2):
+        parent_id = str(current.get('replying_to_status') or '')
+        if not parent_id or parent_id in seen:
+            break
+        parent = _x_tweet(parent_id, timeout=timeout)
+        if not parent:
+            break
+        parent_handle = str(((parent.get('author') or {}).get('screen_name')) or '')
+        if handle and parent_handle and parent_handle.lower() != handle.lower():
+            break
+        seen.add(parent_id)
+        parents.append(parent)
+        current = parent
+    parts = [_format_x_tweet(item, seen=set(seen)) for item in reversed(parents)]
+    parts.append(_format_x_tweet(tweet, seen=seen))
+    return '\n\n'.join(part for part in parts if part).strip() or None
+
+
+def _zhihu_hot_items(timeout: int) -> dict[str, dict]:
+    global _ZHIHU_HOT_CACHE
+    if _ZHIHU_HOT_CACHE is not None and time.time() - _ZHIHU_HOT_CACHE[0] < _X_CACHE_TTL:
+        return _ZHIHU_HOT_CACHE[1]
+    raw = fetch('https://api.zhihu.com/topstory/hot-lists/total?limit=50', timeout=timeout)
+    out: dict[str, dict] = {}
+    if raw:
+        try:
+            data = json.loads(raw)
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            data = None
+        entries = data.get('data') if isinstance(data, dict) else None
+        if isinstance(entries, list):
+            for entry in entries:
+                if not isinstance(entry, dict):
+                    continue
+                target = entry.get('target') if isinstance(entry.get('target'), dict) else {}
+                url = str(target.get('url') or '')
+                match = _ZHIHU_QUESTION_RE.match(url)
+                if not match:
+                    continue
+                out[match.group(1)] = {
+                    'title': _x_clean(target.get('title') or ''),
+                    'excerpt': _x_clean(target.get('excerpt') or ''),
+                    'answer_count': target.get('answer_count'),
+                    'heat': _x_clean(entry.get('detail_text') or ''),
+                    'url': url,
+                }
+    _ZHIHU_HOT_CACHE = (time.time(), out)
+    return out
+
+
+def _fetch_zhihu_question_text(question_id: str, timeout: int) -> str | None:
+    item = _zhihu_hot_items(timeout).get(question_id)
+    if not item:
+        return None
+    lines: list[str] = []
+    if item.get('title'):
+        lines.append(f"知乎问题：{item['title']}")
+    if item.get('excerpt'):
+        lines.append(f"问题说明：\n{item['excerpt']}")
+    if item.get('answer_count') not in (None, ''):
+        lines.append(f"回答数：{item['answer_count']} 个回答")
+    if item.get('heat'):
+        lines.append(f"热度：{item['heat']}")
+    if not lines:
+        return None
+    return '\n\n'.join(lines)
+
+
+def _fetch_zhihu_daily_text(story_id: str, timeout: int) -> str | None:
+    raw = fetch(f'https://news-at.zhihu.com/api/4/news/{story_id}', timeout=timeout)
+    if not raw:
+        return None
+    try:
+        data = json.loads(raw)
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        return None
+    if not isinstance(data, dict):
+        return None
+    title = _x_clean(data.get('title') or '')
+    parser = _ArticleParser()
+    try:
+        parser.feed(str(data.get('body') or ''))
+        parser.close()
+    except Exception:                                  # noqa: BLE001 - 坏 HTML 当抓取失败
+        return None
+    body = parser.text()
+    if len(body) < 40 and not title:
+        return None
+    lines = [part for part in (f'知乎日报：{title}' if title else '', body) if part]
+    return '\n\n'.join(lines) or None
+
+
+def _resolve_rich_link(url: str, timeout: int) -> tuple[bool, str | None]:
+    """识别能直连公开接口的链接；返回 (是否已识别, 正文)。"""
+    match = _X_STATUS_RE.match(url)
+    if match:
+        return True, _fetch_x_status_text(match.group(1), timeout)
+    match = _ZHIHU_QUESTION_RE.match(url)
+    if match:
+        return True, _fetch_zhihu_question_text(match.group(1), timeout)
+    match = _ZHIHU_DAILY_RE.match(url)
+    if match:
+        return True, _fetch_zhihu_daily_text(match.group(1), timeout)
+    return False, None
+
+
 def fetch_article(url: str, max_chars: int = DETAIL_DEFAULTS['max_chars'],
                   timeout: int = DETAIL_DEFAULTS['fetch_timeout']) -> str | None:
     """抓一篇原文并转成纯文本；任何失败（网络/状态码/空壳页）都静默返回 None。
 
     20000 字上限、6 秒超时、正常 UA；只读 800KB，避免把一个视频站整页拖下来。
+    X/Twitter 与知乎链接先走公开解析接口：X 帖子（含同作者串推、引用帖）和
+    知乎热榜问题说明 / 知乎日报全文，避免只拿到壳页或一个 URL。
     """
     if not isinstance(url, str):
         return None
@@ -3213,6 +3461,11 @@ def fetch_article(url: str, max_chars: int = DETAIL_DEFAULTS['max_chars'],
         target = 'https://' + target[7:]
     if not target.lower().startswith('https://'):
         return None
+    handled, resolved = _resolve_rich_link(target, timeout)
+    if handled:
+        if not resolved:
+            return None
+        return resolved[:max(1, int(max_chars))].rstrip()
     request = urllib.request.Request(target, headers={
         'User-Agent': UA,
         'Accept': 'text/html,application/xhtml+xml,text/plain;q=0.8,*/*;q=0.5',
@@ -4073,7 +4326,7 @@ def generate_summaries(items: list[dict], cfg: dict | None = None, client: Summa
                                      timeout=dspec['fetch_timeout'])
                 if body:
                     stats['fetch_ok'] += 1
-        basis = 'fullText' if body else 'summary'
+        basis = 'fullText' if body and len(body) >= DETAIL_MIN_BODY else 'summary'
         key = summary_cache_key(title, text, spec['prompt_version'], body or '')
         cached = cache.get(key)
         if isinstance(cached, dict):

@@ -57,7 +57,7 @@ Widget _app() => MaterialApp(
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('消息页：首屏是每日简报，下面按日期铺全部消息并能滑到底', (tester) async {
+  testWidgets('消息页：首屏默认当天、简报可折，切全部日期后能滑到底', (tester) async {
     final zh = lookupL10n(AppLocale.zhCN);
     DigestApi.native = false; // 不依赖 Kotlin 侧的通道
     DigestApi.feedUrl = digestDefaultUrl; // 线上真实 feed
@@ -69,9 +69,18 @@ void main() {
     //    那不是这条冒烟要测的默认体验，所以这里等到简报标题出现。
     await pumpUntil(tester, find.byKey(const ValueKey('digest-brief-title')), timeout: const Duration(seconds: 90));
     expect(find.byType(DigestTile), findsWidgets);
+    expect(find.byKey(const ValueKey('digest-brief-toggle')), findsOneWidget);
+    expect(find.text(zh.digestAllMessages), findsOneWidget);
 
-    // 2. 简报下面直接是全部消息；一路往下滑：历史批次被接上，最后停在
-    //    「已经是全部历史了」。
+    // 2. 默认只查当天；点「全部日期」后简报收起，下面按日期铺全部消息。
+    final allDates = find.byKey(const ValueKey('digest-date-clear'));
+    if (allDates.evaluate().isNotEmpty) {
+      await tester.tap(allDates);
+      await tester.pump(const Duration(milliseconds: 600));
+    }
+    expect(find.byKey(const ValueKey('digest-brief-toggle')), findsOneWidget);
+
+    // 一路往下滑：历史批次被接上，最后停在「已经是全部历史了」。
     //
     // 真机上的「滑一下」是抛物线：fling 之后只 pump 一小段时间让惯性继续走；
     // 每批历史的取回是真实网络（约 0.1-1s）。中途某批失败时页面给的是重试行，

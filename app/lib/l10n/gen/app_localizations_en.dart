@@ -5333,7 +5333,7 @@ class L10nEn extends L10n {
 
   @override
   String get digestPushSubtitle =>
-      'Content updates hourly; the 08:15 and 18:15 daily brief is pinned on top with every message below by date and filterable by day; only opening an item or Done for today marks it read; breaking alerts are checked about every 30 minutes';
+      'Content updates hourly; today\'s messages by default, with a collapsible daily brief on top; tap a date to switch immediately, or choose All dates for history; only opening an item or Done for today marks it read; breaking alerts are checked about every 30 minutes';
 
   @override
   String get digestError => 'Couldn\'t fetch new items this time; what\'s cached is still here.';
@@ -5474,6 +5474,12 @@ class L10nEn extends L10n {
 
   @override
   String get digestBriefNewBreaking => 'New breaking';
+
+  @override
+  String get digestBriefExpand => 'Show daily brief';
+
+  @override
+  String get digestBriefCollapse => 'Hide daily brief';
 
   @override
   String get digestBriefDone => 'Done for today';
@@ -8192,7 +8198,7 @@ class L10nEn extends L10n {
 
   @override
   String get helpDigestBody =>
-      'The Messages tab pins the latest daily brief on top (top 8 from the last 24 hours, generated at 08:15 and 18:15); below it every message is grouped by date, and the control at the top can narrow the list to one day. Only opening a card or tapping Done for today marks an item read; loading, generating a brief or archiving never marks history read. Tap Done for today to clear only the current brief and any later P0 items; Undo is available for a few seconds and other unread history is left alone. Tap a card for the full summary and AI details. The switch and sources live under Settings → Interest push; content updates hourly. The app checks in the background roughly every 30 minutes; only breaking items raise notifications, and notifications may arrive after generation.';
+      'The Messages tab shows today\'s messages by default. On top is a collapsible daily brief (top 8 from the last 24 hours, generated at 08:15 and 18:15); below it the day\'s messages are grouped by date. Tap the date to switch to another day: the calendar closes immediately and loads that day with no confirmation click. Switching dates collapses the brief automatically; tap the brief title to expand or collapse it at any time. Choose All dates to browse all history. Only opening a card or tapping Done for today marks an item read; loading, generating a brief or archiving never marks history read. Tap Done for today to clear only the current brief and any later P0 items; Undo is available for a few seconds and other unread history is left alone. Tap a card for the full summary and AI details. The switch and sources live under Settings → Interest push; content updates hourly. The app checks in the background roughly every 30 minutes; only breaking items raise notifications, and notifications may arrive after generation.';
 
   @override
   String get helpPluginsTitle => 'Plugins';
@@ -8700,7 +8706,7 @@ class L10nEn extends L10n {
 
   @override
   String get hubQuickPanelSwipeHint =>
-      'Swipe right to left over the chat. Code blocks, tables and other content that scrolls sideways aren’t affected.';
+      'Only over the chat, swiping right to left; it does not open on Messages or Settings. Code blocks, tables and other content that scrolls sideways aren’t affected.';
 
   @override
   String get hubQuickPanelItems => 'What it lists';

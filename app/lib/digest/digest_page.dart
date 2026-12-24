@@ -13,11 +13,14 @@ import 'digest_reader_page.dart';
 import 'digest_search_page.dart';
 import 'digest_tile.dart';
 
-/// 「消息」tab：顶部是每日简报（服务端 top 8）和它之后的新 P0；下面始终按
-/// 日期分组铺全部消息，可按日期筛选。加载、生成简报、归档都不会自动标已读，
-/// 只有点开或「今天看完了」才会；没有简报时只剩按日期分组的时间线。
+/// 「消息」tab：默认展示当天消息。最上面是可折叠的每日简报（服务端 top 8）和
+/// 它之后的新 P0；下面按日期显示该日全部消息。可切到某一天或全部日期。
+/// 加载、生成简报、归档都不会自动标已读，只有点开或「今天看完了」才会。
 class DigestPage extends StatefulWidget {
-  const DigestPage({super.key});
+  const DigestPage({super.key, this.now});
+
+  /// 测试/基线用：把「今天」固定下来（null 用设备当前时间）。
+  final DateTime? now;
 
   @override
   State<DigestPage> createState() => _DigestPageState();
@@ -33,7 +36,7 @@ class _DigestPageState extends State<DigestPage> {
   /// The currently listed messages (all dates, or the selected day).
   final List<DigestItem> _items = [];
 
-  /// The unfiltered first page used for the briefing's "new P0" band.
+  /// First page used for the briefing's "new P0" band.
   final List<DigestItem> _latestItems = [];
   final Set<String> _seen = {};
   final Set<String> _read = {};
@@ -43,7 +46,10 @@ class _DigestPageState extends State<DigestPage> {
   String? _doneSummary;
   DateTime? _through;
   int _doneToken = 0;
+
+  /// 默认选中的当天；null 是「全部日期」。切日期时自动收起简报。
   DateTime? _dateFilter;
+  bool _briefExpanded = true;
 
   String? _nextCursor;
   bool _hasMore = true;
@@ -55,9 +61,25 @@ class _DigestPageState extends State<DigestPage> {
   int _timelineEpoch = 0;
   AppLifecycleListener? _lifecycle;
 
+  DateTime get _today {
+    final now = widget.now ?? DateTime.now();
+    return DateTime(now.year, now.month, now.day);
+  }
+
+  String _dateKey(DateTime date) =>
+      '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-'
+      '${date.day.toString().padLeft(2, '0')}';
+
+  /// Feed-day key (Asia/Shanghai) used by the server; the app's local day is
+  /// what gets sent explicitly, so it is exactly the page's selected day.
+  String get _todayQuery => _dateKey(_today);
+
+  bool get _onlyTodayOrAll => _dateFilter == null || _dateFilter == _today;
+
   @override
   void initState() {
     super.initState();
+    _dateFilter = _today;
     _scroll.addListener(_onScroll);
     _lifecycle = AppLifecycleListener(
       onResume: () {
@@ -70,10 +92,10 @@ class _DigestPageState extends State<DigestPage> {
       _summary = summary;
       unawaited(DigestApi.markSummarySeen(summary.id));
     }
-    final cached = DigestApi.cachedTimeline;
+    final cached = DigestApi.cachedTimelineFor(_dateQuery);
     if (cached != null) {
       _items.addAll(cached.items);
-      _latestItems.addAll(cached.items);
+      if (_onlyTodayOrAll) _latestItems.addAll(cached.items);
       _seen.addAll(cached.items.map((item) => item.id));
       _nextCursor = cached.nextCursor;
       _hasMore = cached.hasMore;
@@ -130,7 +152,7 @@ class _DigestPageState extends State<DigestPage> {
       _fetchFirstPage(epoch: epoch, date: _dateQuery, clear: false, silent: _items.isNotEmpty),
     ]);
     if (!mounted || epoch != _timelineEpoch) return;
-    if (_summary == null && _items.isEmpty && _dateFilter == null) {
+    if (_summary == null && _items.isEmpty) {
       await _loadSnapshotFallback();
       if (!mounted || epoch != _timelineEpoch) return;
     }
@@ -143,17 +165,22 @@ class _DigestPageState extends State<DigestPage> {
     try {
       final snapshot = await DigestApi.load();
       if (!mounted || _items.isNotEmpty) return;
+      _snapshotAt = snapshot.generatedAt;
+      final date = _dateFilter;
+      final items = date == null ? snapshot.items : snapshot.items.where((item) => _onDay(item, date)).toList();
+      if (items.isEmpty) return;
       setState(() {
         _items
           ..clear()
-          ..addAll(snapshot.items);
-        _latestItems
-          ..clear()
-          ..addAll(snapshot.items);
+          ..addAll(items);
+        if (_onlyTodayOrAll) {
+          _latestItems
+            ..clear()
+            ..addAll(items);
+        }
         _seen
           ..clear()
-          ..addAll(snapshot.items.map((item) => item.id));
-        _snapshotAt = snapshot.generatedAt;
+          ..addAll(items.map((item) => item.id));
         _nextCursor = null;
         _hasMore = false;
         _error = null;
@@ -161,6 +188,12 @@ class _DigestPageState extends State<DigestPage> {
     } catch (_) {
       // 摘要和时间线都拿不到时才退到这里；连缓存也没有就保留错误页。
     }
+  }
+
+  bool _onDay(DigestItem item, DateTime date) {
+    final raw = item.feedAt.isNotEmpty ? item.feedAt : (_snapshotAt.isNotEmpty ? _snapshotAt : item.publishedAt);
+    final at = DateTime.tryParse(raw)?.toLocal();
+    return at != null && at.year == date.year && at.month == date.month && at.day == date.day;
   }
 
   Future<void> _refreshAll() async {
@@ -171,7 +204,7 @@ class _DigestPageState extends State<DigestPage> {
     try {
       await Future.wait([_loadSummary(), _fetchFirstPage(epoch: epoch, date: date, clear: false, silent: true)]);
       if (!mounted || epoch != _timelineEpoch) return;
-      if (_summary == null && _items.isEmpty && date == null) {
+      if (_summary == null && _items.isEmpty) {
         await _loadSnapshotFallback();
       }
     } finally {
@@ -221,7 +254,7 @@ class _DigestPageState extends State<DigestPage> {
     try {
       final page = await DigestApi.timeline(limit: _pageSize, date: date);
       if (!mounted || epoch != _timelineEpoch) return;
-      if (date == null) DigestApi.rememberTimeline(page);
+      DigestApi.rememberTimeline(page, date: date);
       setState(() {
         _items
           ..clear()
@@ -234,7 +267,7 @@ class _DigestPageState extends State<DigestPage> {
         _error = null;
         _moreError = null;
         _loading = false;
-        if (date == null) {
+        if (date == null || date == _todayQuery) {
           _latestItems
             ..clear()
             ..addAll(page.items);
@@ -268,7 +301,7 @@ class _DigestPageState extends State<DigestPage> {
         }
         _nextCursor = page.nextCursor;
         _hasMore = page.hasMore;
-        if (date == null) {
+        if (date == null || date == _todayQuery) {
           _latestItems
             ..clear()
             ..addAll(_items);
@@ -307,10 +340,12 @@ class _DigestPageState extends State<DigestPage> {
   }
 
   Future<void> _setDateFilter(DateTime? date) async {
-    if (date == _dateFilter) return;
+    final target = date == null ? null : DateTime(date.year, date.month, date.day);
+    if (target == _dateFilter) return;
     final epoch = ++_timelineEpoch;
     setState(() {
-      _dateFilter = date;
+      _dateFilter = target;
+      _briefExpanded = false;
       _loading = true;
       _loadingMore = false;
     });
@@ -318,19 +353,35 @@ class _DigestPageState extends State<DigestPage> {
   }
 
   Future<void> _pickDate() async {
-    final l10n = context.l10n;
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
+    final today = _today;
     final initial = _dateFilter ?? today;
-    final picked = await showDatePicker(
+    final picked = await showDialog<DateTime>(
       context: context,
-      initialDate: initial,
-      firstDate: DateTime(2024, 1, 1),
-      lastDate: today,
-      helpText: l10n.digestPickDate,
+      builder: (dialogContext) {
+        var closed = false;
+        return Dialog(
+          child: SafeArea(
+            child: SizedBox(
+              width: 330,
+              height: 500,
+              child: CalendarDatePicker(
+                initialDate: initial,
+                firstDate: DateTime(2024, 1, 1),
+                lastDate: today,
+                onDateChanged: (date) {
+                  if (closed) return;
+                  closed = true;
+                  // 点日期即查询并收起；不再等「确定」。
+                  Navigator.of(dialogContext).pop(DateTime(date.year, date.month, date.day));
+                },
+              ),
+            ),
+          ),
+        );
+      },
     );
     if (picked == null || !mounted) return;
-    await _setDateFilter(DateTime(picked.year, picked.month, picked.day));
+    await _setDateFilter(picked);
   }
 
   bool _isRead(DigestItem item) {
@@ -350,6 +401,8 @@ class _DigestPageState extends State<DigestPage> {
   List<DigestItem> get _breaking {
     final summary = _summary;
     if (summary == null) return const [];
+    // 看历史日期时，今天的突发不属于这一天；也不该抢在消息前面。
+    if (!_onlyTodayOrAll) return const [];
     final summaryIds = _summaryIds;
     final summaryAt = DateTime.tryParse(summary.at);
     return [
@@ -479,8 +532,7 @@ class _DigestPageState extends State<DigestPage> {
   String _dayLabel(BuildContext context, DateTime? date) {
     if (date == null) return context.l10n.digestUnknownDate;
     final localizations = MaterialLocalizations.of(context);
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
+    final today = _today;
     final day = DateTime(date.year, date.month, date.day);
     final diff = today.difference(day).inDays;
     final short = localizations.formatShortMonthDay(date);
@@ -503,19 +555,21 @@ class _DigestPageState extends State<DigestPage> {
     final summary = _summary;
     final rows = <_FeedRow>[const _DateFilterRow()];
     if (summary != null) {
-      final breaking = _breaking;
-      if (breaking.isNotEmpty) {
-        rows.add(const _SectionRow(_Section.breaking));
-        for (final item in breaking) {
-          rows.add(_ItemRow(item, 'P0', read: false));
+      rows.add(_BriefHeaderRow(expanded: _briefExpanded));
+      if (_briefExpanded) {
+        final breaking = _breaking;
+        if (breaking.isNotEmpty) {
+          rows.add(const _SectionRow(_Section.breaking));
+          for (final item in breaking) {
+            rows.add(_ItemRow(item, 'P0', read: false));
+          }
         }
+        final tags = _tagsFor(summary.items);
+        for (final item in summary.items) {
+          rows.add(_ItemRow(item, tags[item.id], read: _isRead(item)));
+        }
+        if (_hasUnreadToday) rows.add(const _ActionRow(_BriefAction.done));
       }
-      rows.add(const _BriefHeaderRow());
-      final tags = _tagsFor(summary.items);
-      for (final item in summary.items) {
-        rows.add(_ItemRow(item, tags[item.id], read: _isRead(item)));
-      }
-      if (_hasUnreadToday) rows.add(const _ActionRow(_BriefAction.done));
     }
     rows.add(const _SectionRow(_Section.allMessages));
 
@@ -566,7 +620,7 @@ class _DigestPageState extends State<DigestPage> {
               itemBuilder: (context, index) {
                 final row = rows[index];
                 if (row is _DateFilterRow) return _dateBar(context);
-                if (row is _BriefHeaderRow) return _briefHeader(context);
+                if (row is _BriefHeaderRow) return _briefHeader(context, row.expanded);
                 if (row is _SectionRow) return _sectionHeader(context, row.section);
                 if (row is _ActionRow) return _actionRow(context, row.action);
                 if (row is _StatusRow) return _statusRow(context, row.status);
@@ -605,7 +659,7 @@ class _DigestPageState extends State<DigestPage> {
   Widget _dateBar(BuildContext context) {
     final l10n = context.l10n;
     final selected = _dateFilter;
-    final label = selected == null ? l10n.digestPickDate : MaterialLocalizations.of(context).formatMediumDate(selected);
+    final label = selected == null ? l10n.digestAllDates : MaterialLocalizations.of(context).formatMediumDate(selected);
     return Padding(
       padding: const EdgeInsets.only(top: 2, bottom: 6),
       child: Wrap(
@@ -630,7 +684,7 @@ class _DigestPageState extends State<DigestPage> {
     );
   }
 
-  Widget _briefHeader(BuildContext context) {
+  Widget _briefHeader(BuildContext context, bool expanded) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final summary = _summary;
@@ -638,22 +692,53 @@ class _DigestPageState extends State<DigestPage> {
     final at = summary.localTime;
     final when = at == null ? '' : '${MaterialLocalizations.of(context).formatShortMonthDay(at)} ${_hhmm(at)}';
     final count = l10n.digestBriefItems(summary.items.length);
+    final toggleLabel = expanded ? l10n.digestBriefCollapse : l10n.digestBriefExpand;
     return Padding(
-      padding: const EdgeInsets.only(top: 6, bottom: 2),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            l10n.digestBriefTitle,
-            key: const ValueKey('digest-brief-title'),
-            style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600),
+      padding: const EdgeInsets.only(top: 2, bottom: 2),
+      child: Semantics(
+        button: true,
+        expanded: expanded,
+        label: toggleLabel,
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            key: const ValueKey('digest-brief-toggle'),
+            borderRadius: BorderRadius.circular(AppShape.md),
+            onTap: () => setState(() => _briefExpanded = !_briefExpanded),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          l10n.digestBriefTitle,
+                          key: const ValueKey('digest-brief-title'),
+                          style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          when.isEmpty ? count : '$when · $count',
+                          style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Tooltip(
+                    message: toggleLabel,
+                    child: AnimatedRotation(
+                      turns: expanded ? 0.5 : 0,
+                      duration: AppMotion.quick,
+                      child: Icon(AppIcons.expand, size: 22, color: theme.colorScheme.onSurfaceVariant),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
-          const SizedBox(height: 4),
-          Text(
-            when.isEmpty ? count : '$when · $count',
-            style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -763,7 +848,9 @@ class _DateFilterRow extends _FeedRow {
 }
 
 class _BriefHeaderRow extends _FeedRow {
-  const _BriefHeaderRow();
+  const _BriefHeaderRow({required this.expanded});
+
+  final bool expanded;
 }
 
 class _SectionRow extends _FeedRow {

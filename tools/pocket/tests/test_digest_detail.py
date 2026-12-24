@@ -312,6 +312,20 @@ class GenerateDetailTest(unittest.TestCase):
         self.assertNotIn('原文：', channel.calls[-1][1], '没有正文就不该带原文段')
         self.assertIn('[detail] 抓取 ok/fail 0/1', err)
 
+    def test_short_resolved_body_degrades_basis_so_detail_still_passes(self) -> None:
+        entry = item('short', '短推文', '短推文摘要', source='X',
+                     url='https://x.com/someone/status/1')
+        body = '短推文正文内容' * 20
+        self.assertLess(len(body), digest.DETAIL_MIN_BODY)
+        channel = FakeChannel({'短推文摘要': dict(SUMMARY, detail=detail_raw(250, 250, 250, basis='summary'))})
+        with mock.patch.object(digest, 'fetch_article', lambda *a, **k: body):
+            stats = digest.generate_summaries([entry], CFG, channel)
+        self.assertEqual(stats['fetch_ok'], 1)
+        self.assertEqual(stats['detail_generated'], 1)
+        self.assertEqual(entry['aiDetail']['basis'], 'summary')
+        self.assertIn('原文：', channel.calls[-1][1], '短正文仍然交给模型；只是按摘要口径校验')
+        self.assertIn('短推文正文内容', channel.calls[-1][1])
+
     def test_cache_key_contains_body_hash(self) -> None:
         first = item('c', '标题丙', '正文丙')
         channel = self.channel_for('正文丙')

@@ -17,9 +17,15 @@ const _dir = 'https://feed.example/pocket/secret/';
 const _feedUrl = '${_dir}digest.json';
 final _now = DateTime.now().toUtc();
 final _today = _now.toIso8601String();
-final _yesterday = _now.subtract(const Duration(days: 1)).toIso8601String();
 
-Map<String, Object?> _item(String id, String title, {String at = '', String tier = 'P2', double rank = 0.5, int index = 0}) => {
+Map<String, Object?> _item(
+  String id,
+  String title, {
+  String at = '',
+  String tier = 'P2',
+  double rank = 0.5,
+  int index = 0,
+}) => {
   'id': id,
   'title': title,
   'summary': '摘要 $title',
@@ -31,7 +37,11 @@ Map<String, Object?> _item(String id, String title, {String at = '', String tier
   'rank': rank,
   'score': 20 - index,
   'feedAt': at.isEmpty ? _today : at,
-  'aiSummary': {'tldr': 'AI $title', 'points': ['要点甲', '要点乙', '要点丙'], 'why': '为什么'},
+  'aiSummary': {
+    'tldr': 'AI $title',
+    'points': ['要点甲', '要点乙', '要点丙'],
+    'why': '为什么',
+  },
 };
 
 String _timeline(List<Map<String, Object?>> items, {String? next, bool more = false}) =>
@@ -52,10 +62,7 @@ void main() {
   final wasNative = DigestApi.native;
 
   final page1 = [for (var i = 0; i < 20; i++) _item('p1-$i', '今天第 $i 条', index: i)];
-  final page2 = [
-    _item('p2-0', '昨天的第一条', at: _yesterday, index: 21),
-    _item('p2-1', '昨天的第二条', at: _yesterday, index: 22),
-  ];
+  final page2 = [_item('p2-0', '今天第 20 条', index: 20), _item('p2-1', '今天第 21 条', index: 21)];
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
@@ -106,13 +113,12 @@ void main() {
     await pump(tester);
 
     expect(find.text('今天第 0 条'), findsOneWidget);
-    expect(find.text('昨天的第一条'), findsNothing, reason: '进入页面不能把全部历史拉下来');
+    expect(find.text('今天第 20 条'), findsNothing, reason: '进入页面不能把全部历史拉下来');
     expect(find.textContaining('${zh.digestToday} · '), findsOneWidget);
 
     await scrollToBottom(tester);
-    expect(find.text('昨天的第一条'), findsOneWidget);
-    expect(find.text('昨天的第二条'), findsOneWidget);
-    expect(find.textContaining('${zh.digestYesterday} · '), findsOneWidget);
+    expect(find.text('今天第 20 条'), findsOneWidget);
+    expect(find.text('今天第 21 条'), findsOneWidget);
     expect(find.text(zh.digestEndOfHistory), findsOneWidget);
   });
 
@@ -153,6 +159,6 @@ void main() {
     fail = false;
     await tester.tap(find.byKey(const ValueKey('digest-more-retry')));
     await tester.pumpAndSettle();
-    expect(find.text('昨天的第一条'), findsOneWidget);
+    expect(find.text('今天第 20 条'), findsOneWidget);
   });
 }

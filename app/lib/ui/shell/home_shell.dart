@@ -331,12 +331,16 @@ class _HomeShellState extends ConsumerState<HomeShell> with TickerProviderStateM
       sidebarOpen: prefs.sidebarOpen,
       panelOpen: prefs.panelOpen,
     );
+    final tab = ref.watch(homeTabProvider);
     // No quick panel beside a sidebar (the swipes are off there), or once
     // it's turned off: one left open goes, at once, as the window changes.
     final sidebar = layout.left == LeftPane.sidebar;
-    // With a conversation open the panel has that to show, whatever shortcuts it lists.
+    // 快捷入口只属于对话页。消息 / 设置是根页面，左滑不再拉出会话详情的
+    // 快捷侧栏；留着的面板也会在切 tab 时收起。
     final quickPanelOn =
-        !sidebar && ref.watch(quickPanelProvider.select((p) => p.available || (p.swipe && sessionId != null)));
+        tab == HomeTab.chats &&
+        !sidebar &&
+        ref.watch(quickPanelProvider.select((p) => p.available || (p.swipe && sessionId != null)));
     if (!quickPanelOn && _quickPanel.value > 0) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _quickPanel.value = 0;
@@ -350,7 +354,6 @@ class _HomeShellState extends ConsumerState<HomeShell> with TickerProviderStateM
     // the bar back made the page under it move by the bar's height twice per
     // keyboard (2026-12-11 用户: 弹出来导致视觉跳跃); keeping it put means the
     // keyboard slides over a still page, as WeChat / Telegram / Discord do.
-    final tab = ref.watch(homeTabProvider);
     final barShown = !layout.isExpanded;
     // The bar stays mounted under the keyboard, and the page above it gives up the
     // bar's strip *in step with the keyboard*: the composer rides the keyboard down

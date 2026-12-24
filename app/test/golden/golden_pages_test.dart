@@ -188,7 +188,7 @@ void main() {
   // 语音页（识别方式 / 实时字幕 / 通话）在 1.2.2 随语音输入与语音通话删除，
   // 它和 golden 基线 golden/voice_settings_zh.png 一起没了。
 
-  testWidgets('interest brief: the daily brief in front, every message in date groups below', (tester) async {
+  testWidgets('interest brief: today by default, collapsible brief above the day\'s messages', (tester) async {
     final items = [
       for (final item in (_digestFeed['items'] as List))
         {...(item as Map<String, Object?>), 'feedAt': _digestFeed['generatedAt'], 'tier': 'P2'},
@@ -200,26 +200,36 @@ void main() {
         return jsonEncode({'schema': 1, 'id': '20261127-08', 'at': _digestFeed['generatedAt'], 'items': items});
       }
       if (url.contains('/timeline')) {
+        final date = Uri.parse(url).queryParameters['date'];
         return jsonEncode({
           'ok': true,
-          'items': [...items, archive],
+          'items': date == null ? [...items, archive] : items,
           'hasMore': false,
         });
       }
       throw StateError('unexpected $url');
     };
-    await _pumpPage(tester, const DigestPage(), overrides: [operatingSystemProvider.overrideWithValue('android')]);
+    await _pumpPage(
+      tester,
+      DigestPage(now: DateTime(2026, 11, 27)),
+      overrides: [operatingSystemProvider.overrideWithValue('android')],
+    );
 
     expect(find.byKey(const ValueKey('digest-brief-title')), findsOneWidget);
+    expect(find.byKey(const ValueKey('digest-brief-toggle')), findsOneWidget);
     expect(find.byKey(const ValueKey('digest-date-filter')), findsOneWidget);
-    expect(find.byType(DigestTile), findsNWidgets(5));
+    expect(find.byType(DigestTile), findsNWidgets(4));
     expect(find.byKey(const ValueKey('digest-brief-done')), findsOneWidget);
-    expect(find.text('更早的一条'), findsOneWidget);
+    expect(find.text('更早的一条'), findsNothing);
     await expectLater(find.byType(DigestPage), matchesGoldenFile('golden/digest_brief_zh.png'));
   });
 
   testWidgets('interest feed: the item cards', (tester) async {
-    await _pumpPage(tester, const DigestPage(), overrides: [operatingSystemProvider.overrideWithValue('android')]);
+    await _pumpPage(
+      tester,
+      DigestPage(now: DateTime(2026, 11, 27)),
+      overrides: [operatingSystemProvider.overrideWithValue('android')],
+    );
     // 没有大标题、没有开关；卡片只钉标题 + 一句摘要，要点在阅读器里。
     expect(find.text(_zh.digestPushTitle), findsNothing);
     expect(find.byType(SwitchListTile), findsNothing);

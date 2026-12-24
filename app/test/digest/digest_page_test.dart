@@ -17,6 +17,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 const _dir = 'https://feed.example/pocket/secret/';
 const _feedUrl = '${_dir}digest.json';
 final _at = DateTime.now().toUtc().toIso8601String();
+String _localDay(String iso) {
+  final day = DateTime.parse(iso).toLocal();
+  return '${day.year.toString().padLeft(4, '0')}-${day.month.toString().padLeft(2, '0')}-'
+      '${day.day.toString().padLeft(2, '0')}';
+}
 
 Map<String, Object?> _item(int i, {String tier = 'P2'}) => {
   'id': 'i$i',
@@ -30,7 +35,11 @@ Map<String, Object?> _item(int i, {String tier = 'P2'}) => {
   'rank': 0.9 - i * 0.1,
   'score': 20 - i,
   'feedAt': _at,
-  'aiSummary': {'tldr': 'AI 摘要 $i', 'points': ['要点 $i-1', '要点 $i-2', '要点 $i-3'], 'why': '为什么 $i'},
+  'aiSummary': {
+    'tldr': 'AI 摘要 $i',
+    'points': ['要点 $i-1', '要点 $i-2', '要点 $i-3'],
+    'why': '为什么 $i',
+  },
 };
 
 String _timeline(List<Map<String, Object?>> items, {String? next, bool more = false}) =>
@@ -71,14 +80,24 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('no title, switch, or refresh button; first page is loaded automatically', (tester) async {
+  testWidgets('no title, switch, or refresh button; today\'s first page is loaded automatically', (tester) async {
+    final dates = <String?>[];
     DigestApi.jsonFetcher = (url) async {
-      if (url == _feedUrl) return jsonEncode({'generatedAt': _at, 'items': [_item(0)]});
-      if (url.contains('/timeline')) return _timeline([_item(0), _item(1)]);
+      if (url == _feedUrl) {
+        return jsonEncode({
+          'generatedAt': _at,
+          'items': [_item(0)],
+        });
+      }
+      if (url.contains('/timeline')) {
+        dates.add(Uri.parse(url).queryParameters['date']);
+        return _timeline([_item(0), _item(1)]);
+      }
       throw StateError('unexpected $url');
     };
     await pump(tester);
 
+    expect(dates, [_localDay(DateTime.now().toIso8601String())], reason: '默认按当天日期请求时间线');
     expect(find.text('兴趣推送'), findsNothing);
     expect(find.byType(SwitchListTile), findsNothing);
     expect(find.byKey(const ValueKey('digest-refresh')), findsNothing);
@@ -93,7 +112,10 @@ void main() {
   testWidgets('cached content survives when the timeline refresh fails', (tester) async {
     DigestApi.jsonFetcher = (url) async {
       if (url == _feedUrl) {
-        return jsonEncode({'generatedAt': _at, 'items': [_item(0)]});
+        return jsonEncode({
+          'generatedAt': _at,
+          'items': [_item(0)],
+        });
       }
       throw StateError('offline');
     };
@@ -105,7 +127,12 @@ void main() {
   testWidgets('re-entering starts from the last timeline page, not the old digest cache', (tester) async {
     final old = _item(9);
     DigestApi.jsonFetcher = (url) async {
-      if (url == _feedUrl) return jsonEncode({'generatedAt': _at, 'items': [old]});
+      if (url == _feedUrl) {
+        return jsonEncode({
+          'generatedAt': _at,
+          'items': [old],
+        });
+      }
       if (url.contains('/timeline')) return _timeline([_item(0), _item(1)]);
       throw StateError('unexpected $url');
     };
@@ -118,7 +145,12 @@ void main() {
     await tester.pumpAndSettle();
     final timeline = Completer<String>();
     DigestApi.jsonFetcher = (url) async {
-      if (url == _feedUrl) return jsonEncode({'generatedAt': _at, 'items': [old]});
+      if (url == _feedUrl) {
+        return jsonEncode({
+          'generatedAt': _at,
+          'items': [old],
+        });
+      }
       if (url.contains('/timeline')) return timeline.future;
       throw StateError('unexpected $url');
     };
@@ -147,7 +179,12 @@ void main() {
 
   testWidgets('search button opens the search page', (tester) async {
     DigestApi.jsonFetcher = (url) async {
-      if (url == _feedUrl) return jsonEncode({'generatedAt': _at, 'items': [_item(0)]});
+      if (url == _feedUrl) {
+        return jsonEncode({
+          'generatedAt': _at,
+          'items': [_item(0)],
+        });
+      }
       if (url.contains('/timeline')) return _timeline([_item(0)]);
       throw StateError('unexpected $url');
     };

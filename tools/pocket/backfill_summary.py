@@ -8,6 +8,9 @@
     python3 tools/pocket/backfill_summary.py --limit 3       # 先补 3 条试水
     python3 tools/pocket/backfill_summary.py --history 3     # 最近 3 批历史里有缺的都补
     python3 tools/pocket/backfill_summary.py --language       # 把「不是中文」的旧摘要重写
+    python3 tools/pocket/backfill_summary.py --refresh-links  # 用新的链接下钻重写 X/知乎条目
+    python3 tools/pocket/backfill_summary.py --refresh-links --history 6  # 连同最近 6 批历史
+    python3 tools/pocket/backfill_summary.py --refresh-links --history 6 --ids id1,id2  # 只重写指定条目
 
 为什么需要它：2026-12-04 起主机模型桥把 reasoning 块当成了「非文本输出」，
 几乎每条摘要都失败（`pocket-llm/non-text-output`），线上批次因此只有原文摘要。
@@ -64,11 +67,15 @@ def main() -> int:
     limit = None
     history_rounds = 0
     fix_language = '--language' in args
+    refresh_links = '--refresh-links' in args
+    only_ids: set[str] = set()
     for index, value in enumerate(args):
         if value == '--limit' and index + 1 < len(args):
             limit = int(args[index + 1])
         if value == '--history' and index + 1 < len(args):
             history_rounds = int(args[index + 1])
+        if value == '--ids' and index + 1 < len(args):
+            only_ids = {part.strip() for part in args[index + 1].split(',') if part.strip()}
 
     digest = load_module()
     secret = digest._secret_path()
@@ -77,6 +84,9 @@ def main() -> int:
     root = os.path.join(PUBLISH_ROOT, secret)
     if fix_language:
         return backfill_language(digest, root, limit=limit, dry_run=dry_run)
+    if refresh_links:
+        return refresh_link_items(digest, root, history_rounds=history_rounds, limit=limit,
+                                  dry_run=dry_run, only_ids=only_ids)
     if history_rounds > 0:
         return backfill_history(digest, root, history_rounds, limit=limit, dry_run=dry_run)
     digest_path = os.path.join(root, 'digest.json')
@@ -127,6 +137,108 @@ def main() -> int:
                 target[field] = item[field]
     digest._write_atomic(history_path, batch)
     print(f'已写回 {history_path}')
+    return 0
+
+
+def is_link_item(item: dict, digest) -> bool:
+    """这条是否走新的 X / 知乎链接下钻。"""
+    url = str(item.get('url') or '')
+    return bool(
+        digest._X_STATUS_RE.match(url)
+        or digest._ZHIHU_QUESTION_RE.match(url)
+        or digest._ZHIHU_DAILY_RE.match(url)
+    )
+
+
+def _snapshot(item: dict) -> str:
+    return json.dumps({'aiSummary': item.get('aiSummary'), 'aiDetail': item.get('aiDetail')},
+                      ensure_ascii=False, sort_keys=True)
+
+
+def _refresh_link_payload(digest, payload: dict, cfg: dict, label: str,
+                          limit: int | None = None, dry_run: bool = False,
+                          only_ids: set[str] | None = None) -> int:
+    items = payload.get('items') or []
+    targets = [item for item in items if isinstance(item, dict) and is_link_item(item, digest)]
+    if only_ids:
+        targets = [item for item in targets if str(item.get('id') or '') in only_ids]
+    if limit:
+        targets = targets[:limit]
+    print(f'{label}：{len(items)} 条，X/知乎链接 {len(targets)} 条')
+    if not targets:
+        return 0
+    if dry_run:
+        for item in targets:
+            print(f"  · {str(item.get('title') or '')[:70]}")
+        return 0
+    before = {id(item): _snapshot(item) for item in targets}
+    size = max(1, min(12, digest.summary_config(cfg).get('max_items') or 12))
+    for offset in range(0, len(targets), size):
+        digest.generate_summaries(targets[offset:offset + size], cfg)
+    changed = sum(1 for item in targets if _snapshot(item) != before[id(item)])
+    print(f'  重写 {changed} 条')
+    return changed
+
+
+def refresh_link_items(digest, root: str, *, history_rounds: int = 0,
+                       limit: int | None = None, dry_run: bool = False,
+                       only_ids: set[str] | None = None) -> int:
+    """重写当前批次（以及最近 N 批历史）里 X/知乎链接条目的摘要与提炼。
+
+    新的正文抓取会改变缓存键，所以只有抓到了新内容才会重新调用模型；抓不到时
+    退化成原有摘要/缓存，不会把旧摘要清空。`--history N` 跳过当前批次，避免和
+    cron 写同一文件；当前批次的 `digest.json` 会同步到它对应的历史文件。
+    """
+    cfg = digest.load_config()
+    digest_path = os.path.join(root, 'digest.json')
+    touched = 0
+    current_history = ''
+    try:
+        with open(digest_path, encoding='utf-8') as handle:
+            payload = json.load(handle)
+    except (OSError, json.JSONDecodeError) as exc:
+        print(f'读不到 {digest_path}：{type(exc).__name__}')
+        payload = None
+    if isinstance(payload, dict):
+        changed = _refresh_link_payload(digest, payload, cfg, 'digest.json', limit=limit,
+                                        dry_run=dry_run, only_ids=only_ids)
+        touched += changed
+        if changed and not dry_run:
+            digest._write_atomic(digest_path, payload)
+            print(f'已写回 {digest_path}')
+            current_history = f'{batch_id_of(str(payload.get("generatedAt") or ""))}.json'
+            history_path = os.path.join(root, 'history', current_history)
+            try:
+                with open(history_path, encoding='utf-8') as handle:
+                    batch = json.load(handle)
+            except (OSError, json.JSONDecodeError):
+                batch = None
+            if isinstance(batch, dict):
+                stored = {str(item.get('id')): item for item in batch.get('items') or [] if isinstance(item, dict)}
+                for item in payload.get('items') or []:
+                    target = stored.get(str(item.get('id')))
+                    if isinstance(target, dict):
+                        for field in ('aiSummary', 'aiDetail'):
+                            if item.get(field):
+                                target[field] = item[field]
+                digest._write_atomic(history_path, batch)
+                print(f'已写回 {history_path}')
+
+    for path in history_paths(root, history_rounds):
+        if os.path.basename(path) == current_history:
+            continue
+        try:
+            with open(path, encoding='utf-8') as handle:
+                batch = json.load(handle)
+        except (OSError, json.JSONDecodeError):
+            continue
+        changed = _refresh_link_payload(digest, batch, cfg, os.path.basename(path), limit=limit,
+                                        dry_run=dry_run, only_ids=only_ids)
+        touched += changed
+        if changed and not dry_run:
+            digest._write_atomic(path, batch)
+            print(f'已写回 {path}')
+    print(f'共重写 {touched} 条链接摘要')
     return 0
 
 

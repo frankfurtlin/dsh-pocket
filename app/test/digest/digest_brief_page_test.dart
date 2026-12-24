@@ -21,10 +21,19 @@ const _dir = 'https://feed.example/pocket/secret/';
 const _feedUrl = '${_dir}digest.json';
 const _summaryId = '20261222-18';
 final _now = DateTime.now().toUtc();
-final _summaryAt = _now.subtract(const Duration(hours: 2));
-final _briefAt = _summaryAt.subtract(const Duration(minutes: 30)).toIso8601String();
-final _oldAt = _summaryAt.subtract(const Duration(hours: 8)).toIso8601String();
-final _twoDaysAgo = DateTime.now().subtract(const Duration(days: 2)).toUtc().toIso8601String();
+final _summaryAt = _now.subtract(const Duration(minutes: 1));
+final _briefAt = _now.toIso8601String();
+final _todayLocal = DateTime.now();
+final _todayDate = DateTime(_todayLocal.year, _todayLocal.month, _todayLocal.day);
+final _yesterdayDate = _todayDate.subtract(const Duration(days: 1));
+
+String _localDayAt(int daysAgo, {int hour = 12}) {
+  final day = _todayDate.subtract(Duration(days: daysAgo));
+  return DateTime(day.year, day.month, day.day, hour).toUtc().toIso8601String();
+}
+
+final _oldAt = _localDayAt(1);
+final _twoDaysAgo = _localDayAt(2);
 
 String _localDay(String iso) {
   final day = DateTime.parse(iso).toLocal();
@@ -132,55 +141,85 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('the brief stays on top and all messages are date-grouped below it', (tester) async {
-    installFetcher();
+  testWidgets('defaults to today, with the daily brief on top and collapsible', (tester) async {
+    final dates = installFetcher();
     await pump(tester);
 
+    expect(dates.first, _todayQuery(), reason: '首屏只查询当天');
     expect(find.byKey(const ValueKey('digest-brief-title')), findsOneWidget);
+    expect(find.byKey(const ValueKey('digest-brief-toggle')), findsOneWidget);
     expect(find.text(zh.digestBriefTitle), findsOneWidget);
     expect(find.text(zh.digestAllMessages), findsOneWidget);
     expect(find.byKey(const ValueKey('digest-date-filter')), findsOneWidget);
     expect(find.byKey(const ValueKey('digest-brief-history-toggle')), findsNothing);
 
-    // 简报和它之后的 P0 在上面；全部消息列表会把它们再列一次。
+    // 当天：简报、当天突发和它们的完整消息列表；昨天 / 前天默认不出现。
     expect(find.text('简报第一条'), findsNWidgets(2));
     expect(find.text('简报后的突发'), findsNWidgets(2));
-    expect(find.text('归档第一条'), findsOneWidget);
-    expect(find.text('归档第二条'), findsOneWidget);
-    expect(find.text('前天的消息'), findsOneWidget);
+    expect(find.text('归档第一条'), findsNothing);
+    expect(find.text('归档第二条'), findsNothing);
+    expect(find.text('前天的消息'), findsNothing);
     expect(find.textContaining('${zh.digestToday} · '), findsWidgets);
-    expect(find.text(zh.digestEndOfHistory), findsOneWidget);
 
     // 归档不再自动变已读；圆点和手动点开的消息一起按真实状态显示。
     expect(find.byKey(const ValueKey('digest-unread-b0')), findsNWidgets(2));
     expect(find.byKey(const ValueKey('digest-unread-p0')), findsNWidgets(2));
-    expect(find.byKey(const ValueKey('digest-unread-a0')), findsOneWidget);
-    expect(find.byKey(const ValueKey('digest-unread-e0')), findsOneWidget);
+    expect(find.byKey(const ValueKey('digest-brief-done')), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('digest-brief-toggle')));
+    await tester.pumpAndSettle();
+    expect(find.text('简报第一条'), findsOneWidget, reason: '折叠只收起顶部简报，下面当天全部消息还在');
+    expect(find.text('简报后的突发'), findsOneWidget);
+    expect(find.byKey(const ValueKey('digest-brief-title')), findsOneWidget);
+    expect(find.byKey(const ValueKey('digest-brief-done')), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('digest-brief-toggle')));
+    await tester.pumpAndSettle();
+    expect(find.text('简报第一条'), findsNWidgets(2));
+    expect(find.byKey(const ValueKey('digest-brief-done')), findsOneWidget);
   });
 
-  testWidgets('the date filter narrows the messages but keeps the brief above', (tester) async {
+  testWidgets('tapping a date queries it and closes the picker with no confirm', (tester) async {
     final dates = installFetcher();
     await pump(tester);
-    expect(find.text('前天的消息'), findsOneWidget);
+    expect(find.text('归档第一条'), findsNothing);
 
     await tester.tap(find.byKey(const ValueKey('digest-date-filter')));
     await tester.pumpAndSettle();
+    expect(find.byType(CalendarDatePicker), findsOneWidget);
     final localizations = MaterialLocalizations.of(tester.element(find.byType(DigestPage)));
-    await tester.tap(find.widgetWithText(TextButton, localizations.okButtonLabel));
+    final months = (_todayDate.year - _yesterdayDate.year) * 12 + _todayDate.month - _yesterdayDate.month;
+    for (var i = 0; i < months; i++) {
+      await tester.tap(find.byTooltip(localizations.previousMonthTooltip));
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(
+      find.descendant(of: find.byType(CalendarDatePicker), matching: find.text('${_yesterdayDate.day}')),
+    );
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const ValueKey('digest-date-clear')), findsOneWidget);
+    expect(find.byType(CalendarDatePicker), findsNothing, reason: '点日期直接收起，无需再点确定');
+    expect(dates.last, _localDay(_oldAt));
+    expect(find.text('归档第一条'), findsOneWidget);
+    expect(find.text('归档第二条'), findsOneWidget);
     expect(find.text('前天的消息'), findsNothing);
-    expect(find.text('简报后的突发'), findsWidgets, reason: '筛选只动下面的全部消息；简报和当日突发还在');
-    expect(find.text(zh.digestBriefTitle), findsOneWidget);
-    expect(dates.last, _todayQuery());
+    expect(find.text('简报第一条'), findsNothing, reason: '切日期后简报自动收起');
+    expect(find.byKey(const ValueKey('digest-brief-title')), findsOneWidget);
+    expect(find.byKey(const ValueKey('digest-brief-done')), findsNothing);
+
+    // 收起状态仍能手动展开简报；下面仍是所选日期的消息。
+    await tester.tap(find.byKey(const ValueKey('digest-brief-toggle')));
+    await tester.pumpAndSettle();
+    expect(find.text('简报第一条'), findsOneWidget);
+    expect(find.text('归档第一条'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('digest-date-clear')));
     await tester.pumpAndSettle();
-
     expect(find.byKey(const ValueKey('digest-date-clear')), findsNothing);
-    expect(find.text('前天的消息'), findsOneWidget);
     expect(dates.last, isNull);
+    expect(find.text('前天的消息'), findsOneWidget);
+    expect(find.text('归档第一条'), findsOneWidget);
+    expect(find.text('简报第一条'), findsOneWidget, reason: '切到全部日期也会收起简报，只保留下面全部消息');
   });
 
   testWidgets('opening a brief item clears its dots in the brief and in the full list', (tester) async {
@@ -200,6 +239,8 @@ void main() {
   testWidgets('opening an unimportant message clears only its own dots', (tester) async {
     installFetcher();
     await pump(tester);
+    await tester.tap(find.byKey(const ValueKey('digest-date-clear')));
+    await tester.pumpAndSettle();
 
     expect(find.byKey(const ValueKey('digest-unread-a0')), findsOneWidget);
     await tester.tap(find.text('归档第一条'));
@@ -210,7 +251,7 @@ void main() {
 
     expect(find.byKey(const ValueKey('digest-unread-a0')), findsNothing);
     expect(find.byKey(const ValueKey('digest-unread-a1')), findsOneWidget);
-    expect(find.byKey(const ValueKey('digest-unread-b0')), findsNWidgets(2));
+    expect(find.byKey(const ValueKey('digest-unread-b0')), findsOneWidget);
   });
 
   testWidgets('showing a brief tells Android that issue is already seen', (tester) async {
@@ -294,6 +335,8 @@ void main() {
 
     expect(find.byKey(const ValueKey('digest-unread-b0')), findsNothing);
     expect(find.byKey(const ValueKey('digest-brief-done')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('digest-date-clear')));
+    await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('digest-unread-a0')), findsOneWidget);
   });
 
@@ -301,6 +344,10 @@ void main() {
     SharedPreferences.setMockInitialValues({DigestReadStore.throughKey: _summaryAt.toIso8601String()});
     installFetcher();
     await pump(tester);
+    await tester.tap(find.byKey(const ValueKey('digest-date-clear')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('digest-brief-toggle')));
+    await tester.pumpAndSettle();
 
     // 旧水位线覆盖的归档保持历史状态；它不能把当前简报算成已读。
     expect(find.byKey(const ValueKey('digest-unread-a0')), findsNothing);

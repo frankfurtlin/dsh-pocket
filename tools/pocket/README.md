@@ -9,7 +9,7 @@ App 连的是**你自己的 DSH 主机**（`dsh.frankfurtlin.top`，DSH 本体�
 | 兴趣推送生成 | `tools/pocket/digest.py`（cron 每小时 17 分） | 本机 cron | `hermes.frankfurtlin.top/pocket/<secret>/digest.json` + `history/` |
 | 消息时间线 / 搜索 | `tools/pocket/log_server.py` | `pocket-log.service` | `/pocket/<secret>/timeline`（游标分页 20 条；可加 `date=YYYY-MM-DD` 选一天）、`/pocket/<secret>/search` |
 | 推送历史归档 | `tools/pocket/archive_history.py`（cron `27 */6 * * *`） | 本机 cron | 无（备份到 COS `pocket/digest/<secret>/`，App 读本地那份） |
-| 每日简报 | `tools/pocket/daily_summary.py`（cron 08:15 / 18:15） | 本机 cron | `summary.json`；App 消息页把 top 8 置顶，下面按日期显示全部消息 |
+| 每日简报 | `tools/pocket/daily_summary.py`（cron 08:15 / 18:15） | 本机 cron | `summary.json`；App 消息页默认当天，简报置顶且可折叠，下面按日期显示当天全部消息 |
 | 推送摘要 / 全文提炼 | `tools/pocket/llm-bridge/`（DSH 主机插件，通用模型桥） | 你的 DSH profile（`cordis.patch.yml` 里 link 一行） | App 不直连；由 `digest.py` 在生成时调用 |
 | 更新分发 | `tools/pocket/{cnb_release.py,cnb_fetch_sign.py,release.py,manifest_sign.py}` | 手动执行（APK 只由 CNB 云端编译） | `static.frankfurtlin.top/apps/pocket/apk/…` + `update.json` |
 | 日志接收 | `tools/pocket/log_server.py` + `upload_logs.py` | `pocket-log.service` | App 崩溃/诊断日志上报 |
@@ -81,6 +81,8 @@ App 连的是**你自己的 DSH 主机**（`dsh.frankfurtlin.top`，DSH 本体�
   App 始终读本地。
 - 已经发出去的批次缺 `aiSummary` / `aiDetail` 时，用 `python3 backfill_summary.py`
   回填（`--dry-run` 先看，`--limit N` 试水）：它只补模型字段，不动条目与排序。
+- 链接下钻规则升级后（例如新增 X / 知乎解析），用 `python3 backfill_summary.py --refresh-links`
+  重写当前批次的 X/知乎条目；加 `--history N` 连同最近 N 批历史。抓不到正文时不清空旧摘要。
 - 改了桥的代码（`llm-bridge/lib/*.js`）之后**先热重载**：用 DSH 的 `plugin_manager`
   把 `include:pocket-llm` 停用再启用（2026-12-10 实测即时加载新代码，不重启、令牌不变）；
   热重载不生效再跑 `tools/pocket/repair_summaries.sh`（等空闲 → 重启 → 回填；重启会换
@@ -89,7 +91,7 @@ App 连的是**你自己的 DSH 主机**（`dsh.frankfurtlin.top`，DSH 本体�
 ## 每日简报（`summary.json`）
 
 - `daily_summary.py` 每天 08:15 / 18:15 从最近 24 小时选出 top 8，写 `pocket/<secret>/summary.json`。
-- App 消息页默认把这份简报置顶，下面按日期显示全部消息；简报和加载不会自动把其它消息标已读。
+- App 消息页默认展示当天消息，最上面是可折叠的这份简报；简报和加载不会自动把其它消息标已读。
 - 简报条目除了标题/摘要，还带 `feedAt`、`tags`、`rank`、`aiSummary`、`aiDetail`、`related`，
   这样从简报点进去仍是完整阅读器。改字段或筛选时同步 `tools/pocket/tests/test_daily_summary.py`
   和 App 的 `DigestSummary` 解析。
@@ -101,4 +103,9 @@ App 连的是**你自己的 DSH 主机**（`dsh.frankfurtlin.top`，DSH 本体�
 
 - `/timeline?date=YYYY-MM-DD` 只返回该日期（Asia/Shanghai 切日）的批次，仍按游标每页 20 条。
 - 不带 `date` 时行为不变；游标只对同一筛选条件有效。
-- 消息页只在“全部消息”列表使用这个筛选，每日简报仍固定在顶部。
+- 消息页默认只查当天；切换到某一天或「全部日期」时才带或不带 `date` 参数。每日简报在顶部可折叠，
+  切换日期时自动收起。
+- 与 `digest.py` 的 `fetch_article`：X/Twitter 链接走 fxtwitter（失败退回 vxtwitter）下钻正文、
+  同作者串推、引用帖、媒体说明和互动数据；知乎热榜问题走 `api.zhihu.com/topstory/hot-lists`
+  补问题说明、回答数和热度；知乎日报走 `news-at.zhihu.com/api/4/news/<id>` 取正文。解析失败
+  静默回退摘要。知乎回答正文匿名接口返回 403（需要登录），当前只带回答数，不伪造登录态。

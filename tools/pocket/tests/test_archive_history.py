@@ -65,6 +65,12 @@ class BackfillTest(unittest.TestCase):
         self.assertEqual(backfill.batch_id_of('2026-12-10T06:18:20.551745+08:00'), '20261210-0618')
         self.assertEqual(backfill.batch_id_of('2026-12-10T06:18'), '20261210-0618')
 
+    def test_refresh_link_targets_only_x_and_zhihu_links(self) -> None:
+        self.assertTrue(backfill.is_link_item({'url': 'https://x.com/a/status/1'}, digest))
+        self.assertTrue(backfill.is_link_item({'url': 'https://www.zhihu.com/question/2'}, digest))
+        self.assertTrue(backfill.is_link_item({'url': 'https://daily.zhihu.com/story/3'}, digest))
+        self.assertFalse(backfill.is_link_item({'url': 'https://example.com/post'}, digest))
+
 
 class LanguageFixTest(unittest.TestCase):
     def test_an_english_summary_needs_a_rewrite_and_a_chinese_one_does_not(self) -> None:
