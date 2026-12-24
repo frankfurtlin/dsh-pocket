@@ -184,6 +184,9 @@ python3 tools/pocket/release.py --skip-cos      # 只发 GitHub Release
   Regular 与 App 的重复（压缩后约 0.12 MB），要消除需改上游包，收益太小，不动。
 - R8 仍默认关闭；重开门槛见 §5，本次不碰。
 
+**1.7.46+83 实测**：37,401,274 B → **36,065,551 B**（-1,335,723 B，约 -3.6%）；APK 里已无
+`CupertinoIcons.ttf` 与 `org/bouncycastle/pqc/crypto/picnic/lowmc*.bin.properties`。
+
 **不要为减体积动的东西**：宠物、鲸尾、技能包、着色器、LaTeX 字体都是用户可见能力，合计只有
 几 MB；Flutter 引擎也不能裁。下一步若还要压到 ~32 MB，只能走 `-Pminify` + 真机四条主路径回归。
 
