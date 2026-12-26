@@ -62,6 +62,7 @@ class AllFeaturesPage extends ConsumerWidget {
             children: [
               for (final item in section.items)
                 FeatureTileFor(
+                  key: ValueKey('all-feature-${item.id}'),
                   item: item,
                   enabled: !item.needsSession || sessionId != null,
                   onOpen: () => openFeatureItem(context, ref, item, sessionId),

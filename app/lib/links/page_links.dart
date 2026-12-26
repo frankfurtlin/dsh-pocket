@@ -35,7 +35,7 @@ const pageLinkHost = 'open';
 /// [FeatureItem.id]: each is a native page that needs no open conversation.
 /// Settings pages and rows answer through the settings index
 /// ([SettingsIndex.linkIds]).
-const catalogPageLinks = <String>{'schedules', 'cordis', 'agent-team', 'community', 'ds-bot', 'workspaces'};
+const catalogPageLinks = <String>{'cordis', 'agent-team', 'community', 'ds-bot', 'workspaces'};
 
 /// Every page a link may name.
 Set<String> get pageLinkIds => {...SettingsIndex.linkIds, ...catalogPageLinks};
@@ -44,9 +44,7 @@ Set<String> get pageLinkIds => {...SettingsIndex.linkIds, ...catalogPageLinks};
 /// switches. Only the messages tab so far — `dshgo://open/digest` is the click
 /// intent of the interest push's notification (android/.../digest/DigestSync.kt
 /// TAP_URI), and 兴趣推送 is the shell's second tab now.
-const homeTabLinks = <String, HomeTab>{
-  'digest': HomeTab.messages,
-};
+const homeTabLinks = <String, HomeTab>{'digest': HomeTab.messages};
 
 /// The tab [id] shows in place (null: it's a page to push).
 HomeTab? homeTabForLink(String id) => homeTabLinks[id];

@@ -14930,6 +14930,9 @@ class L10nEn extends L10n {
   String get searchKwPlugins => 'extensions,market,install,marketplace';
 
   @override
+  String get searchKwSchedules => 'automation,scheduled,recurring,schedule,cron,task,timer,reminder';
+
+  @override
   String get searchKwAllFeatures => 'features,catalog,everything';
 
   @override

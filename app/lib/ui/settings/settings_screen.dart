@@ -26,6 +26,7 @@ import '../engine_settings/web_search_page.dart';
 import 'media_settings_page.dart';
 import '../features/feature_format.dart' show permissionName;
 import '../features/permission_page.dart';
+import '../features/schedules_page.dart';
 import '../pets/pet_settings_page.dart';
 import '../phone/phone_control_screen.dart';
 import '../phone/system_actions_page.dart';
@@ -204,6 +205,12 @@ class SettingsScreen extends ConsumerWidget {
               tint: SettingsHues.abilities,
               spot: SettingsIndex.entry(SettingsPageId.media),
               onTap: () => _push(context, const MediaSettingsPage()),
+            ),
+            SettingsTile(
+              icon: AppIcons.automation,
+              tint: SettingsHues.abilities,
+              spot: SettingsIndex.entry(SettingsPageId.schedules),
+              onTap: () => _push(context, const SchedulesPage()),
             ),
             SettingsTile(
               icon: AppIcons.plugin,

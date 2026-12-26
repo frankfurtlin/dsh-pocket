@@ -163,6 +163,8 @@ void main() {
     );
     expect(find.text(_zh.hubGroupAi), findsOneWidget);
     expect(find.text(_zh.hubGroupCapabilities), findsOneWidget);
+    expect(find.text(_zh.catalogSchedules), findsOneWidget);
+    expect(find.text(_zh.hubPlugins), findsOneWidget);
     expect(find.text(_zh.hubSettingsAppearance), findsOneWidget);
     expect(find.text(_zh.digestPushSubtitle), findsOneWidget);
     await expectLater(find.byType(SettingsScreen), matchesGoldenFile('golden/settings_hub_zh.png'));
@@ -304,6 +306,10 @@ void main() {
     );
     expect(find.text(_zh.catalogAllFeatures), findsWidgets);
     expect(find.byType(FeatureTile), findsWidgets);
+    expect(find.byKey(const ValueKey('all-feature-schedules')), findsNothing);
+    expect(find.byKey(const ValueKey('all-feature-plugins')), findsNothing);
+    expect(find.byKey(const ValueKey('all-feature-cordis')), findsOneWidget);
+    expect(find.byKey(const ValueKey('all-feature-agent-team')), findsOneWidget);
     await expectLater(find.byType(AllFeaturesPage), matchesGoldenFile('golden/all_features_zh.png'));
   });
 

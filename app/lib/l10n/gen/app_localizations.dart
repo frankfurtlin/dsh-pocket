@@ -25886,6 +25886,12 @@ abstract class L10n {
   /// **'扩展,市场,安装插件,插件市场'**
   String get searchKwPlugins;
 
+  /// No description provided for @searchKwSchedules.
+  ///
+  /// In zh, this message translates to:
+  /// **'自动化,自动化任务,定时,定时任务,周期,周期任务,提醒,schedule,cron'**
+  String get searchKwSchedules;
+
   /// No description provided for @searchKwAllFeatures.
   ///
   /// In zh, this message translates to:

@@ -4299,6 +4299,7 @@
   "searchKwGeneral": "general,web settings",
   "searchKwPluginInventory": "inventory,installed plugins,bundles",
   "searchKwPlugins": "extensions,market,install,marketplace",
+  "searchKwSchedules": "automation,scheduled,recurring,schedule,cron,task,timer,reminder",
   "searchKwAllFeatures": "features,catalog,everything",
   "searchKwRemote": "remote,ssh,computer,server,DSH Remote,connect",
   "searchKwPermission": "permissions,approval,don't ask,read only,full access,auto-run commands",

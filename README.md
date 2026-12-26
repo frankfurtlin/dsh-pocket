@@ -41,6 +41,9 @@ and host it shows the ten **Current chat** cards from **All features** — detai
 terminal, export, jobs, plan/goal, skills, subagents and references — each acting on the same
 conversation and closing the panel first.
 
+Automation tasks and plugin management live under **Settings → Capabilities**; **All features**
+keeps the do-it-now entries and the host plugin panels.
+
 ## Install
 
 Download the APK (self-hosted, served from Tencent COS behind EdgeOne):

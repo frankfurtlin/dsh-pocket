@@ -14137,6 +14137,9 @@ class L10nZh extends L10n {
   String get searchKwPlugins => '扩展,市场,安装插件,插件市场';
 
   @override
+  String get searchKwSchedules => '自动化,自动化任务,定时,定时任务,周期,周期任务,提醒,schedule,cron';
+
+  @override
   String get searchKwAllFeatures => '功能,目录,所有功能';
 
   @override

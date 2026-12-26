@@ -15,6 +15,7 @@ import '../../engine_settings/web_search_page.dart';
 import '../../features/agent_presets_page.dart';
 import '../../features/all_features_page.dart';
 import '../../features/permission_page.dart';
+import '../../features/schedules_page.dart';
 import '../../pets/pet_settings_page.dart';
 import '../../phone/always_allow_page.dart';
 import '../../phone/android_shell_page.dart';
@@ -77,6 +78,7 @@ Widget settingsPage(SettingsPageId id, {String? sessionId}) => switch (id) {
   SettingsPageId.webSearch => const WebSearchSettingsPage(),
   SettingsPageId.media => const MediaSettingsPage(),
   SettingsPageId.pluginInventory => const PluginInventoryPage(),
+  SettingsPageId.schedules => const SchedulesPage(),
   SettingsPageId.plugins => const PluginsScreen(),
   SettingsPageId.allFeatures => const AllFeaturesPage(),
   SettingsPageId.remote => const RemoteScreen(),

@@ -23,6 +23,8 @@ import 'package:dsh_app/state/sessions_state.dart';
 import 'package:dsh_app/state/home_tab_state.dart';
 import 'package:dsh_app/ui/settings/settings_screen.dart';
 import 'package:dsh_app/plugins/native/native_state.dart';
+import 'package:dsh_app/ui/features/schedules_page.dart';
+import 'package:dsh_app/ui/plugins/plugins_screen.dart';
 import 'package:dsh_app/ui/session/session_artifacts.dart';
 import 'package:dsh_app/ui/settings/settings_widgets.dart';
 import 'package:dsh_app/ui/shell/home_shell.dart';
@@ -315,6 +317,30 @@ void main() {
     expect(find.byType(DigestSettingsPage), findsOneWidget);
     expect(find.byType(SettingsSwitchTile), findsOneWidget);
     expect(find.text(_zh.digestSourcesTitle), findsWidgets);
+  });
+
+  testWidgets('设置 › 能力 放着自动化任务与插件，点进去打开对应页面', (tester) async {
+    await _pumpShell(tester, logical: _tallPhone);
+    await tester.tap(find.byKey(HomeTabBar.keyFor(HomeTab.settings)));
+    await tester.pumpAndSettle();
+
+    expect(find.text(_zh.catalogSchedules), findsOneWidget);
+    expect(find.text(_zh.hubPlugins), findsOneWidget);
+    final abilitiesY = tester.getTopLeft(find.text(_zh.hubGroupCapabilities)).dy;
+    final automationY = tester.getTopLeft(find.text(_zh.catalogSchedules)).dy;
+    final pluginsY = tester.getTopLeft(find.text(_zh.hubPlugins)).dy;
+    expect(automationY, greaterThan(abilitiesY));
+    expect(pluginsY, greaterThan(automationY), reason: '自动化任务排在插件上面，同属 能力 组');
+
+    await tester.tap(find.text(_zh.catalogSchedules));
+    await tester.pumpAndSettle();
+    expect(find.byType(SchedulesPage), findsOneWidget);
+    Navigator.of(tester.element(find.byType(SchedulesPage))).pop();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text(_zh.hubPlugins));
+    await tester.pumpAndSettle();
+    expect(find.byType(PluginsScreen), findsOneWidget);
   });
 
   testWidgets('设置 is a root page under the bar, not a pushed one', (tester) async {

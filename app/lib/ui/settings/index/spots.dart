@@ -78,6 +78,7 @@ enum SettingsPageId {
   systemActions,
   webSearch,
   media,
+  schedules,
   plugins,
   appearance,
   pets,
@@ -501,6 +502,14 @@ final _pages = <SettingsPageMeta>[
     keywords: (l) => l.searchKwMediaGeneration,
     freq: Freq.medium,
     links: const ['media'],
+  ),
+  SettingsPageMeta(
+    SettingsPageId.schedules,
+    title: (l) => l.catalogSchedules,
+    group: _abilities,
+    keywords: (l) => l.searchKwSchedules,
+    freq: Freq.medium,
+    links: const ['schedules'],
   ),
   SettingsPageMeta(
     SettingsPageId.plugins,

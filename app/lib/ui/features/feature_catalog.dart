@@ -24,7 +24,6 @@ import '../files/files_page.dart';
 import '../phone/phone_control_screen.dart';
 import '../phone/system_actions_page.dart';
 import '../plugins/plugin_detail_sheet.dart';
-import '../plugins/plugins_screen.dart';
 import '../plugins/seats/plugin_seat_page.dart';
 import '../plugins/seats/seat_links.dart';
 import '../providers/providers_page.dart';
@@ -40,7 +39,6 @@ import '../workspace/workspaces_page.dart';
 import 'feature_widgets.dart' show openSessionInChat;
 import 'jobs_page.dart';
 import 'permission_page.dart';
-import 'schedules_page.dart';
 import 'session_export_page.dart';
 import 'skills_page.dart';
 
@@ -270,25 +268,7 @@ final featureSections = <FeatureSection>[
       action: _backToChat,
     ),
   ]),
-  FeatureSection.localized((l10n) => l10n.catalogAutomationSection, [
-    FeatureItem.localized(
-      id: 'schedules',
-      title: (l10n) => l10n.catalogSchedules,
-      summary: (l10n) => l10n.catalogSchedulesSummary,
-      icon: AppIcons.automation,
-      tile: FeatureKind.automation,
-      native: (_) => const SchedulesPage(),
-    ),
-  ]),
   FeatureSection.localized((l10n) => l10n.catalogPlugins, [
-    FeatureItem.localized(
-      id: 'plugins',
-      title: (l10n) => l10n.catalogPlugins,
-      summary: (l10n) => l10n.catalogPluginsSummary,
-      icon: AppIcons.plugin,
-      tile: FeatureKind.plugins,
-      native: (_) => const PluginsScreen(),
-    ),
     FeatureItem.localized(
       id: 'cordis',
       title: (_) => 'Cordis',
@@ -319,7 +299,7 @@ final featureSections = <FeatureSection>[
       // l10n:keep DSH Web plugin title aliases used for deep-link matching
       web: const DshWebTarget(pluginItem: ['语音输入', 'Voice input']),
     ),
-  ]),
+  ], id: pluginFeatureSection),
   FeatureSection.localized((l10n) => l10n.catalogCommunitySharingSection, [
     FeatureItem.localized(
       id: 'ds-bot',
@@ -432,8 +412,8 @@ final _sectionsWithoutAndroid = <FeatureSection>[
         : section,
 ];
 
-/// The section the host's plugin panels join.
-String get pluginFeatureSection => appL10n.catalogPlugins;
+/// The id of the 插件 group in [featureSections]; the host's plugin panels join it.
+const pluginFeatureSection = 'plugins';
 
 /// 全部功能's sections, with an entry per plugin panel the host has (`main`)
 /// at the end of 插件. Exactly [featureSections] without one (on Android).
@@ -456,7 +436,7 @@ final featureSectionsProvider = Provider.autoDispose<List<FeatureSection>>((ref)
   ];
   return [
     for (final section in sections)
-      section.items.any((item) => item.id == 'plugins')
+      section.id == pluginFeatureSection
           ? FeatureSection.localized(
               (l10n) => l10n.catalogPlugins,
               [...section.items, ...panels],
