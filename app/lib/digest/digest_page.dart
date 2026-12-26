@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/rendering.dart' show RenderAbstractViewport;
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/l10n.dart';
@@ -56,6 +57,14 @@ class _DigestPageState extends State<DigestPage> {
   /// 每日简报已经因「全部读完」自动收起的版本号；同版手动展开后不再强行收起，
   /// 直到有未读或换了新一版简报。
   String? _briefAllReadId;
+
+  /// 进入页面后只做一次「定位到第一条未读消息」；正在定位的消息 id 会临时挂上
+  /// [_unreadAnchor]，让巨大的 cacheExtent 先把它建出来。
+  bool _unreadJumpDone = false;
+  bool _unreadJumpInFlight = false;
+  String? _unreadJumpId;
+  bool _unreadJumpInBrief = false;
+  final _unreadAnchor = GlobalKey();
 
   String? _nextCursor;
   bool _hasMore = true;
@@ -171,6 +180,7 @@ class _DigestPageState extends State<DigestPage> {
     unawaited(DigestApi.markSeen());
     setState(() => _loading = false);
     _scheduleFill();
+    _scheduleUnreadJump();
   }
 
   Future<void> _loadSnapshotFallback() async {
@@ -340,6 +350,78 @@ class _DigestPageState extends State<DigestPage> {
         unawaited(_loadMore());
       }
     });
+  }
+
+  /// Once per page entry: after the first page and read state are in, bring
+  /// the first unread visible row into view — in the expanded briefing (new
+  /// breaking, then its cards) if it has one, otherwise in the timeline. Rows
+  /// already on screen are left where they are.
+  void _scheduleUnreadJump() {
+    if (_unreadJumpDone || _unreadJumpInFlight || _unreadJumpId != null) return;
+    DigestItem? target;
+    var inBrief = false;
+    final summary = _summary;
+    if (summary != null && _briefExpanded) {
+      if (_breaking.isNotEmpty) {
+        target = _breaking.first;
+        inBrief = true;
+      } else {
+        for (final item in summary.items) {
+          if (!_isRead(item)) {
+            target = item;
+            inBrief = true;
+            break;
+          }
+        }
+      }
+    }
+    if (target == null) {
+      for (final item in _items) {
+        if (!_isRead(item)) {
+          target = item;
+          break;
+        }
+      }
+    }
+    if (target == null) {
+      _unreadJumpDone = true;
+      return;
+    }
+    final id = target.id;
+    setState(() {
+      _unreadJumpId = id;
+      _unreadJumpInBrief = inBrief;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(_jumpToUnread(id)));
+  }
+
+  Future<void> _jumpToUnread(String id) async {
+    if (!mounted || _unreadJumpId != id || _unreadJumpInFlight) return;
+    _unreadJumpInFlight = true;
+    try {
+      final target = _unreadAnchor.currentContext;
+      if (target == null) return;
+      final targetBox = target.findRenderObject();
+      final viewport = targetBox == null ? null : RenderAbstractViewport.maybeOf(targetBox);
+      var visible = false;
+      if (targetBox is RenderBox && targetBox.hasSize && viewport is RenderBox) {
+        final viewportBox = viewport as RenderBox;
+        final top = targetBox.localToGlobal(Offset.zero, ancestor: viewportBox).dy;
+        visible = top >= 0 && top + targetBox.size.height <= viewportBox.size.height;
+      }
+      if (!visible) {
+        await Scrollable.ensureVisible(target, alignment: 0.16);
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _unreadJumpId = null;
+          _unreadJumpInBrief = false;
+          _unreadJumpDone = true;
+        });
+      }
+      _unreadJumpInFlight = false;
+    }
   }
 
   Future<void> _retryTimeline() async {
@@ -661,6 +743,15 @@ class _DigestPageState extends State<DigestPage> {
   @override
   Widget build(BuildContext context) {
     final rows = _rows();
+    final allMessagesIndex = _unreadJumpId == null
+        ? -1
+        : rows.indexWhere((row) => row is _SectionRow && row.section == _Section.allMessages);
+    final targetIndex = allMessagesIndex < 0
+        ? -1
+        : rows.indexWhere(
+            (row) => row is _ItemRow && row.item.id == _unreadJumpId,
+            _unreadJumpInBrief ? 0 : allMessagesIndex + 1,
+          );
     final physics = AppMotion.scrollPhysics(context) ?? const AlwaysScrollableScrollPhysics();
     return RefreshIndicator(
       onRefresh: _refreshAll,
@@ -669,6 +760,7 @@ class _DigestPageState extends State<DigestPage> {
         title: '',
         showLargeTitle: false,
         rootTab: true,
+        cacheExtent: _unreadJumpId == null ? null : const ScrollCacheExtent.pixels(100000),
         physics: physics,
         controller: _scroll,
         slivers: [
@@ -707,6 +799,7 @@ class _DigestPageState extends State<DigestPage> {
                 if (row is _FooterRow) return _footer(context);
                 final entry = row as _ItemRow;
                 return DigestTile(
+                  key: index == targetIndex ? _unreadAnchor : null,
                   item: entry.item,
                   tag: entry.tag,
                   read: entry.read,

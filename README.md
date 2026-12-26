@@ -46,9 +46,12 @@ keeps the do-it-now entries and the host plugin panels. On phones the three-tab 
 navigation, so the conversation drawer no longer draws its bottom identity bar (host, All features,
 Messages, Settings); the persistent sidebar on wide screens keeps it as its only level-1 navigation.
 On the Messages tab the daily brief folds itself once every brief item is read, and its search button
-sits at the far right of the date-picker row at the same height. The Messages and Settings tabs start
-their content directly below the status bar, with no reserved top-bar row; scrolled titles, the top
-veil and the back key on pushed Settings pages stay as before.
+sits at the far right of the date-picker row at the same height. Entering the tab jumps once to the
+first unread message in page order (breaking items and briefing cards in the expanded briefing first,
+then the timeline) when it is below the fold; an already-visible first unread is left alone. The
+Messages and Settings tabs start their content directly below the status bar, with
+no reserved top-bar row; scrolled titles, the top veil and the back key on pushed Settings pages stay
+as before.
 
 ## Install
 

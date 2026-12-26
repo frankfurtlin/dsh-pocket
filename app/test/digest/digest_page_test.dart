@@ -6,6 +6,7 @@ import 'dart:convert';
 
 import 'package:dsh_app/digest/digest_api.dart';
 import 'package:dsh_app/digest/digest_page.dart';
+import 'package:dsh_app/digest/digest_read_state.dart';
 import 'package:dsh_app/digest/digest_search_page.dart';
 import 'package:dsh_app/digest/digest_tile.dart';
 import 'package:dsh_app/l10n/l10n.dart';
@@ -193,5 +194,49 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(DigestSearchPage), findsOneWidget);
     expect(find.byKey(const ValueKey('digest-search-field')), findsOneWidget);
+  });
+
+  testWidgets('进入消息页自动定位到首屏外的第一篇未读消息', (tester) async {
+    final items = [for (var i = 0; i < 16; i++) _item(i)];
+    DigestApi.jsonFetcher = (url) async {
+      if (url == _feedUrl) return jsonEncode({'generatedAt': _at, 'items': items});
+      if (url.contains('/timeline')) return _timeline(items);
+      throw StateError('unexpected $url');
+    };
+    SharedPreferences.setMockInitialValues({for (var i = 0; i < 10; i++) '${DigestReadStore.itemPrefix}i$i': true});
+    DigestReadStore.forgetPending();
+    await pump(tester);
+
+    expect(find.text('标题 10'), findsOneWidget);
+    final top = tester.getTopLeft(find.text('标题 10')).dy;
+    expect(top, greaterThan(0));
+    expect(top, lessThan(300), reason: '首屏外的未读被带到屏幕上部');
+    final scrollable = tester.state<ScrollableState>(
+      find.descendant(of: find.byType(DigestPage), matching: find.byType(Scrollable)).first,
+    );
+    expect(scrollable.position.pixels, greaterThan(0));
+  });
+
+  testWidgets('第一篇未读已在首屏时不滚动，全部已读时留在顶部', (tester) async {
+    final items = [for (var i = 0; i < 16; i++) _item(i)];
+    DigestApi.jsonFetcher = (url) async {
+      if (url == _feedUrl) return jsonEncode({'generatedAt': _at, 'items': items});
+      if (url.contains('/timeline')) return _timeline(items);
+      throw StateError('unexpected $url');
+    };
+    DigestReadStore.forgetPending();
+    await pump(tester);
+    var scrollable = tester.state<ScrollableState>(
+      find.descendant(of: find.byType(DigestPage), matching: find.byType(Scrollable)).first,
+    );
+    expect(scrollable.position.pixels, 0, reason: '第一篇未读已经在首屏，不该动');
+
+    SharedPreferences.setMockInitialValues({for (var i = 0; i < 16; i++) '${DigestReadStore.itemPrefix}i$i': true});
+    DigestReadStore.forgetPending();
+    await pump(tester);
+    scrollable = tester.state<ScrollableState>(
+      find.descendant(of: find.byType(DigestPage), matching: find.byType(Scrollable)).first,
+    );
+    expect(scrollable.position.pixels, 0, reason: '没有未读时停在顶部');
   });
 }

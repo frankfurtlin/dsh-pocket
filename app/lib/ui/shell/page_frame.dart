@@ -37,6 +37,7 @@ class AppPage extends StatefulWidget {
     this.padBottom = true,
     this.solidBar = true,
     this.rootTab = false,
+    this.cacheExtent,
     this.physics,
     this.controller,
   });
@@ -69,6 +70,11 @@ class AppPage extends StatefulWidget {
   /// platform's, bouncing in the fluid tier). A short page that pulls to
   /// refresh passes an `AlwaysScrollableScrollPhysics` so it still drags.
   final ScrollPhysics? physics;
+
+  /// The scroll view's cache extent; null keeps Flutter's default. Message
+  /// enlarges it for one build so the first unread row is laid out before the
+  /// initial jump, then resets it.
+  final ScrollCacheExtent? cacheExtent;
 
   /// The page's scroll position, when the page needs it (the digest feed loads
   /// the next batch when the end comes near). Null keeps the page's own
@@ -210,6 +216,7 @@ class _AppPageState extends State<AppPage> {
             children: [
               CustomScrollView(
                 controller: _controller,
+                scrollCacheExtent: widget.cacheExtent,
                 physics: widget.physics ?? AppMotion.scrollPhysics(context),
                 slivers: [
                   SliverToBoxAdapter(child: SizedBox(height: top)),

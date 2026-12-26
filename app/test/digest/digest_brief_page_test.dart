@@ -456,6 +456,36 @@ void main() {
     expect(find.text('简报第三条'), findsOneWidget);
   });
 
+  testWidgets('简报全部已读自动收起后，进入页面跳到下方第一篇未读', (tester) async {
+    final items = [for (var i = 0; i < 16; i++) _item('t$i', '标题 $i')];
+    SharedPreferences.setMockInitialValues({
+      for (final id in ['b0', 'b1', 'b2']) '${DigestReadStore.itemPrefix}$id': true,
+      for (var i = 0; i < 10; i++) '${DigestReadStore.itemPrefix}t$i': true,
+    });
+    DigestReadStore.forgetPending();
+    installFetcher(timeline: items);
+    await pump(tester, physical: const Size(1080, 2400));
+
+    expect(find.text('标题 10'), findsOneWidget, reason: '简报全部已读后会跳到下方第一篇未读');
+    final top = tester.getTopLeft(find.text('标题 10')).dy;
+    expect(top, greaterThan(0));
+    expect(top, lessThan(300));
+    final scrollable = tester.state<ScrollableState>(
+      find.descendant(of: find.byType(DigestPage), matching: find.byType(Scrollable)).first,
+    );
+    expect(scrollable.position.pixels, greaterThan(0));
+  });
+
+  testWidgets('顶部简报展开且还有未读时不往列表跳', (tester) async {
+    installFetcher();
+    await pump(tester);
+
+    final scrollable = tester.state<ScrollableState>(
+      find.descendant(of: find.byType(DigestPage), matching: find.byType(Scrollable)).first,
+    );
+    expect(scrollable.position.pixels, 0);
+  });
+
   testWidgets('搜索按钮和日期选择器在同一行最右边且高度一致', (tester) async {
     installFetcher();
     await pump(tester);
