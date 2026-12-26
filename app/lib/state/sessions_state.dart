@@ -133,6 +133,11 @@ class SessionsController extends AsyncNotifier<List<SessionSummary>> {
 
   /// Bumped by every build and refresh: only the newest load may land.
   int _loadSeq = 0;
+
+  /// The read-list activity revision this controller last began; cleared when
+  /// that refresh finishes or when a new build makes it stale, so no pending
+  /// "updating" marker can outlive its request.
+  int? _refreshRevision;
   int _appliedRefreshSeq = 0;
   List<SessionSummary> _all = const [];
   Set<String> _archived = const {};
@@ -206,6 +211,12 @@ class SessionsController extends AsyncNotifier<List<SessionSummary>> {
   @override
   Future<List<SessionSummary>> build() async {
     final r = ref;
+    if (_refreshRevision case final stale?) {
+      // A rebuild supersedes any list read still in flight; clear its pending
+      // marker now instead of waiting for a response that can no longer land.
+      _refreshRevision = null;
+      r.read(readListCacheProvider).finishRefresh(ReadListKind.sessions, stale);
+    }
     _retireArchives();
     ref.listen(activeHostProvider, (previous, next) {
       if (previous != next && _hasArchivePlans) {
@@ -510,10 +521,7 @@ class SessionsController extends AsyncNotifier<List<SessionSummary>> {
           _rows()
               .where(
                 (s) =>
-                    !s.blank &&
-                    !s.isSubagent &&
-                    !_archived.contains(s.sessionId) &&
-                    !pendingIds.contains(s.sessionId),
+                    !s.blank && !s.isSubagent && !_archived.contains(s.sessionId) && !pendingIds.contains(s.sessionId),
               )
               .toList()
             ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt)),
@@ -695,12 +703,13 @@ class SessionsController extends AsyncNotifier<List<SessionSummary>> {
   /// event — a new conversation untitled, or missing, until its turn ends.
   Future<void> refresh() => _refresh(afterBuild: true);
 
-  /// 用户主动要的新鲜数据（下拉刷新、点刷新、切主机回来）：不受节流限制。
+  /// 用户主动要的新鲜数据（下拉刷新、点刷新、切主机回来、每次划开抽屉）：
+  /// 不受节流限制；正在进行的首读会先收尾，再补一次最新的全量读。
   Future<void> reload() async {
     final r = ref;
     final conn = r.read(readListLiveConnectionProvider);
     if (conn == null) return;
-    return _refreshNow(force: true);
+    return _refresh(afterBuild: true, force: true);
   }
 
   /// [refresh]; without [afterBuild] only the list being read lands (a host
@@ -750,6 +759,8 @@ class SessionsController extends AsyncNotifier<List<SessionSummary>> {
     final identity = r.read(readListIdentityProvider);
     final cache = r.read(readListCacheProvider);
     final activity = cache.beginRefresh(ReadListKind.sessions, identity);
+    _refreshRevision = activity;
+    var finished = false;
     try {
       final sessions = await _load(r, conn.client, seq, identity);
       if (r.mounted && seq == _loadSeq) {
@@ -757,14 +768,23 @@ class SessionsController extends AsyncNotifier<List<SessionSummary>> {
         // 不动；有变的行才换新列表（行实例只有变的那些是新的）。
         if (_listingChanged || !state.hasValue) state = AsyncData(sessions);
         cache.finishRefresh(ReadListKind.sessions, activity);
+        finished = true;
         _appliedRefreshSeq = seq;
       }
     } catch (error, stack) {
       // A failed background refresh keeps the list it had.
       if (r.mounted && seq == _loadSeq) {
         cache.finishRefresh(ReadListKind.sessions, activity, failed: true);
+        finished = true;
         if (!state.hasValue) state = AsyncError(error, stack);
       }
+    } finally {
+      if (!finished && r.mounted) {
+        // Superseded by another read/build: finish only if no newer refresh
+        // replaced this revision (finishRefresh ignores a stale revision).
+        cache.finishRefresh(ReadListKind.sessions, activity);
+      }
+      if (_refreshRevision == activity) _refreshRevision = null;
     }
   }
 

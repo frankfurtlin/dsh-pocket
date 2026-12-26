@@ -131,7 +131,7 @@ HomeShell = [ChatScreen] + [SessionsDrawer 左] + [QuickPanel 右] + [SystemEntr
 | 主机列表/SSH/ActiveHost/relay 账号 | `state/hosts_state.dart` | 写 prefs + 安全存储；`ActiveHostController` 唯一改当前主机 |
 | 三路连接装配 | `state/connection_state.dart` | `_connectionForHost()` 是唯一装配点（本机/SSH/relay）；`activeConnectionProvider` 给全 App 用 |
 | 单会话聊天 | `state/chat_state.dart` | `autoDispose.family(sessionId)`；mux 事件折叠、发送/停止、审批、inbox；打开时自动补页到上一句用户提问，大快照首屏先画尾部再补全 |
-| 会话列表 | `state/sessions_state.dart` | hostEvents 驱动刷新；手机抽屉每次划开强制重读（`reload()` 绕过 20s 节流）；删除是占位+确认流 |
+| 会话列表 | `state/sessions_state.dart` | hostEvents 驱动刷新；手机抽屉每次划开强制重读（`reload()` 绕过 20s 节流，先等首读收尾）；被新 build / 更新的刷新取代的读会清掉 read-list 的更新中标记；删除是占位+确认流 |
 | 设置与密钥 | `state/settings_state.dart` | 普通偏好 prefs；API key/provider key 只走 secure storage |
 | 插件 | `state/plugins_state.dart` + `state/plugins/` | 安装队列、失败归一、市场索引、更新后需重启引擎 |
 | 更新 | `state/update_state.dart` + `update/` | 检查/下载/校验/安装/特权安装 |

@@ -1,0 +1,117 @@
+// 拉抽屉触发的重读如果在返回前被新的 build 取代，不能把「更新中」的
+// refresh 标记永久留在 read-list cache 里。
+
+import 'dart:async';
+import 'dart:io';
+
+import 'package:dsh_app/state/connection_state.dart';
+import 'package:dsh_app/state/hosts_state.dart';
+import 'package:dsh_app/state/read_list_cache.dart';
+import 'package:dsh_app/state/read_list_identity.dart';
+import 'package:dsh_app/state/session_row_snapshot.dart';
+import 'package:dsh_app/state/sessions_state.dart';
+import 'package:dsh_client/dsh_client.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+class _Host extends ActiveHostController {
+  @override
+  HostRef build() => const HostRef.ssh('h');
+}
+
+class _NoopCarrier extends DshCarrier {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FakeClient extends DshClient {
+  _FakeClient(this.rows) : super.withCarrier(_NoopCarrier());
+
+  final List<SessionSummary> rows;
+  final events = StreamController<HostEvent>.broadcast(sync: true);
+  Completer<void>? gate;
+  int listCalls = 0;
+
+  @override
+  Stream<HostEvent> get hostEvents => events.stream;
+
+  @override
+  Stream<WorkspaceUpdate> watchWorkspaces() => const Stream<WorkspaceUpdate>.empty();
+
+  @override
+  Future<List<SessionSummary>> listSessions() async {
+    listCalls++;
+    final gate = this.gate;
+    if (gate != null) {
+      this.gate = null;
+      await gate.future;
+    }
+    return List<SessionSummary>.of(rows);
+  }
+}
+
+class _TestLive extends Notifier<HostConnection?> {
+  @override
+  HostConnection? build() => null;
+
+  void set(HostConnection? value) => state = value;
+}
+
+final _testLiveProvider = NotifierProvider<_TestLive, HostConnection?>(_TestLive.new);
+final _testIdentity = ReadListIdentity('test-identity');
+
+SessionSummary _summary(String id) => SessionSummary(
+  sessionId: id,
+  updatedAt: DateTime.now(),
+  running: false,
+  blank: false,
+  agentAvailable: false,
+  cwd: '/root/workspace',
+  projections: const SessionProjections(1, {}),
+  projectionsKind: 'sequenced',
+);
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('被新 build 取代的 reload 不留下「更新中」', () async {
+    SharedPreferences.setMockInitialValues({});
+    final client = _FakeClient([_summary('old')]);
+    final connection = HostConnection(client: client, kind: HostKind.ssh, hostId: 'h');
+    final directory = Directory.systemTemp.createTempSync('dsh-sessions-reload-');
+    addTearDown(() => directory.deleteSync(recursive: true));
+    final container = ProviderContainer(
+      overrides: [
+        activeHostProvider.overrideWith(_Host.new),
+        readListLiveConnectionProvider.overrideWith((ref) => ref.watch(_testLiveProvider)),
+        readListIdentityProvider.overrideWithValue(_testIdentity),
+        sessionRowSnapshotProvider.overrideWithValue(SessionRowSnapshot(directory: () async => directory)),
+      ],
+    );
+    addTearDown(container.dispose);
+    addTearDown(client.events.close);
+    container.read(_testLiveProvider.notifier).set(connection);
+
+    await container.read(sessionsProvider.future);
+    expect(client.listCalls, 1);
+    final gate = Completer<void>();
+    client.gate = gate;
+    final reload = container.read(sessionsProvider.notifier).reload();
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(client.listCalls, 2, reason: 'reload 正在等主机返回');
+
+    // 重读返回前连接对象换成同一 client 的新实例，让 build 重新跑一遍。
+    container.read(_testLiveProvider.notifier).set(HostConnection(client: client, kind: HostKind.ssh, hostId: 'h'));
+    await container.read(sessionsProvider.future);
+    expect(client.listCalls, 2, reason: '新 build 命中新鲜快照，不再发全量读');
+
+    gate.complete();
+    await reload;
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+
+    final cache = container.read(readListCacheProvider);
+    final refresh = cache.refresh(ReadListKind.sessions, _testIdentity, container.read(sessionsProvider).value);
+    expect(refresh?.pending, isNot(true), reason: '被取代的 reload 结束后不能还显示更新中');
+  });
+}
