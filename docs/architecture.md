@@ -98,7 +98,7 @@ HomeShell = [ChatScreen] + [SessionsDrawer 左] + [QuickPanel 右] + [SystemEntr
 1. `lib/main.dart`：帧探针 → 载入语言与启动画面 → 注册许可与深链 → `runApp(ProviderScope(DshApp))`。唯一的 `ProviderScope` 在这里（全仓不锁定屏幕方向，平板由自适应布局处理）。
 2. `lib/app.dart`：唯一 MaterialApp；主题/语言/动效/启动层；主题按 accent/语言/blur/instant/fluid 缓存重建（`_themesFor` 的缓存键要同步扩）。
 3. `lib/ui/shell/root_gate.dart`：落地页判定（`initialOnboardingStep()` 是单一判据）：引导 / 首页 / Web 兜底；负责自动起引擎与诊断发布。
-4. `lib/ui/shell/home_shell.dart` + `sessions_drawer.dart` + `quick_panel.dart` + `adaptive/`：原生外壳（聊天 + 左抽屉 + 右快捷面板 + ≥840dp 自适应）；右快捷面板只在对话 tab 可左滑打开，消息和设置页不响应。打开对话时面板显示该会话的「信息」（工作区/模型/主机 → `current_chat_features.dart` 的十张当前对话卡片 → 插件操作行）和「插件」，点功能卡片先收面板再打开该会话对应的功能；卡片与「全部功能」共用 `feature_cards.dart` / `feature_open.dart`。手机拉出的会话抽屉不画底部身份栏（四个入口由底部 tab / 设置 / 右侧快捷入口承担）；只有宽屏常驻侧栏保留主机/全部功能/消息/设置作为无底部 tab 时的一级导航，多选时换成选择操作栏。
+4. `lib/ui/shell/home_shell.dart` + `sessions_drawer.dart` + `quick_panel.dart` + `adaptive/`：原生外壳（聊天 + 左抽屉 + 右快捷面板 + ≥840dp 自适应）；右快捷面板只在对话 tab 可左滑打开，消息和设置页不响应。打开对话时面板默认且只显示该会话的精简信息（标题与用量 → `current_chat_features.dart` 的六张当前对话卡片 → 插件操作行）：顶部没有「信息 / 插件」切换，没有工作区/模型/主机行、分组标题和底部快捷按钮；点功能卡片先收面板再打开该会话对应的功能；卡片与「全部功能」共用 `feature_cards.dart` / `feature_open.dart`，其中四张卡（导出、计划目标、子代理、引用）只在「全部功能」保留。手机拉出的会话抽屉不画底部身份栏（四个入口由底部 tab / 设置 / 右侧快捷入口承担）；只有宽屏常驻侧栏保留主机/全部功能/消息/设置作为无底部 tab 时的一级导航，多选时换成选择操作栏。
 5. 二级页统一用 `ui/shell/page_frame.dart` 的 `AppPage`（浮动返回/大标题/滚动淡出）。
 
 ### 2.2 ui/ 目录（40 个子目录，按职责分组）

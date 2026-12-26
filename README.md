@@ -36,15 +36,17 @@ service on the same host, which exposes `phone_*` tools to the agent over MCP.
 
 Nothing needs to be public except the host you already run.
 
-Inside a conversation, swiping in from the right opens that chat's info panel. Below workspace, model
-and host it shows the ten **Current chat** cards from **All features** — details, artifacts, files,
-terminal, export, jobs, plan/goal, skills, subagents and references — each acting on the same
-conversation and closing the panel first.
+Inside a conversation, swiping in from the right opens that chat's compact info panel: its title
+and usage, then six **Current chat** cards — details, artifacts, files, terminal, jobs and skills —
+each acting on the same conversation and closing the panel first. There are no 信息/插件 tabs,
+workspace/model/host rows, section heading or foot shortcuts.
 
 Automation tasks and plugin management live under **Settings → Capabilities**; **All features**
 keeps the do-it-now entries and the host plugin panels. On phones the three-tab bar is the primary
 navigation, so the conversation drawer no longer draws its bottom identity bar (host, All features,
 Messages, Settings); the persistent sidebar on wide screens keeps it as its only level-1 navigation.
+On the Messages tab the daily brief folds itself once every brief item is read, and its search button
+sits at the far right of the date-picker row at the same height.
 
 ## Install
 

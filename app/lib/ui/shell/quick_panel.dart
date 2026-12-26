@@ -71,7 +71,7 @@ class QuickPanel extends ConsumerWidget {
       child: SafeArea(
         left: false,
         child: switch (sessionId) {
-          final sessionId? => ConversationPanel(sessionId: sessionId, onOpen: onOpen, onClose: onClose),
+          final sessionId? => ConversationPanel(sessionId: sessionId, onClose: onClose),
           null => Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

@@ -313,7 +313,7 @@ void main() {
     await expectLater(find.byType(AllFeaturesPage), matchesGoldenFile('golden/all_features_zh.png'));
   });
 
-  testWidgets('conversation side panel: 当前对话 cards below 主机', (tester) async {
+  testWidgets('conversation side panel: six 当前对话 cards, no heading/rows', (tester) async {
     const session = 'golden-panel-session';
     await _pumpPage(
       tester,
@@ -327,8 +327,13 @@ void main() {
       ],
       physical: _tallPage,
     );
-    expect(find.text(_zh.catalogCurrentChat), findsOneWidget);
-    expect(find.byKey(const ValueKey('current-chat-reference')), findsOneWidget);
+    expect(find.text(_zh.catalogCurrentChat), findsNothing);
+    for (final id in ['session-detail', 'artifacts', 'files', 'terminal', 'jobs', 'skills']) {
+      expect(find.byKey(ValueKey('current-chat-$id')), findsOneWidget, reason: id);
+    }
+    for (final id in ['export', 'plan-goal', 'subagents', 'reference']) {
+      expect(find.byKey(ValueKey('current-chat-$id')), findsNothing, reason: id);
+    }
     await expectLater(find.byType(Scaffold), matchesGoldenFile('golden/conversation_features_zh.png'));
   });
 }

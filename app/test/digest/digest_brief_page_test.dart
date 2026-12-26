@@ -338,6 +338,8 @@ void main() {
     expect(find.byKey(const ValueKey('digest-unread-p0')), findsNothing);
     expect(find.byKey(const ValueKey('digest-brief-done')), findsNothing);
     expect(find.text(zh.digestBriefDoneToast), findsOneWidget);
+    expect(find.text('简报第一条'), findsOneWidget, reason: '今天看完后每日简报自动收起');
+    expect(find.text('简报第三条'), findsOneWidget);
 
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getString(DigestReadStore.doneKey), _summaryId);
@@ -353,6 +355,7 @@ void main() {
     expect(find.byKey(const ValueKey('digest-unread-b0')), findsWidgets);
     expect(find.byKey(const ValueKey('digest-unread-p0')), findsWidgets);
     expect(find.byKey(const ValueKey('digest-brief-done')), findsOneWidget);
+    expect(find.text('简报第一条'), findsNWidgets(2), reason: '撤销后简报重新展开');
     expect(await const DigestReadStore().load(), isNot(contains('b0')));
     expect(await const DigestReadStore().load(), isNot(contains('p0')));
   });
@@ -394,6 +397,75 @@ void main() {
     expect(find.byKey(const ValueKey('digest-unread-b0')), findsNWidgets(2));
     expect(find.byKey(const ValueKey('digest-unread-p0')), findsNWidgets(2));
     expect(find.byKey(const ValueKey('digest-brief-done')), findsOneWidget);
+  });
+
+  testWidgets('每日简报全部已读时进入页面自动收起，手动展开后读完会再收起', (tester) async {
+    SharedPreferences.setMockInitialValues({
+      for (final id in ['b0', 'b1', 'b2']) '${DigestReadStore.itemPrefix}$id': true,
+    });
+    installFetcher();
+    await pump(tester);
+
+    expect(find.byKey(const ValueKey('digest-brief-title')), findsOneWidget);
+    expect(find.text('简报第一条'), findsOneWidget, reason: '进入页面时已全部已读，简报默认收起');
+    expect(find.text('简报第二条'), findsOneWidget);
+    expect(find.text('简报第三条'), findsOneWidget);
+
+    // 手动展开后不应被下一次 build 强行收回。
+    await tester.tap(find.byKey(const ValueKey('digest-brief-toggle')));
+    await tester.pumpAndSettle();
+    expect(find.text('简报第一条'), findsNWidgets(2));
+    await tester.pump();
+    expect(find.text('简报第一条'), findsNWidgets(2));
+
+    // 取消已读 -> 出现未读，保持展开；再标回已读 -> 全部已读后再次自动收起。
+    await revealAction(tester, find.text('简报第一条').first);
+    expect(find.text(zh.digestMarkUnread), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('digest-swipe-action-b0')));
+    await tester.pumpAndSettle();
+    expect(find.text('简报第一条'), findsNWidgets(2));
+    await revealAction(tester, find.text('简报第一条').first);
+    expect(find.text(zh.digestMarkRead), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('digest-swipe-action-b0')));
+    await tester.pumpAndSettle();
+    expect(find.text('简报第一条'), findsOneWidget, reason: '重新全部读完后再次自动收起');
+  });
+
+  testWidgets('点开最后一条每日简报后自动收起，未读完前保持展开', (tester) async {
+    installFetcher();
+    await pump(tester);
+    expect(find.text('简报第一条'), findsNWidgets(2));
+
+    Future<void> readAndBack(String title) async {
+      await tester.tap(find.text(title).first);
+      await tester.pumpAndSettle();
+      expect(find.byType(DigestReaderPage), findsOneWidget);
+      tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+      await tester.pumpAndSettle();
+    }
+
+    await readAndBack('简报第一条');
+    expect(find.text('简报第三条'), findsNWidgets(2), reason: '还有未读时不收起');
+    await readAndBack('简报第二条');
+    expect(find.text('简报第三条'), findsNWidgets(2));
+    await readAndBack('简报第三条');
+
+    expect(find.byKey(const ValueKey('digest-brief-title')), findsOneWidget);
+    expect(find.text('简报第一条'), findsOneWidget, reason: '最后一条读完自动收起');
+    expect(find.text('简报第二条'), findsOneWidget);
+    expect(find.text('简报第三条'), findsOneWidget);
+  });
+
+  testWidgets('搜索按钮和日期选择器在同一行最右边且高度一致', (tester) async {
+    installFetcher();
+    await pump(tester);
+
+    final date = tester.getRect(find.byKey(const ValueKey('digest-date-filter')));
+    final search = tester.getRect(find.byKey(const ValueKey('digest-search')));
+    expect(search.center.dy, closeTo(date.center.dy, 0.5), reason: '同一行');
+    expect(search.height, closeTo(date.height, 0.5), reason: '等高');
+    expect(search.left, greaterThan(date.right), reason: '搜索在日期选择器右边');
+    expect(search.right, closeTo(360 - AppSpace.gutter, 0.5), reason: '贴内容区最右边');
   });
 
   testWidgets('a cached brief paints before the fresh requests return', (tester) async {

@@ -1,22 +1,15 @@
-// 基础信息 and 当前对话 features: what a phone's header has no room for — the whole
-// title, where the conversation runs and with which model, how far it has come,
-// and the ten cards from 全部功能 that act on this conversation.
+// The side panel's overview: the conversation title, its usage/step summary,
+// and the six 当前对话 cards from 全部功能 that act on this conversation.
 
-import 'package:dsh_client/dsh_client.dart';
+import 'package:dsh_client/dsh_client.dart' show DshGoScope;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/l10n.dart';
-import '../../state/agents_state.dart' show subagentParentProvider;
 import '../../state/chat_state.dart';
-import '../../state/connection_state.dart';
-import '../../state/models_state.dart';
-import '../../state/session_search.dart' show folderLabel;
 import '../../state/sessions_state.dart';
 import '../../plugins/native/native_state.dart';
-import '../common/app_sheet.dart' show groupTitleStyle;
 import '../features/current_chat_features.dart';
-import '../chat/model_sheet.dart';
 import '../plugins/native/native_taps.dart' show runNativeAction;
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
@@ -27,29 +20,8 @@ class ConversationOverview extends ConsumerWidget {
 
   final String sessionId;
 
-  /// Closes the side panel before one of the 当前对话 cards opens its page or
-  /// returns to the composer. Null in forms that are not the side panel.
+  /// Closes the side panel before one of the 当前对话 cards opens its page.
   final VoidCallback? onClose;
-
-  void _pickModel(BuildContext context, WidgetRef ref, ModelSelection? current) {
-    // Picked for this conversation on this connection, or for neither.
-    final scope = ref.read(modelSelectionScopeProvider);
-    final client = ref.read(activeConnectionProvider).value?.client;
-    showModelSheet(
-      context,
-      current: current,
-      onSelected: (selection) {
-        if (!identical(ref.read(modelSelectionScopeProvider), scope) ||
-            !identical(ref.read(activeConnectionProvider).value?.client, client) ||
-            ref.read(currentSessionProvider) != sessionId ||
-            // The list can learn what kind of subagent this is while the sheet is open.
-            ref.read(subagentParentProvider(sessionId))?.address.mode == SubagentMode.oneShot) {
-          return;
-        }
-        ref.read(chatProvider(sessionId).notifier).setModel(selection);
-      },
-    );
-  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -63,16 +35,6 @@ class ConversationOverview extends ConsumerWidget {
       ref.watch(chatProvider(sessionId).select((s) => s.title)),
       summary?.title,
     ].map((t) => t?.trim()).firstWhere((t) => t?.isNotEmpty ?? false, orElse: () => null);
-    // A one-shot subagent takes no messages, nor another model.
-    final readOnly = ref.watch(
-      subagentParentProvider(sessionId).select((p) => p?.address.mode == SubagentMode.oneShot),
-    );
-    final model = ref.watch(chatProvider(sessionId).select((s) => s.model));
-    final catalog = ref.watch(currentModelCatalogProvider);
-    final effective = model ?? catalog?.defaultSelection;
-    final effort = effective?.reasoningEffort;
-    final host = ref.watch(activeConnectionProvider.select((c) => c.value?.label));
-    final workspace = folderLabel(summary?.cwd);
     final nativeActions = ref.watch(nativeSessionActionsProvider);
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
@@ -80,19 +42,6 @@ class ConversationOverview extends ConsumerWidget {
         Text(title ?? l10n.commonNewChat, style: theme.textTheme.titleMedium),
         const SizedBox(height: 12),
         SessionHero(sessionId: sessionId, title: null, gutter: 0),
-        if (workspace != null) _Row(icon: AppIcons.workspace, label: l10n.shellPanelWorkspace, value: workspace),
-        _Row(
-          key: const ValueKey('overview-model'),
-          icon: AppIcons.model,
-          label: l10n.shellPanelModel,
-          value: [modelShortName(effective, catalog), if (effort != null) effortLabel(effort)].join(' · '),
-          onTap: readOnly ? null : () => _pickModel(context, ref, effective),
-        ),
-        _Row(icon: AppIcons.remoteHosts, label: l10n.shellPanelHost, value: host ?? l10n.commonThisPhone),
-        const SizedBox(height: 18),
-        Semantics(header: true, child: Text(l10n.catalogCurrentChat, style: groupTitleStyle(context))),
-        const SizedBox(height: 8),
-        // The same ten cards as 全部功能 › 当前对话, acting on this conversation.
         CurrentChatFeatures(sessionId: sessionId, onBeforeOpen: onClose),
         if (nativeActions.isNotEmpty) const SizedBox(height: 8),
         // What plugins can do to this conversation, each signed with whose it is.

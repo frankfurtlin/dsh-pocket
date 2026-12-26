@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../l10n/l10n.dart';
 import '../ui/common/empty_view.dart';
-import '../ui/shell/page_frame.dart' show AppPage, GlassIconButton;
+import '../ui/shell/page_frame.dart' show AppPage;
 import '../ui/theme/app_icons.dart';
 import '../ui/theme/theme.dart';
 import 'digest_api.dart';
@@ -52,6 +52,10 @@ class _DigestPageState extends State<DigestPage> {
   /// 默认选中的当天；null 是「全部日期」。切日期时自动收起简报。
   DateTime? _dateFilter;
   bool _briefExpanded = true;
+
+  /// 每日简报已经因「全部读完」自动收起的版本号；同版手动展开后不再强行收起，
+  /// 直到有未读或换了新一版简报。
+  String? _briefAllReadId;
 
   String? _nextCursor;
   bool _hasMore = true;
@@ -147,6 +151,7 @@ class _DigestPageState extends State<DigestPage> {
         ..addAll(unread);
       _doneSummary = done;
       _through = through;
+      _autoCollapseReadBrief();
     });
   }
 
@@ -230,6 +235,7 @@ class _DigestPageState extends State<DigestPage> {
       setState(() {
         _summary = summary;
         _error = null;
+        _autoCollapseReadBrief();
       });
       // 用户已经看到这一版简报；后台之后不必再为它补一条通知。
       unawaited(DigestApi.markSummarySeen(summary.id));
@@ -406,6 +412,27 @@ class _DigestPageState extends State<DigestPage> {
     return _isRead(item);
   }
 
+  /// 这一版每日简报的条目是否全部已读。只看摘要条目；最新突发 P0 不在
+  /// 「每日简报」里，仍留在时间线中。
+  bool _briefAllRead() {
+    final summary = _summary;
+    if (summary == null || summary.items.isEmpty) return false;
+    return summary.items.every(_isRead);
+  }
+
+  /// 每日简报全部读完后自动收起一次；同版手动展开不会被下一次 build 或
+  /// 刷新强行收回，直到简报里又出现未读 / 取消已读，或换了一版。
+  void _autoCollapseReadBrief() {
+    final summary = _summary;
+    if (summary == null || !_briefAllRead()) {
+      _briefAllReadId = null;
+      return;
+    }
+    if (_briefAllReadId == summary.id) return;
+    _briefAllReadId = summary.id;
+    _briefExpanded = false;
+  }
+
   List<DigestItem> get _breaking {
     final summary = _summary;
     if (summary == null) return const [];
@@ -439,6 +466,7 @@ class _DigestPageState extends State<DigestPage> {
     final summary = _summary;
     if (summary == null || !_hasUnreadToday) return;
     final priorDone = _doneSummary;
+    final priorExpanded = _briefExpanded;
     final token = ++_doneToken;
     final added = <String>{
       for (final item in summary.items)
@@ -453,6 +481,7 @@ class _DigestPageState extends State<DigestPage> {
       _doneSummary = summary.id;
       _read.addAll(added);
       _unread.removeAll(clearedUnread);
+      _autoCollapseReadBrief();
     });
     await Future.wait([
       _readStore.addAll(added),
@@ -476,6 +505,8 @@ class _DigestPageState extends State<DigestPage> {
                 _doneSummary = priorDone;
                 _read.removeAll(added);
                 if (clearedUnread.isNotEmpty) _unread.addAll(clearedUnread);
+                _briefExpanded = priorExpanded;
+                _autoCollapseReadBrief();
               });
               unawaited(_readStore.removeAll(added));
               if (clearedUnread.isNotEmpty) unawaited(_readStore.addUnread(clearedUnread));
@@ -491,6 +522,7 @@ class _DigestPageState extends State<DigestPage> {
     setState(() {
       _unread.remove(item.id);
       _read.add(item.id);
+      _autoCollapseReadBrief();
     });
     unawaited(_readStore.removeUnread([item.id]));
     unawaited(_readStore.addAll([item.id]));
@@ -502,6 +534,7 @@ class _DigestPageState extends State<DigestPage> {
     setState(() {
       _read.remove(item.id);
       _unread.add(item.id);
+      _autoCollapseReadBrief();
     });
     unawaited(_readStore.removeAll([item.id]));
     unawaited(_readStore.addUnread([item.id]));
@@ -627,7 +660,6 @@ class _DigestPageState extends State<DigestPage> {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = context.l10n;
     final rows = _rows();
     final physics = AppMotion.scrollPhysics(context) ?? const AlwaysScrollableScrollPhysics();
     return RefreshIndicator(
@@ -638,14 +670,6 @@ class _DigestPageState extends State<DigestPage> {
         showLargeTitle: false,
         physics: physics,
         controller: _scroll,
-        actions: [
-          GlassIconButton(
-            key: const ValueKey('digest-search'),
-            icon: AppIcons.search,
-            tooltip: l10n.digestSearchTitle,
-            onPressed: _openSearch,
-          ),
-        ],
         slivers: [
           SliverPadding(
             padding: const EdgeInsets.symmetric(horizontal: AppSpace.gutter),
@@ -702,25 +726,54 @@ class _DigestPageState extends State<DigestPage> {
     final l10n = context.l10n;
     final selected = _dateFilter;
     final label = selected == null ? l10n.digestAllDates : MaterialLocalizations.of(context).formatMediumDate(selected);
+    const height = 40.0;
+    final style = TextButton.styleFrom(
+      minimumSize: const Size(0, height),
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    );
+    final searchStyle = TextButton.styleFrom(
+      minimumSize: const Size(height, height),
+      padding: EdgeInsets.zero,
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    );
     return Padding(
       padding: const EdgeInsets.only(top: 2, bottom: 6),
-      child: Wrap(
-        spacing: 4,
-        runSpacing: 4,
-        crossAxisAlignment: WrapCrossAlignment.center,
+      child: Row(
         children: [
-          TextButton.icon(
-            key: const ValueKey('digest-date-filter'),
-            icon: Icon(AppIcons.calendar, size: 18),
-            label: Text(label),
-            onPressed: () => unawaited(_pickDate()),
-          ),
-          if (selected != null)
-            TextButton(
-              key: const ValueKey('digest-date-clear'),
-              onPressed: () => unawaited(_setDateFilter(null)),
-              child: Text(l10n.digestAllDates),
+          Expanded(
+            child: Wrap(
+              spacing: 4,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                TextButton.icon(
+                  key: const ValueKey('digest-date-filter'),
+                  style: style,
+                  icon: Icon(AppIcons.calendar, size: 18),
+                  label: Text(label),
+                  onPressed: () => unawaited(_pickDate()),
+                ),
+                if (selected != null)
+                  TextButton(
+                    key: const ValueKey('digest-date-clear'),
+                    style: style,
+                    onPressed: () => unawaited(_setDateFilter(null)),
+                    child: Text(l10n.digestAllDates),
+                  ),
+              ],
             ),
+          ),
+          const SizedBox(width: 4),
+          Tooltip(
+            message: l10n.digestSearchTitle,
+            child: TextButton(
+              key: const ValueKey('digest-search'),
+              style: searchStyle,
+              onPressed: _openSearch,
+              child: Icon(AppIcons.search, size: 20),
+            ),
+          ),
         ],
       ),
     );

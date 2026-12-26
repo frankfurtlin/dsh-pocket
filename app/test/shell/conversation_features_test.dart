@@ -1,14 +1,15 @@
-// The conversation side panel's 信息 tab: below the Host row it carries the
-// same ten 当前对话 cards as 全部功能, each acting on the panel's conversation.
+// The conversation side panel now has no 信息/插件 tabs, no workspace/model/host
+// rows, no heading, no foot shortcuts and only six 当前对话 cards.
 
 import 'package:dsh_app/l10n/l10n.dart';
-import 'package:dsh_app/state/chat_state.dart';
-import 'package:dsh_app/state/connection_state.dart';
-import 'package:dsh_app/state/models_state.dart';
-import 'package:dsh_app/state/sessions_state.dart';
-import 'package:dsh_app/ui/features/feature_catalog.dart';
 import 'package:dsh_app/plugins/native/native_state.dart';
+import 'package:dsh_app/state/chat_state.dart';
+import 'package:dsh_app/state/sessions_state.dart';
+import 'package:dsh_app/ui/common/segmented_pill.dart';
+import 'package:dsh_app/ui/features/current_chat_features.dart';
+import 'package:dsh_app/ui/features/feature_catalog.dart';
 import 'package:dsh_app/ui/session/conversation_overview.dart';
+import 'package:dsh_app/ui/session/conversation_panel.dart';
 import 'package:dsh_app/ui/session/session_artifacts.dart';
 import 'package:dsh_app/ui/theme/theme.dart';
 import 'package:dsh_client/dsh_client.dart' show SessionSummary;
@@ -31,7 +32,12 @@ class _FakeSessions extends SessionsController {
   Future<List<SessionSummary>> build() async => const [];
 }
 
-Future<void> _pumpOverview(WidgetTester tester, {VoidCallback? onClose, Size logical = const Size(360, 1400)}) async {
+Future<void> _pump(
+  WidgetTester tester,
+  Widget child, {
+  VoidCallback? onClose,
+  Size logical = const Size(360, 1400),
+}) async {
   tester.view.physicalSize = logical * 3;
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.reset);
@@ -40,8 +46,6 @@ Future<void> _pumpOverview(WidgetTester tester, {VoidCallback? onClose, Size log
       overrides: [
         chatProvider(_session).overrideWith(() => _FakeChat(_session)),
         sessionsProvider.overrideWith(_FakeSessions.new),
-        activeConnectionProvider.overrideWithValue(const AsyncData(null)),
-        currentModelCatalogProvider.overrideWithValue(null),
         nativeSessionActionsProvider.overrideWithValue(const []),
       ],
       child: MaterialApp(
@@ -53,11 +57,7 @@ Future<void> _pumpOverview(WidgetTester tester, {VoidCallback? onClose, Size log
         home: Scaffold(
           body: Align(
             alignment: Alignment.topLeft,
-            child: SizedBox(
-              width: 360,
-              height: logical.height,
-              child: ConversationOverview(sessionId: _session, onClose: onClose),
-            ),
+            child: SizedBox(width: 360, height: logical.height, child: child),
           ),
         ),
       ),
@@ -68,32 +68,43 @@ Future<void> _pumpOverview(WidgetTester tester, {VoidCallback? onClose, Size log
   }
 }
 
+Future<void> _pumpOverview(WidgetTester tester, {VoidCallback? onClose}) => _pump(
+  tester,
+  ConversationOverview(sessionId: _session, onClose: onClose),
+  onClose: onClose,
+);
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('所有十个 当前对话 卡片都在 主机 下面，并沿用 全部功能 的标题与说明', (tester) async {
+  testWidgets('侧栏只保留六张当前对话卡片，去掉工作区 / 模型 / 主机、分组标题和另外四张卡', (tester) async {
     await _pumpOverview(tester);
 
-    expect(currentChatFeatures.length, 10);
-    expect(find.text(_zh.catalogCurrentChat), findsOneWidget);
-    final hostY = tester.getTopLeft(find.text(_zh.shellPanelHost)).dy;
-    final headingY = tester.getTopLeft(find.text(_zh.catalogCurrentChat)).dy;
-    expect(headingY, greaterThan(hostY), reason: '卡片区在 主机 下面');
+    expect(currentChatFeatures.length, 10, reason: '全部功能仍保留完整的当前对话组');
+    expect(CurrentChatFeatures.cardIds, ['session-detail', 'artifacts', 'files', 'terminal', 'jobs', 'skills']);
+    expect(find.text(_zh.catalogCurrentChat), findsNothing);
+    expect(find.byKey(const ValueKey('overview-model')), findsNothing);
+    expect(find.text('工作区'), findsNothing);
+    expect(find.text('模型'), findsNothing);
+    expect(find.text('主机'), findsNothing);
 
-    for (final item in currentChatFeatures) {
-      final card = find.byKey(ValueKey('current-chat-${item.id}'));
-      expect(card, findsOneWidget, reason: item.id);
+    for (final id in CurrentChatFeatures.cardIds) {
+      final item = currentChatFeatures.firstWhere((item) => item.id == id);
+      final card = find.byKey(ValueKey('current-chat-$id'));
+      expect(card, findsOneWidget, reason: id);
       expect(
         find.descendant(of: card, matching: find.text(item.titleIn(_zh))),
         findsOneWidget,
-        reason: item.id,
+        reason: id,
       );
       expect(
         find.descendant(of: card, matching: find.text(item.summary)),
         findsOneWidget,
-        reason: item.id,
+        reason: id,
       );
-      expect(tester.getTopLeft(card).dy, greaterThan(headingY), reason: item.id);
+    }
+    for (final id in ['export', 'plan-goal', 'subagents', 'reference']) {
+      expect(find.byKey(ValueKey('current-chat-$id')), findsNothing, reason: id);
     }
   });
 
@@ -111,14 +122,18 @@ void main() {
     expect(page.sessionId, _session, reason: '打开的是侧栏这个对话，不是别的对话');
   });
 
-  testWidgets('引用文件和对话 卡片同样先收侧栏，留在对话页', (tester) async {
-    var closed = 0;
-    await _pumpOverview(tester, onClose: () => closed++);
+  testWidgets('侧栏顶部没有 信息 / 插件 切换，底部没有 插件 / 设置 快捷按钮', (tester) async {
+    await _pump(
+      tester,
+      ConversationPanel(sessionId: _session, onClose: () {}),
+      logical: const Size(360, 800),
+    );
 
-    await tester.tap(find.byKey(const ValueKey('current-chat-reference')));
-    await tester.pump(const Duration(milliseconds: 400));
-
-    expect(closed, 1);
-    expect(find.byType(ConversationOverview), findsOneWidget, reason: '没有打开别的页面，回到输入框所在的对话');
+    expect(find.byType(SegmentedPill<String>), findsNothing);
+    expect(find.text('信息'), findsNothing);
+    expect(find.text(_zh.hubPlugins), findsNothing);
+    expect(find.byKey(const ValueKey('quick-panel-plugins')), findsNothing);
+    expect(find.byKey(const ValueKey('quick-panel-settings')), findsNothing);
+    expect(find.byKey(const ValueKey('pane-open-full')), findsOneWidget);
   });
 }

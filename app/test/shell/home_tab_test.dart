@@ -237,7 +237,7 @@ void main() {
     expect(_tab(tester), HomeTab.settings);
   });
 
-  testWidgets('对话侧栏在 主机 下面显示 当前对话 十张卡片，点一张打开这个会话的功能并收起侧栏', (tester) async {
+  testWidgets('对话侧栏只留精简信息与六张卡片，没有切换/底部入口，点一张仍打开这个会话的功能并收起', (tester) async {
     const session = 'panel-session';
     await _pumpShell(
       tester,
@@ -255,14 +255,20 @@ void main() {
 
     await tester.dragFrom(const Offset(300, 300), const Offset(-260, 0));
     await tester.pumpAndSettle();
-    expect(find.text(_zh.catalogCurrentChat), findsOneWidget);
-    expect(find.text(_zh.shellPanelHost), findsOneWidget);
+    expect(find.byType(SegmentedPill<String>), findsNothing);
+    expect(find.text(_zh.catalogCurrentChat), findsNothing);
+    expect(find.text('工作区'), findsNothing);
+    expect(find.text('模型'), findsNothing);
+    expect(find.text('主机'), findsNothing);
+    expect(find.byKey(const ValueKey('quick-panel-plugins')), findsNothing);
+    expect(find.byKey(const ValueKey('quick-panel-settings')), findsNothing);
+    for (final id in ['session-detail', 'artifacts', 'files', 'terminal', 'jobs', 'skills']) {
+      expect(find.byKey(ValueKey('current-chat-$id')), findsOneWidget, reason: id);
+    }
+    for (final id in ['export', 'plan-goal', 'subagents', 'reference']) {
+      expect(find.byKey(ValueKey('current-chat-$id')), findsNothing, reason: id);
+    }
     final card = find.byKey(const ValueKey('current-chat-artifacts'));
-    expect(card, findsOneWidget);
-    expect(
-      tester.getTopLeft(find.text(_zh.catalogCurrentChat)).dy,
-      greaterThan(tester.getTopLeft(find.text(_zh.shellPanelHost)).dy),
-    );
 
     await tester.ensureVisible(card);
     await tester.pumpAndSettle();
@@ -274,7 +280,7 @@ void main() {
 
     Navigator.of(tester.element(find.byType(SessionArtifactsPage))).pop();
     await tester.pumpAndSettle();
-    expect(find.text(_zh.catalogCurrentChat), findsNothing, reason: '返回时侧栏已收起');
+    expect(find.byKey(const ValueKey('current-chat-artifacts')), findsNothing, reason: '返回时侧栏已收起');
   });
 
   testWidgets('消息 shows 兴趣推送 as a root page, and 对话 comes back', (tester) async {
