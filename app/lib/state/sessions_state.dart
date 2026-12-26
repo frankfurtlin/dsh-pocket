@@ -326,7 +326,19 @@ class SessionsController extends AsyncNotifier<List<SessionSummary>> {
         });
       }
     }
-    if (skipColdRead(rows: _all.length, ageSeconds: _cachedAgeSeconds)) {
+    final cache = r.read(readListCacheProvider);
+    final visible = _visible();
+    // 新鲜快照只有仍是当前来源（同一个 client / identity）时才能挡住这一发
+    // 全量读。重连后 client 会换：旧列表在 cache.current 里已经失效，抽屉会
+    // 退到「更新中 · 上次结果」；这里若照旧 skip，就永远等不到新列表。
+    final sourceCurrent = cache.current(visible, identity, conn.client);
+    if (!sourceCurrent) {
+      PerfTrace.note('session_list_stale', 0, {
+        'rows': visible.length,
+        'ageS': ?_cachedAgeSeconds,
+      });
+    }
+    if (sourceCurrent && skipColdRead(rows: _all.length, ageSeconds: _cachedAgeSeconds)) {
       PerfTrace.note('session_list_skipped', 0, {
         'rows': _all.length,
         'ageS': _cachedAgeSeconds,
@@ -345,7 +357,7 @@ class SessionsController extends AsyncNotifier<List<SessionSummary>> {
       });
       ref.onDispose(idle.cancel);
       _buildRead = null;
-      return _visible();
+      return visible;
     }
     return _buildRead = _load(r, conn.client, seq, identity);
   }

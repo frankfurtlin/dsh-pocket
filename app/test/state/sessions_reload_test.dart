@@ -114,4 +114,40 @@ void main() {
     final refresh = cache.refresh(ReadListKind.sessions, _testIdentity, container.read(sessionsProvider).value);
     expect(refresh?.pending, isNot(true), reason: '被取代的 reload 结束后不能还显示更新中');
   });
+
+  test('换了 client 以后，新鲜快照不能把列表留在上一来源的只读态', () async {
+    SharedPreferences.setMockInitialValues({});
+    final clientA = _FakeClient([_summary('a')]);
+    final clientB = _FakeClient([_summary('b'), _summary('c')]);
+    final directory = Directory.systemTemp.createTempSync('dsh-sessions-source-');
+    addTearDown(() => directory.deleteSync(recursive: true));
+    final container = ProviderContainer(
+      overrides: [
+        activeHostProvider.overrideWith(_Host.new),
+        readListLiveConnectionProvider.overrideWith((ref) => ref.watch(_testLiveProvider)),
+        readListIdentityProvider.overrideWithValue(_testIdentity),
+        sessionRowSnapshotProvider.overrideWithValue(SessionRowSnapshot(directory: () async => directory)),
+      ],
+    );
+    addTearDown(container.dispose);
+    addTearDown(clientA.events.close);
+    addTearDown(clientB.events.close);
+    container.read(_testLiveProvider.notifier).set(
+      HostConnection(client: clientA, kind: HostKind.ssh, hostId: 'h'),
+    );
+
+    await container.read(sessionsProvider.future);
+    expect(clientA.listCalls, 1);
+
+    // 同一 Host 上重新连了一条新的 client；内存里还有新鲜快照。
+    container.read(_testLiveProvider.notifier).set(
+      HostConnection(client: clientB, kind: HostKind.ssh, hostId: 'h'),
+    );
+    await container.read(sessionsProvider.future);
+
+    expect(clientB.listCalls, 1, reason: '新 client 不是快照来源，必须重新读列表，不能直接沿用旧 origin');
+    final cache = container.read(readListCacheProvider);
+    final all = container.read(sessionsProvider).requireValue;
+    expect(cache.current(all, _testIdentity, clientB), isTrue, reason: '读完以后来源要对上当前 client，抽屉才不再是只读「更新中」');
+  });
 }

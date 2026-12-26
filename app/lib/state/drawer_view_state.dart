@@ -16,6 +16,7 @@ import 'package:flutter/widgets.dart' show StringCharacters;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../diagnostics/perf_trace.dart';
 import '../l10n/l10n.dart';
 import 'bots_state.dart';
 import 'hosts_state.dart';
@@ -539,6 +540,17 @@ final drawerScopeProvider = Provider<DrawerScope?>((ref) {
   final pending = ref.watch(workspaceFilterPendingProvider);
   final workspaceKnown = prefs.selected == null || registryCurrent && registry.ready && workspace != null;
   if (!validSource || pending || !workspaceKnown || cache.origin(all) != null && !prefs.loaded) {
+    if (connection != null && !sessions.isLoading && activity?.pending != true) {
+      // 读端在「只读」但手里没有一发正在飞的 list 读：下次诊断里能看到是
+      // 来源失效、工作区还没好，还是筛选/偏好还在加载，而不是只有一句「更新中」。
+      PerfTrace.note('drawer_readonly', 0, {
+        'source': validSource,
+        'filter': pending,
+        'workspace': workspaceKnown,
+        'prefs': prefs.loaded,
+        'failed': activity?.failed == true,
+      });
+    }
     final cached = cache.get<CachedSessions>(key);
     if (cached == null) return null;
     // Once a registry is known, deletion or a changed path/membership version
