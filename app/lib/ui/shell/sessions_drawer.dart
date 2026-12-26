@@ -68,9 +68,11 @@ Color sessionSelectionColor(BuildContext context) {
 
 /// The sessions drawer: brand and "新对话" on top, search, the workspace
 /// switcher with the list's options, the status filters, the active host's
-/// conversations (pinned, folders, then by day), and an identity bar at the
-/// bottom (the host, 全部功能, 消息, 设置). In multi-select the brand row and
-/// the identity bar give way to the selection header and its action bar.
+/// conversations (pinned, folders, then by day). The persistent wide sidebar
+/// also keeps the identity bar at the bottom (the host, 全部功能, 消息, 设置)
+/// as its level-1 navigation; the pull-over drawer on phones hides it — the
+/// home tab bar already carries 消息 and 设置. In multi-select the brand row
+/// gives way to the selection header and the identity bar to its action bar.
 class SessionsDrawer extends ConsumerWidget {
   const SessionsDrawer({
     super.key,
@@ -80,6 +82,7 @@ class SessionsDrawer extends ConsumerWidget {
     this.now,
     this.identityBarHeight,
     this.drawerMotion,
+    this.showIdentityBar = true,
   });
 
   final VoidCallback onClose;
@@ -102,6 +105,10 @@ class SessionsDrawer extends ConsumerWidget {
   /// glass surface re-samples the whole chat behind it every frame, which is
   /// the expensive part on mid-range GPUs.
   final Animation<double>? drawerMotion;
+
+  /// The pull-over phone drawer hides the bottom identity bar; the persistent
+  /// wide sidebar keeps it as its level-1 navigation.
+  final bool showIdentityBar;
 
   /// Where the content sits in from either edge: the search bar, the rows'
   /// highlights and the identity bar's keys.
@@ -165,10 +172,7 @@ class SessionsDrawer extends ConsumerWidget {
                       ),
                       // When even the lockup's room is not enough, 新对话
                       // keeps its glyph and lets its words go.
-                      NewChatButton(
-                        onTap: newChat,
-                        compact: NewChatButton.widthOf(context) > box.maxWidth - (36 + 8),
-                      ),
+                      NewChatButton(onTap: newChat, compact: NewChatButton.widthOf(context) > box.maxWidth - (36 + 8)),
                     ],
                   ),
                 ),
@@ -199,6 +203,24 @@ class SessionsDrawer extends ConsumerWidget {
       child: _SessionList(onClose: onClose, now: now),
     );
 
+    Widget selectionBar() => SelectionActionBar(
+      key: const ValueKey('selecting'),
+      onMove: () {
+        if (ref.read(drawerScopeProvider)?.readOnly == false) {
+          moveToFolderFlow(context, ref, ref.read(drawerSelectionProvider)?.toList() ?? const []);
+        }
+      },
+      onPin: () {
+        if (ref.read(drawerScopeProvider)?.readOnly == false) pinSelectionFlow(context, ref);
+      },
+      onArchive: () {
+        if (ref.read(drawerScopeProvider)?.readOnly == false) archiveSelectionFlow(context, ref);
+      },
+      onDelete: () {
+        if (ref.read(drawerScopeProvider)?.readOnly == false) unawaited(deleteSelectionFlow(context, ref));
+      },
+    );
+    final selection = AnimatedSwitcher(duration: quick, child: selecting ? selectionBar() : const SizedBox.shrink());
     const radius = BorderRadius.only(topRight: Radius.circular(AppShape.xl), bottomRight: Radius.circular(AppShape.xl));
     final content = Material(
       type: MaterialType.transparency,
@@ -222,63 +244,35 @@ class SessionsDrawer extends ConsumerWidget {
               ...top,
               Expanded(child: list),
             ],
-            // The action bar lies exactly over the identity bar, which
-            // keeps its size while hidden: same height at any text size.
+            // The pull-over drawer's selection bar is its only footer; the
+            // persistent sidebar keeps IdentityBar and lays the selection bar
+            // over it so the footer height stays put while selecting.
             _ReportHeight(
               height: identityBarHeight,
-              child: Stack(
-                children: [
-                  AnimatedOpacity(
-                    opacity: selecting ? 0 : 1,
-                    duration: quick,
-                    child: IgnorePointer(
-                      ignoring: selecting,
-                      child: ExcludeSemantics(
-                        excluding: selecting,
-                        child: IdentityBar(
-                          onHost: () => showHostSheet(context, onManage: () => onOpen(DrawerDestination.remote)),
-                          onFeatures: () => onOpen(DrawerDestination.features),
-                          onMessages: onMessages,
-                          onSettings: () => onOpen(DrawerDestination.settings),
-                          onSettingsHold: () => onOpen(DrawerDestination.settingsSearch),
+              child: showIdentityBar
+                  ? Stack(
+                      children: [
+                        AnimatedOpacity(
+                          opacity: selecting ? 0 : 1,
+                          duration: quick,
+                          child: IgnorePointer(
+                            ignoring: selecting,
+                            child: ExcludeSemantics(
+                              excluding: selecting,
+                              child: IdentityBar(
+                                onHost: () => showHostSheet(context, onManage: () => onOpen(DrawerDestination.remote)),
+                                onFeatures: () => onOpen(DrawerDestination.features),
+                                onMessages: onMessages,
+                                onSettings: () => onOpen(DrawerDestination.settings),
+                                onSettingsHold: () => onOpen(DrawerDestination.settingsSearch),
+                              ),
+                            ),
+                          ),
                         ),
-                      ),
-                    ),
-                  ),
-                  Positioned.fill(
-                    child: AnimatedSwitcher(
-                      duration: quick,
-                      child: selecting
-                          ? SelectionActionBar(
-                              key: const ValueKey('selecting'),
-                              onMove: () {
-                                if (ref.read(drawerScopeProvider)?.readOnly == false) {
-                                  moveToFolderFlow(
-                                    context,
-                                    ref,
-                                    ref.read(drawerSelectionProvider)?.toList() ?? const [],
-                                  );
-                                }
-                              },
-                              onPin: () {
-                                if (ref.read(drawerScopeProvider)?.readOnly == false) pinSelectionFlow(context, ref);
-                              },
-                              onArchive: () {
-                                if (ref.read(drawerScopeProvider)?.readOnly == false) {
-                                  archiveSelectionFlow(context, ref);
-                                }
-                              },
-                              onDelete: () {
-                                if (ref.read(drawerScopeProvider)?.readOnly == false) {
-                                  unawaited(deleteSelectionFlow(context, ref));
-                                }
-                              },
-                            )
-                          : const SizedBox.shrink(),
-                    ),
-                  ),
-                ],
-              ),
+                        Positioned.fill(child: selection),
+                      ],
+                    )
+                  : selection,
             ),
           ],
         ),
@@ -883,9 +877,9 @@ class _RemoteEmptyState extends ConsumerWidget {
   }
 }
 
-/// The drawer's footer: the host icon opens its details; the name and dropdown
-/// switch hosts. 全部功能, 消息 and 设置 follow as round buttons of the same
-/// size.
+/// The persistent sidebar's footer: the host icon opens its details; the name
+/// and dropdown switch hosts. 全部功能, 消息 and 设置 follow as round buttons
+/// of the same size. The pull-over phone drawer does not draw it.
 class IdentityBar extends ConsumerWidget {
   const IdentityBar({
     super.key,

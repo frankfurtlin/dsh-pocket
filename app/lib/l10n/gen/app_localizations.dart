@@ -6482,23 +6482,11 @@ abstract class L10n {
   /// **'在输入框用 @ 引用'**
   String get catalogReferenceSummary;
 
-  /// No description provided for @catalogAutomationSection.
-  ///
-  /// In zh, this message translates to:
-  /// **'自动化'**
-  String get catalogAutomationSection;
-
   /// No description provided for @catalogSchedules.
   ///
   /// In zh, this message translates to:
   /// **'自动化任务'**
   String get catalogSchedules;
-
-  /// No description provided for @catalogSchedulesSummary.
-  ///
-  /// In zh, this message translates to:
-  /// **'定时与周期任务'**
-  String get catalogSchedulesSummary;
 
   /// No description provided for @catalogPermission.
   ///
@@ -6529,12 +6517,6 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'插件'**
   String get catalogPlugins;
-
-  /// No description provided for @catalogPluginsSummary.
-  ///
-  /// In zh, this message translates to:
-  /// **'已安装与插件市场'**
-  String get catalogPluginsSummary;
 
   /// No description provided for @catalogCordisSummary.
   ///

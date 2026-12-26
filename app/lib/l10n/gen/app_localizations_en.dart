@@ -3681,13 +3681,7 @@ class L10nEn extends L10n {
   String get catalogReferenceSummary => 'Use @ in the composer';
 
   @override
-  String get catalogAutomationSection => 'Automation';
-
-  @override
   String get catalogSchedules => 'Automations';
-
-  @override
-  String get catalogSchedulesSummary => 'Scheduled and recurring tasks';
 
   @override
   String get catalogPermission => 'Permissions';
@@ -3703,9 +3697,6 @@ class L10nEn extends L10n {
 
   @override
   String get catalogPlugins => 'Plugins';
-
-  @override
-  String get catalogPluginsSummary => 'Installed plugins and markets';
 
   @override
   String get catalogCordisSummary => 'Dynamic panels from plugins';

@@ -42,7 +42,9 @@ terminal, export, jobs, plan/goal, skills, subagents and references — each act
 conversation and closing the panel first.
 
 Automation tasks and plugin management live under **Settings → Capabilities**; **All features**
-keeps the do-it-now entries and the host plugin panels.
+keeps the do-it-now entries and the host plugin panels. On phones the three-tab bar is the primary
+navigation, so the conversation drawer no longer draws its bottom identity bar (host, All features,
+Messages, Settings); the persistent sidebar on wide screens keeps it as its only level-1 navigation.
 
 ## Install
 

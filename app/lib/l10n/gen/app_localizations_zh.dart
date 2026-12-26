@@ -3490,13 +3490,7 @@ class L10nZh extends L10n {
   String get catalogReferenceSummary => '在输入框用 @ 引用';
 
   @override
-  String get catalogAutomationSection => '自动化';
-
-  @override
   String get catalogSchedules => '自动化任务';
-
-  @override
-  String get catalogSchedulesSummary => '定时与周期任务';
 
   @override
   String get catalogPermission => '权限';
@@ -3512,9 +3506,6 @@ class L10nZh extends L10n {
 
   @override
   String get catalogPlugins => '插件';
-
-  @override
-  String get catalogPluginsSummary => '已安装与插件市场';
 
   @override
   String get catalogCordisSummary => '插件创建的动态面板';

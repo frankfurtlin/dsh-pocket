@@ -510,6 +510,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with TickerProviderStateM
                             onMessages: () => _showTab(HomeTab.messages),
                             identityBarHeight: _identityBar,
                             drawerMotion: _drawer,
+                            showIdentityBar: false,
                           ),
                           onClose: _closeDrawer,
                         ),

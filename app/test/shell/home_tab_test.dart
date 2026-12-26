@@ -391,14 +391,14 @@ void main() {
 
     // The tab step wins: the drawer is still over the conversation.
     expect(_tab(tester), HomeTab.chats);
-    expect(find.byTooltip(_zh.commonSettings), findsOneWidget);
+    expect(find.byKey(const ValueKey('brand')), findsOneWidget, reason: '抽屉还盖在上面');
 
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
 
     // Now the usual order has its turn.
     expect(_tab(tester), HomeTab.chats);
-    expect(find.byTooltip(_zh.commonSettings), findsNothing);
+    expect(find.byKey(const ValueKey('brand')), findsNothing);
   });
 
   testWidgets('the bar shows on a phone and is gone on a wide window', (tester) async {
@@ -435,7 +435,7 @@ void main() {
     expect(find.byType(SettingsScreen), findsOneWidget);
   });
 
-  testWidgets('the sidebar identity bar reaches 消息 too', (tester) async {
+  testWidgets('宽屏持久侧边栏保留身份栏，消息仍可从那里进入', (tester) async {
     await _pumpShell(tester, logical: _sidebarWindow);
     expect(find.byKey(const ValueKey('persistent-sidebar')), findsOneWidget);
     expect(find.byKey(HomeTabBar.barKey), findsNothing);
@@ -459,16 +459,23 @@ void main() {
     expect(find.byType(SettingsScreen), findsOneWidget);
   });
 
-  testWidgets('the drawer\'s 设置 entry switches tab instead of pushing a page', (tester) async {
+  testWidgets('拉出的抽屉不再显示底部四个入口，设置仍从底部 tab 进入', (tester) async {
     await _pumpShell(tester, drawerOpen: true);
     expect(_tab(tester), HomeTab.chats);
+    expect(find.byKey(const ValueKey('brand')), findsOneWidget);
+    expect(find.byKey(const ValueKey('identity-host-controls')), findsNothing);
+    expect(find.byKey(const ValueKey('identity-host-switcher')), findsNothing);
+    expect(find.byKey(const ValueKey('identity-messages')), findsNothing);
+    expect(find.byTooltip(_zh.hubSettingsAllFeatures), findsNothing);
 
-    await tester.tap(find.byTooltip(_zh.commonSettings));
+    // Close the drawer, then the home tab bar still reaches 设置 in place.
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(HomeTabBar.keyFor(HomeTab.settings)));
     await tester.pumpAndSettle();
 
     expect(_tab(tester), HomeTab.settings);
     expect(find.byType(SettingsScreen), findsOneWidget);
-    // In place under the shell: nothing on the navigator to pop.
     expect(Navigator.of(tester.element(find.byType(HomeShell))).canPop(), isFalse);
   });
 
