@@ -19,7 +19,7 @@ import '../../state/android_features.dart';
 import '../../state/drawer_view_state.dart' show drawerSelectionProvider;
 import '../../state/home_tab_state.dart';
 import '../../state/quick_panel_state.dart';
-import '../../state/sessions_state.dart' show currentSessionProvider;
+import '../../state/sessions_state.dart' show currentSessionProvider, sessionsProvider;
 import '../../digest/digest_page.dart';
 import '../bots/bot_alerts.dart';
 import '../chat/chat_screen.dart';
@@ -113,7 +113,13 @@ class _HomeShellState extends ConsumerState<HomeShell> with TickerProviderStateM
     super.initState();
     _drawer.addListener(() {
       final open = _drawer.value > 0;
-      if (open != _open) setState(() => _open = open);
+      if (open != _open) {
+        // Every pull of the phone drawer asks the Host for a fresh list; the
+        // controller's background throttle is for passive events, not for a
+        // user opening the drawer to look for a conversation added elsewhere.
+        if (open) unawaited(ref.read(sessionsProvider.notifier).reload());
+        setState(() => _open = open);
+      }
     });
     _quickPanel.addListener(() {
       final open = _quickPanel.value > 0;

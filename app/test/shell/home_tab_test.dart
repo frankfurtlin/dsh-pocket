@@ -122,6 +122,15 @@ class _FakeSessions extends SessionsController {
   Future<List<SessionSummary>> build() async => const [];
 }
 
+class _CountingSessions extends _FakeSessions {
+  int reloads = 0;
+
+  @override
+  Future<void> reload() async {
+    reloads++;
+  }
+}
+
 HomeTab _tab(WidgetTester tester) =>
     ProviderScope.containerOf(tester.element(find.byType(HomeShell))).read(homeTabProvider);
 
@@ -361,6 +370,24 @@ void main() {
     await tester.pumpAndSettle();
     final searchTop = tester.getTopLeft(find.byKey(const ValueKey('settings-search'))).dy;
     expect(searchTop, lessThan(90), reason: '设置 tab 不再为空顶栏预留 56dp');
+  });
+
+  testWidgets('每次划开左侧抽屉都向主机重读会话列表', (tester) async {
+    final sessions = _CountingSessions();
+    await _pumpShell(tester, overrides: [sessionsProvider.overrideWith(() => sessions)]);
+    expect(sessions.reloads, 0, reason: '首屏列表由 provider 自己读，不算抽屉打开');
+
+    await tester.dragFrom(const Offset(20, 300), const Offset(280, 0));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('brand')), findsOneWidget);
+    expect(sessions.reloads, 1);
+
+    // Close it, open again: the next look must ask again, not trust the old list.
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await tester.dragFrom(const Offset(20, 300), const Offset(280, 0));
+    await tester.pumpAndSettle();
+    expect(sessions.reloads, 2);
   });
 
   testWidgets('设置 is a root page under the bar, not a pushed one', (tester) async {

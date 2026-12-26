@@ -36,6 +36,11 @@ service on the same host, which exposes `phone_*` tools to the agent over MCP.
 
 Nothing needs to be public except the host you already run.
 
+Pulling the phone's left drawer open reloads the session list from the host every time, so newly
+created conversations show up without waiting for a later event. Opening a conversation automatically
+pages older history back to your last user prompt when the first 50-message window cut it off (up to
+10 pages); the view still starts at the latest message, with that history loaded above.
+
 Inside a conversation, swiping in from the right opens that chat's compact info panel: its title
 and usage, then six **Current chat** cards — details, artifacts, files, terminal, jobs and skills —
 each acting on the same conversation and closing the panel first. There are no 信息/插件 tabs,

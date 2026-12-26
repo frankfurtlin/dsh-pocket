@@ -130,8 +130,8 @@ HomeShell = [ChatScreen] + [SessionsDrawer 左] + [QuickPanel 右] + [SystemEntr
 |---|---|---|
 | 主机列表/SSH/ActiveHost/relay 账号 | `state/hosts_state.dart` | 写 prefs + 安全存储；`ActiveHostController` 唯一改当前主机 |
 | 三路连接装配 | `state/connection_state.dart` | `_connectionForHost()` 是唯一装配点（本机/SSH/relay）；`activeConnectionProvider` 给全 App 用 |
-| 单会话聊天 | `state/chat_state.dart` | `autoDispose.family(sessionId)`；mux 事件折叠、发送/停止、审批、inbox |
-| 会话列表 | `state/sessions_state.dart` | hostEvents 驱动刷新；删除是占位+确认流 |
+| 单会话聊天 | `state/chat_state.dart` | `autoDispose.family(sessionId)`；mux 事件折叠、发送/停止、审批、inbox；打开时自动补页到上一句用户提问，大快照首屏先画尾部再补全 |
+| 会话列表 | `state/sessions_state.dart` | hostEvents 驱动刷新；手机抽屉每次划开强制重读（`reload()` 绕过 20s 节流）；删除是占位+确认流 |
 | 设置与密钥 | `state/settings_state.dart` | 普通偏好 prefs；API key/provider key 只走 secure storage |
 | 插件 | `state/plugins_state.dart` + `state/plugins/` | 安装队列、失败归一、市场索引、更新后需重启引擎 |
 | 更新 | `state/update_state.dart` + `update/` | 检查/下载/校验/安装/特权安装 |
@@ -352,6 +352,10 @@ UI 输入 ─> ChatController.send() ─> DshClient.prompt(sessionId, text)
 - 发送结果未知（连接中断）：同一内容重发复用 requestId，由 Host 去重。
 - `watch()` 保证：每世代先快照；durable 事件 seq 严格连续；assistant revision 跳跃强制重同步；
   连续 6 次瞬时失败结束；401/403 等下一次登录。
+- 打开会话的首屏窗口是 50 / {25, 1}；如果窗口里还没有用户提问（长回合被截在中间），
+  `ChatController` 自动调用 `loadOlder` 直到读到 `source.kind == user` 的消息，最多补 10 页
+  （每页最多 500 条），不改变滚动位置。超过 400 条的大快照先应用尾部 300 条，其余在
+  microtask 里按 300 条一块补回前面，用快照对象本身和 syncScope 防止旧补写覆盖新快照。
 
 ### 5.2 RPC 与 mux
 

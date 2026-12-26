@@ -541,6 +541,10 @@ class ChatController extends Notifier<ChatState> {
   static const progressiveSnapshotTail = 300;
   static const progressiveSnapshotChunk = 300;
 
+  /// 打开会话时自动补历史，最多补这么多页（每页最多 500 条）去找最后一条
+  /// 用户提问。正常会话一两页就命中；完全没有人工提问的会话不会无限翻到底。
+  static const promptHistoryMaxPages = 10;
+
   final String sessionId;
   final ChatTranscript _transcript = ChatTranscript();
   TranscriptCache? _cache;
@@ -556,6 +560,10 @@ class ChatController extends Notifier<ChatState> {
   Object? _modelChange;
   bool _defaultModelSaveFailed = false;
   Object? _historyRead;
+  Future<void>? _olderLoad;
+  Future<void>? _promptHistoryLoad;
+  SessionSnapshotEvent? _backfillOwner;
+  Future<void>? _backfillLoad;
   List<PendingPrompt> _pending = const [];
 
   /// When this device first saw each inbox item it did not send: a waiting
@@ -614,8 +622,7 @@ class ChatController extends Notifier<ChatState> {
     final host = ref.read(activeHostProvider);
     final entries = [
       for (final p in _pending)
-        if (p.offline)
-          OutboxPrompt(requestId: p.requestId, text: p.text, time: p.time, mode: 'queue'),
+        if (p.offline) OutboxPrompt(requestId: p.requestId, text: p.text, time: p.time, mode: 'queue'),
     ];
     await _outbox.save(host.id, sessionId, entries);
   }
@@ -867,6 +874,10 @@ class ChatController extends Notifier<ChatState> {
     _followEpoch = epoch;
     _syncScope = Object();
     _historyRead = null;
+    _olderLoad = null;
+    _promptHistoryLoad = null;
+    _backfillOwner = null;
+    _backfillLoad = null;
     _synchronized = false;
     if (_syncReady.isCompleted) _syncReady = Completer<bool>();
     _stopTimeout?.cancel();
@@ -881,24 +892,31 @@ class ChatController extends Notifier<ChatState> {
   bool _applyFollowEvent(DshEvent event) {
     if (event is! SessionSnapshotEvent) return _transcript.apply(event);
     final events = event.events;
-    if (events.length <= progressiveSnapshotThreshold) return _transcript.apply(event);
+    if (events.length <= progressiveSnapshotThreshold) {
+      _backfillOwner = null;
+      _backfillLoad = null;
+      return _transcript.apply(event);
+    }
     final split = events.length - progressiveSnapshotTail;
     final changed = _transcript.apply(event.withEvents(events.sublist(split)));
-    unawaited(_backfillSnapshot(event, events.sublist(0, split), _syncScope));
+    _backfillOwner = event;
+    final run = Future<void>.microtask(() => _backfillSnapshot(event, events.sublist(0, split), _syncScope));
+    _backfillLoad = run;
+    unawaited(
+      run.whenComplete(() {
+        if (identical(_backfillLoad, run)) _backfillLoad = null;
+      }),
+    );
     return changed;
   }
 
   /// Prepend the older half of a big snapshot in chunks, publishing between
   /// them. Stops as soon as a newer follow (or a newer snapshot) takes over.
-  Future<void> _backfillSnapshot(
-    SessionSnapshotEvent owner,
-    List<SessionLogEvent> head,
-    Object scope,
-  ) async {
+  Future<void> _backfillSnapshot(SessionSnapshotEvent owner, List<SessionLogEvent> head, Object scope) async {
     final ownerRef = ref;
     var end = head.length;
     while (end > 0) {
-      if (!ownerRef.mounted || !identical(scope, _syncScope) || !_synchronized) return;
+      if (!ownerRef.mounted || !identical(scope, _syncScope) || !identical(owner, _backfillOwner)) return;
       final start = end - progressiveSnapshotChunk < 0 ? 0 : end - progressiveSnapshotChunk;
       // The oldest slice carries the snapshot's own `hasMore`.
       _transcript.prependHistory(HistoryPage(head.sublist(start, end), start == 0 && owner.hasMore));
@@ -907,7 +925,7 @@ class ChatController extends Notifier<ChatState> {
       // Yield between chunks so a frame can render and touches stay responsive.
       await Future<void>.delayed(Duration.zero);
     }
-    if (!ownerRef.mounted || !identical(scope, _syncScope)) return;
+    if (!ownerRef.mounted || !identical(scope, _syncScope) || !identical(owner, _backfillOwner)) return;
     _scheduleCacheSave();
   }
 
@@ -965,14 +983,7 @@ class ChatController extends Notifier<ChatState> {
     if (cache == null || !_synchronized) return;
     final events = _transcript.events.toList(growable: false);
     if (events.isEmpty) return;
-    unawaited(
-      cache.write(
-        sessionId,
-        cursor: _transcript.cursor,
-        hasMore: _transcript.hasMoreHistory,
-        events: events,
-      ),
-    );
+    unawaited(cache.write(sessionId, cursor: _transcript.cursor, hasMore: _transcript.hasMoreHistory, events: events));
   }
 
   /// A first prompt may arrive immediately after session/create. Wait for the
@@ -1187,12 +1198,12 @@ class ChatController extends Notifier<ChatState> {
               // One publication: no ready state containing the old inbox.
               final publishWatch = Stopwatch()..start();
               _publish(freshSnapshot: true);
-              PerfTrace.note('chat_publish', publishWatch.elapsedMilliseconds,
-                  {'items': state.items.length});
+              PerfTrace.note('chat_publish', publishWatch.elapsedMilliseconds, {'items': state.items.length});
               if (!_syncReady.isCompleted) _syncReady.complete(true);
               _activateInteraction();
               unawaited(_flushOutbox());
               _scheduleCacheSave();
+              _ensurePromptHistory();
               ref.read(resourceProbeProvider).sample('open', foreground: true);
               _compactTranscript();
             } else if (changed) {
@@ -2319,7 +2330,64 @@ class ChatController extends Notifier<ChatState> {
     }
   }
 
-  Future<void> loadOlder() async {
+  bool get _hasHumanPrompt => _transcript.events.any((e) => e is UserMessageEvent && e.isHumanPrompt);
+
+  /// 打开会话时，第一屏快照可能只有最新 50 条（长回合会被截在中间）；自动
+  /// 往前补页，直到加载到上一次用户提问（或没有更早历史 / 到达页数上限）。
+  /// 不改变滚动位置：列表仍停在最新处，只是历史已经补进可滚动范围。
+  void _ensurePromptHistory() {
+    if (_promptHistoryLoad != null || !_transcript.hasMoreHistory || _hasHumanPrompt) return;
+    final client = _client;
+    if (client == null) return;
+    final scope = _syncScope;
+    final owner = ref;
+    Future<void> run() async {
+      final backfill = _backfillLoad;
+      if (backfill != null) {
+        try {
+          await backfill;
+        } catch (_) {
+          // The snapshot is still usable; continue with what landed.
+        }
+      }
+      var pages = 0;
+      while (owner.mounted &&
+          identical(scope, _syncScope) &&
+          identical(client, _client) &&
+          _synchronized &&
+          !_hasHumanPrompt &&
+          _transcript.hasMoreHistory &&
+          pages < promptHistoryMaxPages) {
+        final before = _transcript.oldestSeq;
+        await loadOlder();
+        pages++;
+        if (!owner.mounted || !identical(scope, _syncScope) || !identical(client, _client)) return;
+        if (_transcript.oldestSeq == before) return;
+      }
+    }
+
+    final load = run();
+    _promptHistoryLoad = load;
+    unawaited(
+      load.whenComplete(() {
+        if (identical(_promptHistoryLoad, load)) _promptHistoryLoad = null;
+      }),
+    );
+  }
+
+  Future<void> loadOlder() {
+    final pending = _olderLoad;
+    if (pending != null) return pending;
+    final run = _loadOlder();
+    late final Future<void> wrapped;
+    wrapped = run.whenComplete(() {
+      if (identical(_olderLoad, wrapped)) _olderLoad = null;
+    });
+    _olderLoad = wrapped;
+    return wrapped;
+  }
+
+  Future<void> _loadOlder() async {
     final client = _client;
     final oldest = _transcript.oldestSeq;
     if (client == null || oldest == null || !_transcript.hasMoreHistory || state.loadingOlder) {
