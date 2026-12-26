@@ -1,7 +1,8 @@
 // 快捷入口: the panel a left swipe over the chat pulls in from the right, the
-// sessions drawer's mirror. It lists destinations the drawer already has and
-// opens them the way the drawer does; what each page requires stays with the
-// page. Which ones and in what order: 设置 › 界面 (quick_panel_items_sheet.dart).
+// sessions drawer's mirror. With no conversation open it lists destinations the
+// drawer already has; with one it becomes that conversation's 信息 / 插件 panel,
+// keeping the chosen shortcuts at its foot. What each page requires stays with
+// the page. Which ones and in what order: 设置 › 界面 (quick_panel_items_sheet.dart).
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -36,7 +37,7 @@ extension DrawerDestinationLook on DrawerDestination {
 }
 
 class QuickPanel extends ConsumerWidget {
-  const QuickPanel({super.key, required this.motion, required this.onOpen, this.sessionId});
+  const QuickPanel({super.key, required this.motion, required this.onOpen, this.onClose, this.sessionId});
 
   /// The conversation open behind it: the panel is about that one, the shortcuts become
   /// its foot. Null: just the shortcuts.
@@ -45,6 +46,9 @@ class QuickPanel extends ConsumerWidget {
   /// The panel's 0 → 1 animation, for its glass ([SlidingGlass]).
   final Animation<double> motion;
   final ValueChanged<DrawerDestination> onOpen;
+
+  /// Closes the panel before a conversation feature card opens its page/flow.
+  final VoidCallback? onClose;
 
   /// Short labels need less than the drawer's 320.
   static const width = 260.0;
@@ -67,7 +71,7 @@ class QuickPanel extends ConsumerWidget {
       child: SafeArea(
         left: false,
         child: switch (sessionId) {
-          final sessionId? => ConversationPanel(sessionId: sessionId, onOpen: onOpen),
+          final sessionId? => ConversationPanel(sessionId: sessionId, onOpen: onOpen, onClose: onClose),
           null => Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

@@ -8711,7 +8711,7 @@ class L10nEn extends L10n {
 
   @override
   String get hubQuickPanelSwipeHint =>
-      'Only over the chat, swiping right to left; it does not open on Messages or Settings. Code blocks, tables and other content that scrolls sideways aren’t affected.';
+      'Only over the chat, swiping right to left; it does not open on Messages or Settings. With a conversation open the panel also shows its info, plugins and ten Current chat feature cards; ticked shortcuts stay at its foot. Code blocks, tables and other content that scrolls sideways aren’t affected.';
 
   @override
   String get hubQuickPanelItems => 'What it lists';

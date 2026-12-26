@@ -144,7 +144,7 @@
   "hubHardwareEnterSendsHint": "When on, Shift+Enter inserts a new line. The on-screen keyboard keeps newlines; Ctrl/⌘+Enter always sends.",
   "hubQuickPanel": "Swipe-left shortcuts",
   "hubQuickPanelSwipe": "Open with a left swipe",
-  "hubQuickPanelSwipeHint": "Only over the chat, swiping right to left; it does not open on Messages or Settings. Code blocks, tables and other content that scrolls sideways aren’t affected.",
+  "hubQuickPanelSwipeHint": "Only over the chat, swiping right to left; it does not open on Messages or Settings. With a conversation open the panel also shows its info, plugins and ten Current chat feature cards; ticked shortcuts stay at its foot. Code blocks, tables and other content that scrolls sideways aren’t affected.",
   "hubQuickPanelItems": "What it lists",
   "hubQuickPanelItemsNone": "Nothing chosen: a left swipe won't open it"
 }

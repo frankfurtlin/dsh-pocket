@@ -1,5 +1,6 @@
-// 基础信息: what a phone's header has no room for. The whole title, where the conversation
-// runs and with which model, and how far it has come.
+// 基础信息 and 当前对话 features: what a phone's header has no room for — the whole
+// title, where the conversation runs and with which model, how far it has come,
+// and the ten cards from 全部功能 that act on this conversation.
 
 import 'package:dsh_client/dsh_client.dart';
 import 'package:material_ui/material_ui.dart';
@@ -13,6 +14,8 @@ import '../../state/models_state.dart';
 import '../../state/session_search.dart' show folderLabel;
 import '../../state/sessions_state.dart';
 import '../../plugins/native/native_state.dart';
+import '../common/app_sheet.dart' show groupTitleStyle;
+import '../features/current_chat_features.dart';
 import '../chat/model_sheet.dart';
 import '../plugins/native/native_taps.dart' show runNativeAction;
 import '../theme/app_icons.dart';
@@ -20,9 +23,13 @@ import '../theme/theme.dart';
 import 'session_detail_page.dart';
 
 class ConversationOverview extends ConsumerWidget {
-  const ConversationOverview({super.key, required this.sessionId});
+  const ConversationOverview({super.key, required this.sessionId, this.onClose});
 
   final String sessionId;
+
+  /// Closes the side panel before one of the 当前对话 cards opens its page or
+  /// returns to the composer. Null in forms that are not the side panel.
+  final VoidCallback? onClose;
 
   void _pickModel(BuildContext context, WidgetRef ref, ModelSelection? current) {
     // Picked for this conversation on this connection, or for neither.
@@ -66,6 +73,7 @@ class ConversationOverview extends ConsumerWidget {
     final effort = effective?.reasoningEffort;
     final host = ref.watch(activeConnectionProvider.select((c) => c.value?.label));
     final workspace = folderLabel(summary?.cwd);
+    final nativeActions = ref.watch(nativeSessionActionsProvider);
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
       children: [
@@ -81,8 +89,14 @@ class ConversationOverview extends ConsumerWidget {
           onTap: readOnly ? null : () => _pickModel(context, ref, effective),
         ),
         _Row(icon: AppIcons.remoteHosts, label: l10n.shellPanelHost, value: host ?? l10n.commonThisPhone),
+        const SizedBox(height: 18),
+        Semantics(header: true, child: Text(l10n.catalogCurrentChat, style: groupTitleStyle(context))),
+        const SizedBox(height: 8),
+        // The same ten cards as 全部功能 › 当前对话, acting on this conversation.
+        CurrentChatFeatures(sessionId: sessionId, onBeforeOpen: onClose),
+        if (nativeActions.isNotEmpty) const SizedBox(height: 8),
         // What plugins can do to this conversation, each signed with whose it is.
-        for (final action in ref.watch(nativeSessionActionsProvider))
+        for (final action in nativeActions)
           _Row(
             key: ValueKey('overview-action|${action.package}|${action.id}'),
             icon: action.icon ?? AppIcons.plugin,

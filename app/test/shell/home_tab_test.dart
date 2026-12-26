@@ -16,8 +16,14 @@ import 'package:dsh_app/digest/digest_page.dart';
 import 'package:dsh_app/digest/digest_settings_page.dart';
 import 'package:dsh_app/l10n/l10n.dart';
 import 'package:dsh_app/state/android_features.dart';
+import 'package:dsh_app/state/chat_state.dart';
+import 'package:dsh_app/state/connection_state.dart';
+import 'package:dsh_app/state/models_state.dart';
+import 'package:dsh_app/state/sessions_state.dart';
 import 'package:dsh_app/state/home_tab_state.dart';
 import 'package:dsh_app/ui/settings/settings_screen.dart';
+import 'package:dsh_app/plugins/native/native_state.dart';
+import 'package:dsh_app/ui/session/session_artifacts.dart';
 import 'package:dsh_app/ui/settings/settings_widgets.dart';
 import 'package:dsh_app/ui/shell/home_shell.dart';
 import 'package:dsh_app/ui/shell/home_tab_bar.dart';
@@ -25,7 +31,9 @@ import 'package:dsh_app/ui/theme/theme.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/semantics.dart';
+import 'package:dsh_client/dsh_client.dart' show SessionSummary;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -71,13 +79,18 @@ const _digestFeed = {
   ],
 };
 
-Future<void> _pumpShell(WidgetTester tester, {Size logical = _phone, bool drawerOpen = false}) async {
+Future<void> _pumpShell(
+  WidgetTester tester, {
+  Size logical = _phone,
+  bool drawerOpen = false,
+  List<Override> overrides = const [],
+}) async {
   tester.view.physicalSize = logical * _dpr;
   tester.view.devicePixelRatio = _dpr;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
     ProviderScope(
-      overrides: [operatingSystemProvider.overrideWithValue('android')],
+      overrides: [operatingSystemProvider.overrideWithValue('android'), ...overrides],
       child: MaterialApp(
         debugShowCheckedModeBanner: false,
         theme: buildLightTheme(),
@@ -93,6 +106,18 @@ Future<void> _pumpShell(WidgetTester tester, {Size logical = _phone, bool drawer
   for (var i = 0; i < 12; i++) {
     await tester.pump(const Duration(milliseconds: 100));
   }
+}
+
+class _FakeChat extends ChatController {
+  _FakeChat(super.sessionId);
+
+  @override
+  ChatState build() => const ChatState(title: '侧栏里的对话', loading: false);
+}
+
+class _FakeSessions extends SessionsController {
+  @override
+  Future<List<SessionSummary>> build() async => const [];
 }
 
 HomeTab _tab(WidgetTester tester) =>
@@ -208,6 +233,46 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(_zh.shellQuickPanel), findsNothing);
     expect(_tab(tester), HomeTab.settings);
+  });
+
+  testWidgets('对话侧栏在 主机 下面显示 当前对话 十张卡片，点一张打开这个会话的功能并收起侧栏', (tester) async {
+    const session = 'panel-session';
+    await _pumpShell(
+      tester,
+      overrides: [
+        chatProvider(session).overrideWith(() => _FakeChat(session)),
+        sessionsProvider.overrideWith(_FakeSessions.new),
+        activeConnectionProvider.overrideWithValue(const AsyncData(null)),
+        currentModelCatalogProvider.overrideWithValue(null),
+        nativeSessionActionsProvider.overrideWithValue(const []),
+      ],
+    );
+    final container = ProviderScope.containerOf(tester.element(find.byType(HomeShell)));
+    container.read(currentSessionProvider.notifier).select(session);
+    await tester.pump();
+
+    await tester.dragFrom(const Offset(300, 300), const Offset(-260, 0));
+    await tester.pumpAndSettle();
+    expect(find.text(_zh.catalogCurrentChat), findsOneWidget);
+    expect(find.text(_zh.shellPanelHost), findsOneWidget);
+    final card = find.byKey(const ValueKey('current-chat-artifacts'));
+    expect(card, findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text(_zh.catalogCurrentChat)).dy,
+      greaterThan(tester.getTopLeft(find.text(_zh.shellPanelHost)).dy),
+    );
+
+    await tester.ensureVisible(card);
+    await tester.pumpAndSettle();
+    await tester.tap(card);
+    await tester.pumpAndSettle();
+
+    final page = tester.widget<SessionArtifactsPage>(find.byType(SessionArtifactsPage));
+    expect(page.sessionId, session, reason: '卡片作用于侧栏这个会话');
+
+    Navigator.of(tester.element(find.byType(SessionArtifactsPage))).pop();
+    await tester.pumpAndSettle();
+    expect(find.text(_zh.catalogCurrentChat), findsNothing, reason: '返回时侧栏已收起');
   });
 
   testWidgets('消息 shows 兴趣推送 as a root page, and 对话 comes back', (tester) async {

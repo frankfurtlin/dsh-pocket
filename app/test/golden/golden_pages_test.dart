@@ -34,16 +34,22 @@ import 'package:dsh_app/l10n/l10n.dart';
 import 'package:dsh_app/remote/relay/relay_backend.dart';
 import 'package:dsh_app/remote/web/web_host_config.dart';
 import 'package:dsh_app/state/android_features.dart';
+import 'package:dsh_app/state/chat_state.dart';
+import 'package:dsh_app/state/connection_state.dart';
+import 'package:dsh_app/state/models_state.dart';
+import 'package:dsh_app/state/sessions_state.dart';
 import 'package:dsh_app/state/hosts_state.dart';
+import 'package:dsh_app/plugins/native/native_state.dart';
 import 'package:dsh_app/state/terminal_state.dart';
 import 'package:dsh_app/ui/common/feature_tile.dart';
 import 'package:dsh_app/ui/features/all_features_page.dart';
 import 'package:dsh_app/ui/remote/remote_screen.dart';
 import 'package:dsh_app/ui/settings/settings_screen.dart';
 import 'package:dsh_app/ui/terminal/terminal_page.dart';
+import 'package:dsh_app/ui/session/conversation_overview.dart';
 import 'package:dsh_app/ui/terminal/terminal_screen.dart' show TerminalCardFrame;
 import 'package:dsh_app/ui/theme/theme.dart';
-import 'package:dsh_client/dsh_client.dart' show TerminalEnvironment, TerminalInfo, TerminalShell;
+import 'package:dsh_client/dsh_client.dart' show SessionSummary, TerminalEnvironment, TerminalInfo, TerminalShell;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -300,6 +306,37 @@ void main() {
     expect(find.byType(FeatureTile), findsWidgets);
     await expectLater(find.byType(AllFeaturesPage), matchesGoldenFile('golden/all_features_zh.png'));
   });
+
+  testWidgets('conversation side panel: 当前对话 cards below 主机', (tester) async {
+    const session = 'golden-panel-session';
+    await _pumpPage(
+      tester,
+      const Scaffold(body: ConversationOverview(sessionId: session)),
+      overrides: [
+        chatProvider(session).overrideWith(() => _PanelChat(session)),
+        sessionsProvider.overrideWith(_PanelSessions.new),
+        activeConnectionProvider.overrideWithValue(const AsyncData(null)),
+        currentModelCatalogProvider.overrideWithValue(null),
+        nativeSessionActionsProvider.overrideWithValue(const []),
+      ],
+      physical: _tallPage,
+    );
+    expect(find.text(_zh.catalogCurrentChat), findsOneWidget);
+    expect(find.byKey(const ValueKey('current-chat-reference')), findsOneWidget);
+    await expectLater(find.byType(Scaffold), matchesGoldenFile('golden/conversation_features_zh.png'));
+  });
+}
+
+class _PanelChat extends ChatController {
+  _PanelChat(super.sessionId);
+
+  @override
+  ChatState build() => const ChatState(title: '侧栏里的对话', loading: false);
+}
+
+class _PanelSessions extends SessionsController {
+  @override
+  Future<List<SessionSummary>> build() async => const [];
 }
 
 /// A terminal page with one live tab, no Host behind it. The tab's screen has

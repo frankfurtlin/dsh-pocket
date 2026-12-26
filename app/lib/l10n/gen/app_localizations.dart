@@ -15119,7 +15119,7 @@ abstract class L10n {
   /// No description provided for @hubQuickPanelSwipeHint.
   ///
   /// In zh, this message translates to:
-  /// **'只在对话页从右向左滑；消息和设置页不会打开。代码块、表格这些能横向滚动的内容不受影响。'**
+  /// **'只在对话页从右向左滑；消息和设置页不会打开。打开对话时，面板还显示该对话的信息、插件和十张当前对话功能卡片；勾选的快捷入口始终在面板底部。代码块、表格这些能横向滚动的内容不受影响。'**
   String get hubQuickPanelSwipeHint;
 
   /// No description provided for @hubQuickPanelItems.

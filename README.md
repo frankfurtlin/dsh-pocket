@@ -36,6 +36,11 @@ service on the same host, which exposes `phone_*` tools to the agent over MCP.
 
 Nothing needs to be public except the host you already run.
 
+Inside a conversation, swiping in from the right opens that chat's info panel. Below workspace, model
+and host it shows the ten **Current chat** cards from **All features** — details, artifacts, files,
+terminal, export, jobs, plan/goal, skills, subagents and references — each acting on the same
+conversation and closing the panel first.
+
 ## Install
 
 Download the APK (self-hosted, served from Tencent COS behind EdgeOne):

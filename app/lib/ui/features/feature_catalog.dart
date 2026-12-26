@@ -401,6 +401,10 @@ final featureSections = <FeatureSection>[
   ], id: settingsFeatureSection),
 ];
 
+/// The ten items under 「当前对话」 in 全部功能; the conversation side panel
+/// shows the same cards and opens them for the panel's own conversation.
+List<FeatureItem> get currentChatFeatures => featureSections.first.items;
+
 /// [featureSections] with HarmonyOS's own page where 手机操控 isn't there
 /// (androidSystemFeaturesProvider).
 final _sectionsWithoutAndroid = <FeatureSection>[

@@ -1,4 +1,5 @@
-// The side panel with a conversation open: 信息 and 插件, the shortcuts at its foot.
+// The side panel with a conversation open: 信息 (overview, the ten 当前对话
+// feature cards, plugin actions) and 插件, the shortcuts at its foot.
 // Everything else about a conversation is on the page behind its title.
 
 import 'package:material_ui/material_ui.dart';
@@ -12,6 +13,7 @@ import '../shell/drawer/drawer_destination.dart';
 import '../shell/quick_panel.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
+import 'conversation_overview.dart';
 import 'conversation_panes.dart';
 import 'session_detail_page.dart';
 
@@ -37,10 +39,13 @@ final conversationPluginProvider = NotifierProvider<ConversationPluginController
 );
 
 class ConversationPanel extends ConsumerWidget {
-  const ConversationPanel({super.key, required this.sessionId, required this.onOpen});
+  const ConversationPanel({super.key, required this.sessionId, required this.onOpen, this.onClose});
 
   final String sessionId;
   final ValueChanged<DrawerDestination> onOpen;
+
+  /// Closes this side panel before a 当前对话 card takes over the screen.
+  final VoidCallback? onClose;
 
   static const info = 'info';
   static const plugins = 'plugins';
@@ -82,7 +87,7 @@ class ConversationPanel extends ConsumerWidget {
               child: KeyedSubtree(
                 key: ValueKey('$sessionId/$section'),
                 child: section == info
-                    ? ConversationPane.overview.build(sessionId)
+                    ? ConversationOverview(sessionId: sessionId, onClose: onClose)
                     : _Plugins(sessionId: sessionId, onOpen: onOpen),
               ),
             ),

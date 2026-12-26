@@ -10,31 +10,22 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/l10n.dart';
-import '../../state/bots_state.dart';
 import '../../state/sessions_state.dart';
-import '../common/app_sheet.dart' show groupTitleStyle;
-import '../common/feature_tile.dart';
 import '../common/list_page_row.dart';
 import '../common/overview_card.dart';
 import '../common/tile_grid.dart';
 import '../shell/page_frame.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
-import '../web/dsh_web_launcher.dart';
-import '../web/web_target.dart';
 import '../plugins/seats/seat_probe.dart';
 import '../settings/search/settings_search_page.dart';
 import '../settings/settings_screen.dart';
+import 'feature_cards.dart';
 import 'feature_catalog.dart';
+import 'feature_open.dart';
 import 'feature_widgets.dart';
 
-/// Opens DSH Web on a target; tests swap it for a recorder.
-typedef DshWebOpener = void Function(BuildContext context, WidgetRef ref, DshWebTarget target);
-
-final dshWebOpenerProvider = Provider<DshWebOpener>(
-  (ref) =>
-      (context, ref, target) => openDshWeb(context, ref, target: target),
-);
+export 'feature_open.dart' show DshWebOpener, dshWebOpenerProvider;
 
 /// 全部设置: the settings hub, with search open over it (back lands on the
 /// hub, then here).
@@ -59,17 +50,6 @@ class AllFeaturesPage extends ConsumerWidget {
         ? null
         : ref.watch(sessionsProvider).value?.where((s) => s.sessionId == sessionId).firstOrNull?.projections.title;
 
-    void openWeb(FeatureItem item) => ref.read(dshWebOpenerProvider)(context, ref, item.webFor(sessionId)!);
-    void open(FeatureItem item) {
-      if (item.native case final page?) {
-        Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page(sessionId)));
-      } else if (item.action case final action?) {
-        unawaited(Future.sync(() => action(context, ref, sessionId)));
-      } else {
-        openWeb(item);
-      }
-    }
-
     final List<FeatureSection> all = sections ?? ref.watch(featureSectionsProvider);
     final page = AppPage.list(
       title: l10n.catalogAllFeatures,
@@ -84,8 +64,10 @@ class AllFeaturesPage extends ConsumerWidget {
                 FeatureTileFor(
                   item: item,
                   enabled: !item.needsSession || sessionId != null,
-                  onOpen: () => open(item),
-                  onOpenWeb: item.hasNative && item.web != null ? () => openWeb(item) : null,
+                  onOpen: () => openFeatureItem(context, ref, item, sessionId),
+                  onOpenWeb: item.hasNative && item.web != null
+                      ? () => ref.read(dshWebOpenerProvider)(context, ref, item.webFor(sessionId)!)
+                      : null,
                 ),
             ],
           ),
@@ -123,80 +105,6 @@ class AllFeaturesPage extends ConsumerWidget {
         page,
         const Positioned(left: 0, top: 0, child: SeatProbe()),
       ],
-    );
-  }
-}
-
-/// A group title over a [TileGrid]: small and faint, on the page's 24 column
-/// (with the large title and every group title), 24 above, 8 below.
-class FeatureGroupLabel extends StatelessWidget {
-  const FeatureGroupLabel(this.text, {super.key});
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 24, 24, 8),
-      child: Semantics(header: true, child: Text(text, style: groupTitleStyle(context))),
-    );
-  }
-}
-
-/// One feature as a card: its [FeatureTile] when it has one, else its icon on
-/// an accent circle; 「网页版」 in the corner for items that only live there, a
-/// small globe for items that have both.
-class FeatureTileFor extends ConsumerWidget {
-  const FeatureTileFor({
-    super.key,
-    required this.item,
-    this.tint,
-    required this.onOpen,
-    this.onOpenWeb,
-    this.enabled = true,
-  });
-
-  final FeatureItem item;
-
-  /// An identity hue for the circle instead of the accent.
-  final int? tint;
-  final VoidCallback onOpen;
-
-  /// Secondary way in for items that have both.
-  final VoidCallback? onOpenWeb;
-  final bool enabled;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = context.l10n;
-    final scheme = Theme.of(context).colorScheme;
-    final unread = item.id == 'ds-bot' ? ref.watch(dsBotInboxProvider.select((inbox) => inbox.total)) : 0;
-    return FeatureCard(
-      icon: item.icon,
-      art: switch (item.tile) {
-        final kind? => FeatureTile(kind, size: FeatureCard.glyph),
-        null => null,
-      },
-      tint: tint,
-      title: item.title,
-      subtitle: enabled ? item.summary : l10n.catalogOpenChatFirst,
-      enabled: enabled,
-      // 「网页版」 itself needs no badge saying so.
-      badge: unread > 0
-          ? (unread > 99 ? '99+' : '$unread')
-          : item.webOnly && item.web != const DshWebTarget()
-          ? l10n.commonWeb
-          : null,
-      corner: onOpenWeb == null
-          ? null
-          : IconButton(
-              tooltip: l10n.commonOpenInWeb,
-              padding: EdgeInsets.zero,
-              iconSize: FeatureCard.cornerIcon,
-              onPressed: enabled ? onOpenWeb : null,
-              icon: Icon(AppIcons.webApp, color: scheme.onSurfaceVariant),
-            ),
-      onTap: onOpen,
     );
   }
 }

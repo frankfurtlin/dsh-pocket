@@ -5141,7 +5141,7 @@
   "hubHardwareEnterSendsHint": "开启后，Shift+Enter 换行。屏幕键盘仍换行；Ctrl/⌘+Enter 始终可发送。",
   "hubQuickPanel": "左滑快捷入口",
   "hubQuickPanelSwipe": "左滑打开",
-  "hubQuickPanelSwipeHint": "只在对话页从右向左滑；消息和设置页不会打开。代码块、表格这些能横向滚动的内容不受影响。",
+  "hubQuickPanelSwipeHint": "只在对话页从右向左滑；消息和设置页不会打开。打开对话时，面板还显示该对话的信息、插件和十张当前对话功能卡片；勾选的快捷入口始终在面板底部。代码块、表格这些能横向滚动的内容不受影响。",
   "hubQuickPanelItems": "显示的入口",
   "hubQuickPanelItemsNone": "没有选择，左滑不会打开",
   "iosSaveToFiles": "存到「文件」",
