@@ -36,6 +36,7 @@ class AppPage extends StatefulWidget {
     this.showLargeTitle = true,
     this.padBottom = true,
     this.solidBar = true,
+    this.rootTab = false,
     this.physics,
     this.controller,
   });
@@ -58,6 +59,11 @@ class AppPage extends StatefulWidget {
 
   final bool showLargeTitle;
   final bool padBottom;
+
+  /// A tab root (消息 / 设置): no floating bar of its own, so content starts
+  /// at the status bar instead of leaving a 56dp strip above it. Scrolled
+  /// content still fades under the bar area and a compact title still rises.
+  final bool rootTab;
 
   /// The page's scroll physics; null keeps [AppMotion.scrollPhysics] (the
   /// platform's, bouncing in the fluid tier). A short page that pulls to
@@ -90,12 +96,14 @@ class AppPage extends StatefulWidget {
     required List<Widget> children,
     List<Widget> actions = const [],
     bool solidBar = true,
+    bool rootTab = false,
   }) => AppPage(
     key: key,
     title: title,
     subtitle: subtitle,
     actions: actions,
     solidBar: solidBar,
+    rootTab: rootTab,
     slivers: [SliverList.list(children: children)],
   );
 
@@ -165,7 +173,8 @@ class _AppPageState extends State<AppPage> {
     final theme = Theme.of(context);
     final padding = MediaQuery.paddingOf(context);
     const barHeight = 56.0;
-    final top = padding.top + barHeight;
+    final barBottom = padding.top + barHeight;
+    final top = padding.top + (widget.rootTab ? 0.0 : barHeight);
     // Wide windows: one centred column (zero on phones). A phone on its side
     // keeps the column and the bar's keys clear of the cutout or navigation
     // bar, on both sides alike.
@@ -240,7 +249,9 @@ class _AppPageState extends State<AppPage> {
                   // Only once content is under the bar: at rest it would just
                   // tint the glow.
                   builder: (context, offset, child) => Opacity(opacity: (offset / 24).clamp(0.0, 1.0), child: child),
-                  child: widget.solidBar ? BackdropVeil.top(height: top, feather: 12) : TopFade(height: top + 12),
+                  child: widget.solidBar
+                      ? BackdropVeil.top(height: barBottom, feather: 12)
+                      : TopFade(height: barBottom + 12),
                 ),
               ),
               Positioned(

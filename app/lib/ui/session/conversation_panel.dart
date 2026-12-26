@@ -1,7 +1,6 @@
-// The side panel with a conversation open: its first-screen overview and the
-// six 当前对话 feature cards. The 信息/插件 tabs, the workspace/model/host rows,
-// the section heading, the removed cards and the foot shortcuts are gone; this
-// panel always shows 信息. Everything else stays on the page behind the title.
+// The side panel with a conversation open: its compact overview and the six
+// 当前对话 cards, always shown directly. Everything else stays on the page
+// behind the title.
 
 import 'package:material_ui/material_ui.dart';
 

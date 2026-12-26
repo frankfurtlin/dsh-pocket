@@ -3,6 +3,8 @@
 > 本文保留作为历史记录：仓库已从 `dsh-Go` 改名为 `dsh-pocket`，发布密钥的
 > 证书主体也已从 `CN=dsh-Go` 改为 `CN=DSH Fusion`，文中提到 `CN=dsh-Go`
 > 与 Actions 流程的步骤都不要再照做。
+> **2026-12-26 更新**：workflow 现在构建前加载 `.cnb/gradle-mirrors.gradle`
+> 并使用 `.github/scripts/build-apk.sh` 对依赖网络失败重试；见 `docs/build.md` §8。
 
 # Android APK 的 CI 构建与发布签名
 

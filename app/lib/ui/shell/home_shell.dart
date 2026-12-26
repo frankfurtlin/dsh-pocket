@@ -365,7 +365,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with TickerProviderStateM
       HomeTab.chats => widget.chatBuilder?.call(_onMenu) ?? ChatScreen(onOpenDrawer: _onMenu, backdrop: false),
       // 消息 = 兴趣推送: a root page of its own, like the chat and the settings hub.
       HomeTab.messages => const DigestPage(),
-      HomeTab.settings => const SettingsScreen(),
+      HomeTab.settings => const SettingsScreen(asTab: true),
     };
     // The floating pet outside the app hears every pet state.
     ref.listen<void>(petOverlayBridgeProvider, (_, _) {});

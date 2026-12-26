@@ -48,7 +48,7 @@ import '../shell/page_frame.dart';
 import '../terminal/terminal_page.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
-import 'conversation_panes.dart';
+import 'conversation_tabs.dart';
 import 'session_tab.dart';
 
 export 'session_tab.dart';
@@ -418,7 +418,7 @@ class _SessionDetailPageState extends ConsumerState<SessionDetailPage> with Tick
           padding: EdgeInsets.symmetric(horizontal: gutter - 16 + column),
           child: TabBarView(
             controller: _controller,
-            children: [for (final tab in _tabs) ConversationPane.ofTab(tab).build(id)],
+            children: [for (final tab in _tabs) ConversationTabs.build(tab, id)],
           ),
         ),
       ),

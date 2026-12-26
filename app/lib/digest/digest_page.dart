@@ -664,10 +664,11 @@ class _DigestPageState extends State<DigestPage> {
     final physics = AppMotion.scrollPhysics(context) ?? const AlwaysScrollableScrollPhysics();
     return RefreshIndicator(
       onRefresh: _refreshAll,
-      edgeOffset: MediaQuery.paddingOf(context).top + 56,
+      edgeOffset: MediaQuery.paddingOf(context).top,
       child: AppPage(
         title: '',
         showLargeTitle: false,
+        rootTab: true,
         physics: physics,
         controller: _scroll,
         slivers: [
@@ -738,7 +739,7 @@ class _DigestPageState extends State<DigestPage> {
       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
     );
     return Padding(
-      padding: const EdgeInsets.only(top: 2, bottom: 6),
+      padding: const EdgeInsets.only(top: 8, bottom: 6),
       child: Row(
         children: [
           Expanded(

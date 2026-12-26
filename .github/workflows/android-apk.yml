@@ -64,6 +64,16 @@ jobs:
           restore-keys: |
             gradle-${{ runner.os }}-
 
+      # Flutter 自带的 included Gradle build 不经过 app/android 的仓库列表；
+      # 不装全局镜像时，新 runner（尤其 tag 构建没有缓存）会直接在 Maven Central
+      # 上撞 429。CNB 一直用这份 init script，这里用同一份。
+      - name: Configure Gradle mirrors
+        shell: bash
+        run: |
+          mkdir -p "$HOME/.gradle/init.d"
+          cp .cnb/gradle-mirrors.gradle "$HOME/.gradle/init.d/mirrors.gradle"
+          ls -l "$HOME/.gradle/init.d/mirrors.gradle"
+
       - name: Cache pub
         uses: actions/cache@v4
         with:
@@ -109,23 +119,8 @@ jobs:
           echo "mode=$MODE" >> "$GITHUB_OUTPUT"
 
       - name: Build APK
-        working-directory: ${{ env.APP_DIR }}
         shell: bash
-        run: |
-          set +e
-          flutter build apk ${{ steps.flags.outputs.flags }} 2>&1 | tee build-ci.log
-          rc=${PIPESTATUS[0]}
-          set -e
-
-          # Flutter 3.5x 在本项目上会输出 per-ABI 的 APK（app-arm64-release.apk 等），
-          # 然后找不到 app-release.apk 就返回 1。产物存在就按成功处理。
-          apks=$(ls build/app/outputs/flutter-apk/*.apk 2>/dev/null | wc -l)
-          if [ "$rc" -ne 0 ] && [ "$apks" -gt 0 ]; then
-            echo "::warning::flutter 返回 $rc（per-ABI 输出路径的老问题），但已产出 $apks 个 APK，按成功处理"
-            exit 0
-          fi
-          echo "build_rc=$rc apks=$apks"
-          exit "$rc"
+        run: bash "${GITHUB_WORKSPACE}/.github/scripts/build-apk.sh" ${{ steps.flags.outputs.flags }}
 
       - name: Collect APKs
         if: always()

@@ -99,7 +99,7 @@ HomeShell = [ChatScreen] + [SessionsDrawer 左] + [QuickPanel 右] + [SystemEntr
 2. `lib/app.dart`：唯一 MaterialApp；主题/语言/动效/启动层；主题按 accent/语言/blur/instant/fluid 缓存重建（`_themesFor` 的缓存键要同步扩）。
 3. `lib/ui/shell/root_gate.dart`：落地页判定（`initialOnboardingStep()` 是单一判据）：引导 / 首页 / Web 兜底；负责自动起引擎与诊断发布。
 4. `lib/ui/shell/home_shell.dart` + `sessions_drawer.dart` + `quick_panel.dart` + `adaptive/`：原生外壳（聊天 + 左抽屉 + 右快捷面板 + ≥840dp 自适应）；右快捷面板只在对话 tab 可左滑打开，消息和设置页不响应。打开对话时面板默认且只显示该会话的精简信息（标题与用量 → `current_chat_features.dart` 的六张当前对话卡片 → 插件操作行）：顶部没有「信息 / 插件」切换，没有工作区/模型/主机行、分组标题和底部快捷按钮；点功能卡片先收面板再打开该会话对应的功能；卡片与「全部功能」共用 `feature_cards.dart` / `feature_open.dart`，其中四张卡（导出、计划目标、子代理、引用）只在「全部功能」保留。手机拉出的会话抽屉不画底部身份栏（四个入口由底部 tab / 设置 / 右侧快捷入口承担）；只有宽屏常驻侧栏保留主机/全部功能/消息/设置作为无底部 tab 时的一级导航，多选时换成选择操作栏。
-5. 二级页统一用 `ui/shell/page_frame.dart` 的 `AppPage`（浮动返回/大标题/滚动淡出）。
+5. 二级页统一用 `ui/shell/page_frame.dart` 的 `AppPage`（浮动返回/大标题/滚动淡出）。消息与设置两个 tab 是根页面，传 `rootTab: true`（设置页由 HomeShell 传 `asTab: true`），不留 56dp 的顶栏空行，内容从状态栏下直接开始；滚动淡出与进入时标题仍在，推入的设置页仍留返回键位。会话详情的页签由 `conversation_tabs.dart` 的 `ConversationTabs.build` 提供（侧栏不再自建插件页签）。
 
 ### 2.2 ui/ 目录（40 个子目录，按职责分组）
 

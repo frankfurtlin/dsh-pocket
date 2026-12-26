@@ -349,6 +349,20 @@ void main() {
     expect(find.byType(PluginsScreen), findsOneWidget);
   });
 
+  testWidgets('消息和设置 tab 的内容从状态栏下面开始，没有预留顶部空行', (tester) async {
+    await _pumpShell(tester);
+
+    await tester.tap(find.byKey(HomeTabBar.keyFor(HomeTab.messages)));
+    await tester.pumpAndSettle();
+    final dateTop = tester.getTopLeft(find.byKey(const ValueKey('digest-date-filter'))).dy;
+    expect(dateTop, lessThan(30), reason: '消息 tab 不再为空顶栏预留 56dp');
+
+    await tester.tap(find.byKey(HomeTabBar.keyFor(HomeTab.settings)));
+    await tester.pumpAndSettle();
+    final searchTop = tester.getTopLeft(find.byKey(const ValueKey('settings-search'))).dy;
+    expect(searchTop, lessThan(90), reason: '设置 tab 不再为空顶栏预留 56dp');
+  });
+
   testWidgets('设置 is a root page under the bar, not a pushed one', (tester) async {
     await _pumpShell(tester);
 

@@ -152,8 +152,21 @@ python3 tools/pocket/release.py --skip-cos      # 只发 GitHub Release
 ## 8. CI 的定位
 
 日常构建是 **CNB**：`git push origin main` 触发，配置在 `.cnb.yml`（仅 `ifModify` 命中才跑）。
-`.github/workflows/android-apk.yml`、`android-emulator.yml` 都是**手动触发、跑在 GitHub 云端 runner**
-的复现/冒烟 workflow，不是日常通道，也不是本机构建；不要再给它们加本机产物依赖。
+`.github/workflows/android-apk.yml`、`android-emulator.yml` 是 GitHub 云端 runner 的复现/冒烟
+workflow，不是日常通道，也不是本机构建；不要再给它们加本机产物依赖。APK workflow 支持
+`workflow_dispatch`（`mode=debug` 不发布；`mode=release` 才会跑 `publish_ci.py`），`v*` tag 仍会
+自动跑一次 release 构建（tag push 没有 `inputs.mode`，所以不会更新 COS 清单）。
+
+### GitHub Actions 的依赖解析
+
+2026-12-26 的 v1.7.50 tag 构建因 Maven Central `429 Too Many Requests` 失败：Flutter 自带的
+included Gradle build 不经过 `app/android/*.gradle` 的仓库列表，而 tag 触发的构建又没有可复用
+的 Gradle 缓存。现在 workflow 在构建前把 `.cnb/gradle-mirrors.gradle` 拷到
+`$HOME/.gradle/init.d/mirrors.gradle`，和 CNB 用同一份全局镜像；`Build APK` 改用
+`.github/scripts/build-apk.sh`，只在依赖下载/解析遇到网络错误时最多重试 3 次（30s / 60s 退避），
+编译、签名、配置错误直接失败。验证构建可用
+`gh workflow run android-apk.yml --ref main -f mode=debug -f abi=android-arm64`（不发布）；
+新 tag 会自动验证同一套逻辑。
 
 ## 9. 历史与本机缓存
 

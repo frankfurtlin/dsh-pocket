@@ -1,7 +1,7 @@
 // 快捷入口: the panel a left swipe over the chat pulls in from the right, the
 // sessions drawer's mirror. With no conversation open it lists destinations the
-// drawer already has; with one it becomes that conversation's 信息 / 插件 panel,
-// keeping the chosen shortcuts at its foot. What each page requires stays with
+// drawer already has. With one it shows that conversation's compact overview
+// (six 当前对话 cards, no foot shortcuts). What each page requires stays with
 // the page. Which ones and in what order: 设置 › 界面 (quick_panel_items_sheet.dart).
 
 import 'package:material_ui/material_ui.dart';
@@ -39,8 +39,8 @@ extension DrawerDestinationLook on DrawerDestination {
 class QuickPanel extends ConsumerWidget {
   const QuickPanel({super.key, required this.motion, required this.onOpen, this.onClose, this.sessionId});
 
-  /// The conversation open behind it: the panel is about that one, the shortcuts become
-  /// its foot. Null: just the shortcuts.
+  /// The conversation open behind it: the panel then shows that one's compact
+  /// overview. Null: just the shortcuts.
   final String? sessionId;
 
   /// The panel's 0 → 1 animation, for its glass ([SlidingGlass]).
@@ -53,7 +53,7 @@ class QuickPanel extends ConsumerWidget {
   /// Short labels need less than the drawer's 320.
   static const width = 260.0;
 
-  /// With a conversation, as wide as what it shows wants: its panes are the page's tabs.
+  /// With a conversation, the card grid wants the full 360.
   static const conversationWidth = 360.0;
 
   static const _radius = BorderRadius.only(

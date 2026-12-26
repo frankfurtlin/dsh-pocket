@@ -157,7 +157,7 @@ void main() {
   testWidgets('settings hub: AI / 能力 / 外观 with 兴趣推送 still there', (tester) async {
     await _pumpPage(
       tester,
-      const SettingsScreen(),
+      const SettingsScreen(asTab: true),
       overrides: [operatingSystemProvider.overrideWithValue('android')],
       physical: _tallPage,
     );
