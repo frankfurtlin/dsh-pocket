@@ -36,7 +36,7 @@ import 'package:webview_flutter_platform_interface/webview_flutter_platform_inte
 const _title = '端侧推理的这一条';
 const _url = 'https://example.com/pocket/a';
 
-const _digestChannel = MethodChannel('top.frankfurtlin.dshfusion/digest');
+const _digestChannel = MethodChannel('top.frankfurtlin.dshpocket/digest');
 
 /// url_launcher 的默认实现走这条通道（`MethodChannelUrlLauncher`）。
 const _launchChannel = MethodChannel('plugins.flutter.io/url_launcher');

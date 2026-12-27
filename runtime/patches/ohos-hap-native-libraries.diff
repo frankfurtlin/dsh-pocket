@@ -6,7 +6,7 @@
      const { platform, arch } = process;
 +    if (platform === 'openharmony') {
 +        const require = createRequire(import.meta.url);
-+        binding = require('@dsh-go/ohos-native').load('flock').binding;
++        binding = require('@dsh-pocket/ohos-native').load('flock').binding;
 +        return binding;
 +    }
      if (platform !== 'linux' && platform !== 'darwin') {
@@ -24,7 +24,7 @@
 +                code: 'ERR_OHOS_NATIVE_BACKEND',
 +            });
 +        }
-+        const loaded = require('@dsh-go/ohos-native').load(product);
++        const loaded = require('@dsh-pocket/ohos-native').load(product);
 +        const binary = { backend: BACKEND_NAPI, abi: 'napi-v9' };
 +        const binding = validatePrebuiltBinding(loaded.binding, binary, loaded.path, product);
 +        return { binding, path: loaded.path, source: 'ohos-hap-libs', attempts: [] };

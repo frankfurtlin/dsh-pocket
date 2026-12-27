@@ -22,7 +22,7 @@ class NativeSurfaceKey {
     required this.package,
     required this.surface,
     required this.id,
-    this.scope = DshGoScope.none,
+    this.scope = DshPocketScope.none,
     this.live = true,
   });
 
@@ -31,7 +31,7 @@ class NativeSurfaceKey {
   /// [NativeSurface.composerStrip], [NativeSurface.panel] or [NativeSurface.turnNote].
   final NativeSurface surface;
   final String id;
-  final DshGoScope scope;
+  final DshPocketScope scope;
 
   /// The plugin pushes data: follow the stream.
   final bool live;
@@ -73,7 +73,7 @@ final nativeTurnNoteProvider = Provider.autoDispose.family<NativeTurnNotes?, (St
             package: p.package,
             surface: NativeSurface.turnNote,
             id: id,
-            scope: DshGoScope(sessionId: sessionId),
+            scope: DshPocketScope(sessionId: sessionId),
           ),
         ).select((s) => s.data),
       );
@@ -136,8 +136,8 @@ class NativeSurfaceController extends Notifier<NativeSurfaceState> {
 
   final NativeSurfaceKey key;
 
-  StreamSubscription<DshGoEvent>? _sub;
-  StreamSubscription<DshGoLink>? _links;
+  StreamSubscription<DshPocketEvent>? _sub;
+  StreamSubscription<DshPocketLink>? _links;
   String? _rev;
 
   /// What [_rev] stands for: a new subscription from that revision gets no data back (`sync`).
@@ -229,19 +229,19 @@ class NativeSurfaceController extends Notifier<NativeSurfaceState> {
       if ((view.live || key.live) && stream != null && _sub == null) _follow(stream, data: view.data);
     } on DshException catch (e) {
       if (!ref.mounted || read != _reads) return;
-      final code = e is DshRemoteException && e.code.startsWith('dsh-go/') && !e.code.startsWith('dsh-go/http-')
-          ? e.code.substring('dsh-go/'.length)
+      final code = e is DshRemoteException && e.code.startsWith('dsh-pocket/') && !e.code.startsWith('dsh-pocket/http-')
+          ? e.code.substring('dsh-pocket/'.length)
           : null;
       if (code != null) _issue(code);
       _set(state.copyWith(loading: false, offline: code == null, failure: code));
     }
   }
 
-  void _follow(DshGoStream stream, {Object? data}) {
+  void _follow(DshPocketStream stream, {Object? data}) {
     _sub = stream.subscribe(pkg: key.package, id: key.id, scope: key.scope, rev: _rev, data: data).listen(_onEvent);
     _links = stream.links.listen((link) {
       if (!ref.mounted) return;
-      final offline = link == DshGoLink.backoff;
+      final offline = link == DshPocketLink.backoff;
       if (offline != state.offline) _set(state.copyWith(offline: offline));
     });
   }
@@ -254,10 +254,10 @@ class NativeSurfaceController extends Notifier<NativeSurfaceState> {
     _links = null;
   }
 
-  void _onEvent(DshGoEvent event) {
+  void _onEvent(DshPocketEvent event) {
     if (!ref.mounted) return;
     switch (event) {
-      case DshGoData(:final data, :final rev):
+      case DshPocketData(:final data, :final rev):
         _rev = rev;
         _data = data;
         _set(
@@ -265,10 +265,10 @@ class NativeSurfaceController extends Notifier<NativeSurfaceState> {
               ? state.copyWith(clearData: true, loading: false, clearFailure: true)
               : state.copyWith(data: data, loading: false, clearFailure: true),
         );
-      case DshGoStale():
+      case DshPocketStale():
         // Only a panel has a view to read again; a strip or note just keeps following.
         if (_panel) unawaited(_read());
-      case DshGoEnded(:final reason):
+      case DshPocketEnded(:final reason):
         _stop();
         _issue(reason);
         _set(state.copyWith(loading: false, failure: reason));

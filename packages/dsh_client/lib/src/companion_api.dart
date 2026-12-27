@@ -1,11 +1,11 @@
-/// 伙伴小屋's state on the Host, through the dsh-go bridge
-/// (runtime/bridge/dsh-go-bridge/lib/companion/, contract in
+/// 伙伴小屋's state on the Host, through the dsh-pocket bridge
+/// (runtime/bridge/dsh-pocket-bridge/lib/companion/, contract in
 /// docs/design/companion.md):
 ///
-/// * `GET  /dsh-go/v1/companion`: identity, versions and her state now;
-/// * `POST /dsh-go/v1/companion/events`: `visit` / `pet` / `snack` / `play` /
+/// * `GET  /dsh-pocket/v1/companion`: identity, versions and her state now;
+/// * `POST /dsh-pocket/v1/companion/events`: `visit` / `pet` / `snack` / `play` /
 ///   `rest`, with the store id and revision as read;
-/// * `GET  /dsh-go/v1/companion/memories`, `POST .../memories` (add or replace
+/// * `GET  /dsh-pocket/v1/companion/memories`, `POST .../memories` (add or replace
 ///   one, by a client-made id), `POST .../memories/delete`, `.../clear`.
 ///
 /// Writes carry `storeId` + `expectedRevision`; a 409 means someone else wrote
@@ -16,14 +16,14 @@ library;
 
 import 'carrier.dart';
 import 'connection.dart';
-import 'dsh_go_api.dart';
+import 'dsh_pocket_api.dart';
 import 'errors.dart';
 import 'json.dart';
 import 'models.dart';
 import 'mux.dart';
 import 'session_api.dart';
 
-const dshGoCompanionPath = '/dsh-go/v1/companion';
+const dshPocketCompanionPath = '/dsh-pocket/v1/companion';
 
 /// Her state as the Host projects it at [asOf].
 class CompanionVitals {
@@ -371,8 +371,8 @@ extension CompanionApi on DshClient {
   /// Null only for a carrier/old bridge without this route. Authentication,
   /// invalid sessions, malformed success and network failures are not fallback.
   Future<CompanionPromptCapability?> companionPromptCapability(String sessionId) async {
-    if (!canReachDshGo) return null;
-    const path = '$dshGoCompanionPath/prompt-context';
+    if (!canReachDshPocket) return null;
+    const path = '$dshPocketCompanionPath/prompt-context';
     final response = await _bridge.get(path, query: {'sessionId': sessionId}, timeout: const Duration(seconds: 8));
     if (response.statusCode == 404 && (_codeOf(response) == null || _codeOf(response) == 'companion/not-found')) {
       return null;
@@ -385,8 +385,8 @@ extension CompanionApi on DshClient {
   /// The acknowledgement prepares context; it is not a human user/message
   /// commit and must not consume the App's local event snapshot.
   Future<CompanionPromptCapability> prepareCompanionPromptContext(Map<String, Object?> update) async {
-    if (!canReachDshGo) throw const DshProtocolException('Companion context needs an HTTP bridge');
-    const path = '$dshGoCompanionPath/prompt-context';
+    if (!canReachDshPocket) throw const DshProtocolException('Companion context needs an HTTP bridge');
+    const path = '$dshPocketCompanionPath/prompt-context';
     final response = await _bridge.postJson(path, update, timeout: const Duration(seconds: 8));
     final value = _promptCapability(path, response, update['sessionId'] as String);
     if (value.instanceId != update['instanceId']) {
@@ -404,22 +404,22 @@ extension CompanionApi on DshClient {
     return value;
   }
 
-  /// `GET /dsh-go/v1/companion`. Null when this Host can't keep her state:
+  /// `GET /dsh-pocket/v1/companion`. Null when this Host can't keep her state:
   /// the relay, or a bridge without these routes.
   Future<CompanionSnapshot?> companionSnapshot({Duration timeout = const Duration(seconds: 8)}) async {
-    if (!canReachDshGo) return null;
-    final response = await _bridge.get(dshGoCompanionPath, timeout: timeout);
+    if (!canReachDshPocket) return null;
+    final response = await _bridge.get(dshPocketCompanionPath, timeout: timeout);
     if (response.statusCode == 404 && _codeOf(response) == null) return null;
-    return _snapshot(dshGoCompanionPath, response);
+    return _snapshot(dshPocketCompanionPath, response);
   }
 
-  /// `POST /dsh-go/v1/companion/events`.
+  /// `POST /dsh-pocket/v1/companion/events`.
   Future<CompanionSnapshot> companionEvent(
     CompanionSnapshot read,
     String type, {
     Duration timeout = const Duration(seconds: 8),
   }) async {
-    const path = '$dshGoCompanionPath/events';
+    const path = '$dshPocketCompanionPath/events';
     final response = await _bridge.postJson(path, {
       'storeId': read.storeId,
       'expectedRevision': read.revision,
@@ -429,14 +429,14 @@ extension CompanionApi on DshClient {
   }
 
   Future<CompanionMemories> companionMemories({Duration timeout = const Duration(seconds: 8)}) async {
-    const path = '$dshGoCompanionPath/memories';
+    const path = '$dshPocketCompanionPath/memories';
     final response = await _bridge.get(path, timeout: timeout);
     return _memories(path, response);
   }
 
   /// Adds [memory], or replaces the one with its id. Returns the new revision.
   Future<int> saveCompanionMemory(String storeId, int revision, CompanionMemory memory) async {
-    const path = '$dshGoCompanionPath/memories';
+    const path = '$dshPocketCompanionPath/memories';
     final response = await _bridge.postJson(path, {
       'storeId': storeId,
       'expectedRevision': revision,
@@ -446,7 +446,7 @@ extension CompanionApi on DshClient {
   }
 
   Future<int> deleteCompanionMemory(String storeId, int revision, String id) async {
-    const path = '$dshGoCompanionPath/memories/delete';
+    const path = '$dshPocketCompanionPath/memories/delete';
     final response = await _bridge.postJson(path, {
       'storeId': storeId,
       'expectedRevision': revision,

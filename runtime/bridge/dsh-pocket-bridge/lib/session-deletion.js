@@ -1,12 +1,12 @@
 // No filesystem access here: only the bundled engine's fenced lifecycle seam may delete.
-const ROOT = "/dsh-go/v1/sessions";
+const ROOT = "/dsh-pocket/v1/sessions";
 const STATUS = { "session-active": 409, "session-related": 409, "writer-held": 409,
   "not-found": 404, unavailable: 503, failed: 500 };
 const errorBody = (code, message) => ({ error: { code, message } });
 
 export function sessionDeletionUnavailable(req) {
   try {
-    const path = new URL(req.url ?? "/", "http://dsh-go.invalid").pathname;
+    const path = new URL(req.url ?? "/", "http://dsh-pocket.invalid").pathname;
     if (path === `${ROOT}/deletion` || path === `${ROOT}/delete`)
       return errorBody("unavailable", "Safe session deletion is unavailable.");
   } catch {}
@@ -20,11 +20,11 @@ export function createSessionDeletion(ctx, { readBody, send }) {
     const query = ctx.get("sessionQuery");
     const schedule = ctx.get("schedule");
     const workspace = ctx.get("workspaceRegistry");
-    if (persistence?.dshGoDeletion?.version !== 2 || lifecycle?.dshGoDeletionVersion !== 2
-      || cache?.dshGoDeletionVersion !== 1 || query?.dshGoDeletionVersion !== 1
-      || schedule?.dshGoDeletionVersion !== 1 || workspace?.dshGoDeletionVersion !== 1) return;
+    if (persistence?.dshPocketDeletion?.version !== 2 || lifecycle?.dshPocketDeletionVersion !== 2
+      || cache?.dshPocketDeletionVersion !== 1 || query?.dshPocketDeletionVersion !== 1
+      || schedule?.dshPocketDeletionVersion !== 1 || workspace?.dshPocketDeletionVersion !== 1) return;
     if (process.platform === "win32") return;
-    try { if (!await schedule.dshGoCanDelete()) return; } catch { return; }
+    try { if (!await schedule.dshPocketCanDelete()) return; } catch { return; }
     return { persistence, lifecycle, cache, query, schedule, workspace };
   };
   // The seam walks the chat's whole subagent tree and calls these once per session.
@@ -36,13 +36,13 @@ export function createSessionDeletion(ctx, { readBody, send }) {
       if (activity.length) throw Object.assign(new Error("Session has active work."), { code: "session-active" });
     },
     dispose: async (sessionId, { cascade = false } = {}) => {
-      await services.lifecycle.dshGoDisposeForDeletion(sessionId, { cascade });
+      await services.lifecycle.dshPocketDisposeForDeletion(sessionId, { cascade });
     },
-    inspectTasks: (sessionId) => services.schedule.dshGoInspectDeletion(sessionId),
+    inspectTasks: (sessionId) => services.schedule.dshPocketInspectDeletion(sessionId),
     cleanup: async (sessionId) => {
-      await services.cache.dshGoForget(sessionId);
-      await services.query.dshGoForget(sessionId);
-      await services.workspace.dshGoForget(sessionId);
+      await services.cache.dshPocketForget(sessionId);
+      await services.query.dshPocketForget(sessionId);
+      await services.workspace.dshPocketForget(sessionId);
     },
   });
   return {
@@ -82,7 +82,7 @@ export function createSessionDeletion(ctx, { readBody, send }) {
         return true;
       }
       try {
-        await services.persistence.dshGoDeletion.delete(id, hooks(services));
+        await services.persistence.dshPocketDeletion.delete(id, hooks(services));
         send(res, 200, { deleted: true, sessionId: id });
       } catch (error) {
         const code = Object.hasOwn(STATUS, error?.code) ? error.code

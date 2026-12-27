@@ -27,7 +27,7 @@ async function fixture(t){
   files.set(id,(await writer.sessionPersistence.stat(id)).location.path);
  }
  await writer.fiber.dispose();contexts.splice(contexts.indexOf(writer),1);
- return{store,control:join(store,'.dsh-go-lifecycle'),ids,files,context};
+ return{store,control:join(store,'.dsh-pocket-lifecycle'),ids,files,context};
 }
 test('public list preserves sessions without enumerating the reserved lifecycle tree',options,async t=>{
  const f=await fixture(t),ctx=await f.context();
@@ -47,8 +47,8 @@ test('public list preserves sessions without enumerating the reserved lifecycle 
 });
 test('a real deletion marker still hides an owned leftover log and rejects ID reuse',options,async t=>{
  const f=await fixture(t),ctx=await f.context(),id='session-0',file=f.files.get(id),saved=await fs.readFile(file);
- await ctx.sessionPersistence.dshGoDeletion.delete(id,{validate:async()=>{},dispose:async()=>{},inspectTasks:async()=>false,cleanup:async()=>{}});
- assert.equal(ctx.sessionPersistence.dshGoDeletion.deleted(id),true);
+ await ctx.sessionPersistence.dshPocketDeletion.delete(id,{validate:async()=>{},dispose:async()=>{},inspectTasks:async()=>false,cleanup:async()=>{}});
+ assert.equal(ctx.sessionPersistence.dshPocketDeletion.deleted(id),true);
  // Model a leftover original artifact after the durable deletion marker, not a forged marker.
  await fs.writeFile(file,saved);
  const ids=(await ctx.sessionPersistence.list()).map(row=>row.header.id).sort();

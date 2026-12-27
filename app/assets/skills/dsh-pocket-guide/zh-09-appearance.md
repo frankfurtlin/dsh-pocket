@@ -5,7 +5,7 @@
 ## 主题
 
 <!-- nav: commonSettings,pluginsTheme -->
-`设置 › 主题` · [打开](dshgo://open/appearance)
+`设置 › 主题` · [打开](dshpocket://open/appearance)
 
 - **明暗**：**浅色**、**深色**或**跟随系统**（默认）。
 - **配色**：雾蓝、黛青、暮紫、松石、琥珀、石墨，或选**自定义**，拖动色相条或点推荐颜色。Android 12 及以上还有**跟随壁纸**，使用壁纸的颜色。

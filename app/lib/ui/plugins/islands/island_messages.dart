@@ -39,7 +39,7 @@ enum IslandFailure {
   };
 }
 
-/// One message from island.js on the `DshGoIsland` channel (§6.3). The
+/// One message from island.js on the `DshPocketIsland` channel (§6.3). The
 /// channel is reachable from every frame on the page, so everything here is
 /// untrusted input: [parseIslandMessage] checks types, sizes and ranges and
 /// drops anything else.

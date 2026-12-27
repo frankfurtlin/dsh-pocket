@@ -6,11 +6,11 @@ import { EventEmitter, once } from 'node:events';
 import { createServer, request } from 'node:http';
 import test from 'node:test';
 import { createSignalsFixture } from './fixtures/companion-signals-engine.mjs';
-import { createCompanionRoutes } from '../bridge/dsh-go-bridge/lib/companion/routes.js';
-import { createCompanionSignals } from '../bridge/dsh-go-bridge/lib/companion/signals.js';
-import { apply as applyBridge } from '../bridge/dsh-go-bridge/lib/index.js';
+import { createCompanionRoutes } from '../bridge/dsh-pocket-bridge/lib/companion/routes.js';
+import { createCompanionSignals } from '../bridge/dsh-pocket-bridge/lib/companion/signals.js';
+import { apply as applyBridge } from '../bridge/dsh-pocket-bridge/lib/index.js';
 
-const ROOT = '/dsh-go/v1/companion/signals';
+const ROOT = '/dsh-pocket/v1/companion/signals';
 const AUTH = 'Bearer synthetic-c760-http';
 const integration = (name, run) => test(name, { skip: !process.env.DSH_PREFIX, timeout: 20000, concurrency: false }, run);
 const send = (res, status, body) => { res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(body)); };
@@ -21,11 +21,11 @@ async function until(check) {
 }
 
 function countSubscriptions(f) {
-  const actual = f.ctx.tools.dshGoCompanionResults;
+  const actual = f.ctx.tools.dshPocketCompanionResults;
   const state = { started: 0, stopped: 0, callbacks: [] };
   // Instrument subscription ownership only; all capture/finalize/commit and
   // published values still use the real registry's private WeakMaps.
-  f.ctx.tools.dshGoCompanionResults = Object.freeze({ ...actual, subscribe(callback) {
+  f.ctx.tools.dshPocketCompanionResults = Object.freeze({ ...actual, subscribe(callback) {
     state.started++; state.callbacks.push(callback);
     const stop = actual.subscribe(callback);
     return () => { state.stopped++; stop(); };

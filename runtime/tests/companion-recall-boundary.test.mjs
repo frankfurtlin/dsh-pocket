@@ -8,9 +8,9 @@ import * as io from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setImmediate as nextTask } from 'node:timers/promises';
-import { createRecallMarkers } from '../bridge/dsh-go-bridge/lib/companion/recall-markers.js';
-import { createRecallContexts } from '../bridge/dsh-go-bridge/lib/companion/recall-context.js';
-import * as fullContext from '../bridge/dsh-go-bridge/lib/companion/full-context.js';
+import { createRecallMarkers } from '../bridge/dsh-pocket-bridge/lib/companion/recall-markers.js';
+import { createRecallContexts } from '../bridge/dsh-pocket-bridge/lib/companion/recall-context.js';
+import * as fullContext from '../bridge/dsh-pocket-bridge/lib/companion/full-context.js';
 import { createFixture, loadEngine } from './fixtures/companion-recall-engine.mjs';
 
 test('a failed marker capability probe retries after storage recovery and shares in-flight work', async (t) => {
@@ -85,7 +85,7 @@ integration('a surviving full context re-registers with a replacement recall ser
   const raw = value => value?.[engine.cordis.symbols.original] ?? value;
   const current = registry => registry.current([scope], () => scope, prompt, raw);
   const first = createRecallContexts();
-  const removeFirst = ctx.provide('dshGoCompanionRecall', { registerContext: first.registerContext });
+  const removeFirst = ctx.provide('dshPocketCompanionRecall', { registerContext: first.registerContext });
   const fiber = ctx.plugin(fullContext);
   await fiber;
   for (let n = 0; n < 20 && !current(first); n++) await nextTask();
@@ -95,7 +95,7 @@ integration('a surviving full context re-registers with a replacement recall ser
   first.dispose();
   assert.equal(fiber.state, 2, 'ordinary full-mode context remains mounted during bridge replacement');
   const successor = createRecallContexts();
-  const removeSuccessor = ctx.provide('dshGoCompanionRecall', { registerContext: successor.registerContext });
+  const removeSuccessor = ctx.provide('dshPocketCompanionRecall', { registerContext: successor.registerContext });
   for (let n = 0; n < 20 && !current(successor); n++) await nextTask();
   assert(current(successor), 'new coordinator must see the surviving actual context');
   assert.equal(sections.length, initialSections, 'service recovery must not duplicate persona sections');

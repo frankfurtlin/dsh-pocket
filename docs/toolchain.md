@@ -154,7 +154,7 @@ journalctl -u my-build -f          # 跟日志
 
 `/root/workspace/dsh-pocket/app` 的真实工程构建结论见下一节。
 
-## 真实工程（dshgo-fusion）现状
+## 真实工程（dshpocket-fusion）现状
 
 **阻塞点不在工具链，在源码**：`/root/workspace/dsh-pocket` 是
 `git clone --filter=blob:none --sparse --depth 1` 来的（对象库里只有 tree，没有 blob），

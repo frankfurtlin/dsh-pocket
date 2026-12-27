@@ -2,7 +2,7 @@
 // bug report. Gathered into a [DiagnosticsSnapshot] first, so the archive
 // itself is built by pure functions (and tested as such).
 //
-//   dsh-go-diagnostics-20261024-153012.zip
+//   dsh-pocket-diagnostics-20261024-153012.zip
 //   ├── summary.json   app and DSH versions, device, Android, runtime manifest,
 //   │                  connection kind
 //   ├── settings.json  app settings, secrets reduced to "set or not"

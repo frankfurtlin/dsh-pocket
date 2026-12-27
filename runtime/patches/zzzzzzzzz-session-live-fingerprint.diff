@@ -4,7 +4,7 @@
  	_persistenceEpoch = 0;
  	_globalGeneration = 0;
  	_localGeneration = 0;
-+	_dshGoLiveFingerprints = new WeakMap();
++	_dshPocketLiveFingerprints = new WeakMap();
  	_tail = Promise.resolve();
  	_closed = false;
  	_closePromise;
@@ -13,7 +13,7 @@
  			const live = /* @__PURE__ */ new Map();
  			for (const session of this.ctx.sessions.list()) {
 -				const observed = observeLive(session);
-+				const observed = observeLive(session, this._dshGoLiveFingerprints);
++				const observed = observeLive(session, this._dshPocketLiveFingerprints);
  				const durable = persisted.get(session.id);
  				if (durable !== void 0) assertSessionHeadersCompatible(observed.header, durable.header);
  				live.set(session.id, observed);

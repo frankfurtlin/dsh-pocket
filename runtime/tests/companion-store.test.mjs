@@ -8,9 +8,9 @@ import { dirname, join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import {
   advanceState, applyEvent, initialState, publicState,
-} from '../bridge/dsh-go-bridge/lib/companion/state.js';
-import { MAX_FILE_BYTES } from '../bridge/dsh-go-bridge/lib/companion/schema.js';
-import { createCompanionStore } from '../bridge/dsh-go-bridge/lib/companion/store.js';
+} from '../bridge/dsh-pocket-bridge/lib/companion/state.js';
+import { MAX_FILE_BYTES } from '../bridge/dsh-pocket-bridge/lib/companion/schema.js';
+import { createCompanionStore } from '../bridge/dsh-pocket-bridge/lib/companion/store.js';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -36,7 +36,7 @@ async function rejects(operation, status, code) {
 }
 
 async function fixture(t, options = {}) {
-  const root = await fs.mkdtemp(join(process.env.DSH_GO_TEST_TMP || tmpdir(), 'dsh-go-companion-'));
+  const root = await fs.mkdtemp(join(process.env.DSH_POCKET_TEST_TMP || tmpdir(), 'dsh-pocket-companion-'));
   const filePath = join(root, 'companion', 'state.json');
   let at = START;
   const now = () => at;

@@ -8,7 +8,7 @@ export function apply(ctx) {
   function wrappedSet(callback, delay, ...args) {
     if (armed && delay === 120000) {
       const stack = new Error().stack ?? '';
-      if (/at Proxy\.dshGoAuthorize/.test(stack) && /dsh-schedule\/lib\/index\.js/.test(stack)) {
+      if (/at Proxy\.dshPocketAuthorize/.test(stack) && /dsh-schedule\/lib\/index\.js/.test(stack)) {
         count++;
         if (count !== 1) throw Error('More than one schedule deadline captured');
         captured = () => callback(...args);

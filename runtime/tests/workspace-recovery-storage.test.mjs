@@ -14,7 +14,7 @@ const { Context } = await load('cordis');
 const { DomainFacility, descriptorOf } = await load('dsh-storage-domain');
 const { JsonStorageBackend } = await load('dsh-storage-json');
 const { workspaceDomainSpec } = await load('dsh-workspace');
-const recoveryName = 'dsh_go_workspace_recovery';
+const recoveryName = 'dsh_pocket_workspace_recovery';
 const empty = { initialized: true, workspaceIds: [], archivedSessionIds: [], pinnedSessionIds: [] };
 
 async function fixture(t, flag) {
@@ -112,7 +112,7 @@ test('existing broken rescue medium fails explicitly without fallback or replace
 for (const name of ['workspace', recoveryName]) {
   test(`${name} preserves existing deletion fence before durable publication and reopen`, async t => {
     const f = await fixture(t, '0');
-    f.backend.dshGoDeletion = () => ({ deleted: id => id === 'deleted-session' });
+    f.backend.dshPocketDeletion = () => ({ deleted: id => id === 'deleted-session' });
     const descriptor = { ...descriptorOf(workspaceDomainSpec), name };
     const unit = await f.backend.kv.open(descriptor);
     await unit.putRecord('workspaces', 'workspace-a', { path: '/retained', title: 'Retained', sessionIds: ['deleted-session', 'live-session'], createdAt: '2026-11-05', updatedAt: '2026-11-05' });

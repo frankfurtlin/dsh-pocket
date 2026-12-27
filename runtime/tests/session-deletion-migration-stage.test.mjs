@@ -139,8 +139,8 @@ for (const compression of ['none', 'zstd']) {
     await f.closeWriter(writer);
     const preserved = ['notes.md', `${basename(stage)}.keep`, 'session.migration.not-hex.jsonl.tmp'];
     for (const name of preserved) await fs.writeFile(join(f.directory, name), `keep ${name}\n`);
-    await f.storage.dshGoDeletion.delete(f.id, hooks());
-    assert.equal(f.storage.dshGoDeletion.deleted(f.id), true);
+    await f.storage.dshPocketDeletion.delete(f.id, hooks());
+    assert.equal(f.storage.dshPocketDeletion.deleted(f.id), true);
     await absent(f.source);
     await absent(f.current);
     await absent(stage, 'permanent deletion must remove the committed migration stage');
@@ -155,8 +155,8 @@ for (const compression of ['none', 'zstd']) {
     await f.closeWriter(writer);
     assert.equal((await fs.readdir(f.directory)).some(name => name.startsWith('session.migration.')), false);
     assert.deepEqual(await fs.readFile(f.source), f.original);
-    await f.storage.dshGoDeletion.delete(f.id, hooks());
-    assert.equal(f.storage.dshGoDeletion.deleted(f.id), true);
+    await f.storage.dshPocketDeletion.delete(f.id, hooks());
+    assert.equal(f.storage.dshPocketDeletion.deleted(f.id), true);
     await absent(f.source);
     await absent(f.current);
   });
@@ -164,9 +164,9 @@ for (const compression of ['none', 'zstd']) {
   test(`${compression}: a live writer prevents deletion of its committed stage and logs`, async t => {
     const f = await fixture(t, compression);
     const { writer, stage, bytes } = await leaveCommittedStage(t, f);
-    await assert.rejects(f.storage.dshGoDeletion.delete(f.id, hooks()), { name: 'SessionAlreadyOwnedError' });
-    assert.equal(f.storage.dshGoDeletion.deleted(f.id), false);
-    assert.equal(f.storage.dshGoDeletion.pending.has(f.id), false);
+    await assert.rejects(f.storage.dshPocketDeletion.delete(f.id, hooks()), { name: 'SessionAlreadyOwnedError' });
+    assert.equal(f.storage.dshPocketDeletion.deleted(f.id), false);
+    assert.equal(f.storage.dshPocketDeletion.pending.has(f.id), false);
     assert.deepEqual(await fs.readFile(f.source), f.original);
     assert.deepEqual(await fs.readFile(f.current), bytes);
     assert.deepEqual(await fs.readFile(stage), bytes);
@@ -181,10 +181,10 @@ for (const compression of ['none', 'zstd']) {
     await fs.writeFile(outside, 'unrelated file must survive\n');
     await fs.rm(stage);
     await fs.symlink(outside, stage);
-    await assert.rejects(f.storage.dshGoDeletion.delete(f.id, hooks()), error => error.code === 'failed',
+    await assert.rejects(f.storage.dshPocketDeletion.delete(f.id, hooks()), error => error.code === 'failed',
       'a migration-stage symlink must block deletion before the tombstone');
-    assert.equal(f.storage.dshGoDeletion.deleted(f.id), false);
-    assert.equal(f.storage.dshGoDeletion.pending.has(f.id), false);
+    assert.equal(f.storage.dshPocketDeletion.deleted(f.id), false);
+    assert.equal(f.storage.dshPocketDeletion.pending.has(f.id), false);
     assert.deepEqual(await fs.readFile(f.source), f.original);
     assert.deepEqual(await fs.readFile(f.current), bytes);
     assert.equal((await fs.lstat(stage)).isSymbolicLink(), true);

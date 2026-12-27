@@ -267,7 +267,7 @@ integration('initializeAgent recall refusal closes an already acquired writer th
   const loop = { runtime: { ctx }, ownership: { signal: new AbortController().signal,
     track: () => () => { untrackCalls++; }, isActive: () => true } };
   await assert.rejects(engine.loop.AgentLoop.prototype.initializeAgent.call(loop, ctx, {
-    session: { id: 'writer-cleanup', dshGoRecallHistory: true }, agentOptions: {}, source: 'resume',
+    session: { id: 'writer-cleanup', dshPocketRecallHistory: true }, agentOptions: {}, source: 'resume',
     stored: { handle: { async close() { closeCalls++; } } },
   }), { code: 'COMPANION_RECALL_RETIRED' });
   assert.equal(closeCalls, 1);
@@ -316,11 +316,11 @@ integration('actual fork provider and copied marker seeds are quarantined; plain
   assert.equal(fork.inheritsParentContext, true);
   assert.throws(() => fork.prepareContinuable({ parent: agent }), /recall|continue/i);
   const seed = eventsOf(f, agent.session);
-  assert(seed.some((event) => event.type === f.engine.llm.dshGoRecall.historyType && event.data.sessionId === agent.id));
+  assert(seed.some((event) => event.type === f.engine.llm.dshPocketRecall.historyType && event.data.sessionId === agent.id));
   await assert.rejects(f.createAgent('copied-new-identity', { seed }), /recall|continue/i);
   assert.equal(f.ctx.agents.get('copied-new-identity'), undefined);
   const detached = f.engine.session.Session.create('passive-copy', seed);
-  assert.equal(detached.dshGoRecallHistory, true);
+  assert.equal(detached.dshPocketRecallHistory, true);
   assert(detached.deriveMessages().length > 0); // passive history remains viewable
   assert.equal(spawn.inheritsParentContext, false);
   const spawnOptions = await spawn.prepareContinuable({ parent: agent });
@@ -328,7 +328,7 @@ integration('actual fork provider and copied marker seeds are quarantined; plain
   const child = await f.createAgent('plain-spawn-child', spawnOptions);
   await f.send(child.agent, 'Only the explicit child input.');
   assert(!requestSystemText(f.requests.at(-1)).includes('Confirmed preference:'));
-  assert.equal(child.agent.session.dshGoRecallHistory, false);
+  assert.equal(child.agent.session.dshPocketRecallHistory, false);
 });
 
 integration('generic LlmRuntime auxiliary calls keep canonical-history provenance without an initiator', async (t) => {
@@ -369,7 +369,7 @@ integration('real JSONL cold resume refuses recalled history, releases its write
   const { apply } = await f.engine.load('dsh-session-persistence-jsonl');
   await apply(f.ctx, { root: join(f.home, 'jsonl'), compression: 'none', listConcurrency: 1 });
   const recalled = f.engine.session.Session.create('jsonl-recalled-cold');
-  f.engine.session.appendPluginRecord(recalled, f.engine.llm.dshGoRecall.historyType,
+  f.engine.session.appendPluginRecord(recalled, f.engine.llm.dshPocketRecall.historyType,
     { v: 1, sessionId: 'older-origin-id', storeId: randomUUID() });
   const ordinary = f.engine.session.Session.create('jsonl-ordinary-cold');
   for (const session of [recalled, ordinary]) {
@@ -386,7 +386,7 @@ integration('real JSONL cold resume refuses recalled history, releases its write
   let restored;
   try { restored = await reader.read(); }
   finally { await reader.close(); }
-  assert.equal(restored.events.filter((event) => event.type === f.engine.llm.dshGoRecall.historyType).length, 1);
+  assert.equal(restored.events.filter((event) => event.type === f.engine.llm.dshPocketRecall.historyType).length, 1);
   // This is a real POSIX writer lock, not the controlled close counter case.
   const writerAgain = await f.ctx.sessionPersistence.open(recalled.id, 'write');
   await writerAgain.close();

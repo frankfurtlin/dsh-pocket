@@ -12,7 +12,7 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
-LOADER = 'node_modules/@dsh-go/ohos-native/index.cjs'
+LOADER = 'node_modules/@dsh-pocket/ohos-native/index.cjs'
 spec = importlib.util.spec_from_file_location('specialize_runtime', Path(__file__).with_name('specialize-runtime.py'))
 specializer = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(specializer)
@@ -29,7 +29,7 @@ vm.runInNewContext(fs.readFileSync(0, 'utf8'), {
   require, module: loader,
   process: {
     platform: 'openharmony',
-    env: { DSH_GO_OHOS_NATIVE_LIBRARY_DIR: root },
+    env: { DSH_POCKET_OHOS_NATIVE_LIBRARY_DIR: root },
     dlopen(module, filename) { opened.push(filename); module.exports = { from: filename }; },
   },
 });

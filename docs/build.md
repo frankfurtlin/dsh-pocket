@@ -28,7 +28,7 @@
 | Flutter | `/root/toolchain/flutter`（3.50.0 / Dart 3.14.0）——只跑 analyze/test |
 | JDK | `/root/toolchain/jdk` |
 | Android SDK | `/root/toolchain/android`（build-tools 用于签名与验包，不用来编译） |
-| 发布密钥 | `app/android/key.properties` → `/root/.secrets/dshfusion-release.jks` |
+| 发布密钥 | `app/android/key.properties` → `/root/.secrets/dshpocket-release.jks`（2026-12-27 轮换的新证书 `CN=DSH Pocket`，PKCS12，RSA 4096；私钥与口令只在 `/root/.secrets`，本轮新密钥已归档到 `/root/backups/dsh-pocket-key-rotation-20261227/new/`） |
 
 允许的本地命令：`flutter analyze`、`flutter test`、`tools/check.sh`、签名/验包、发布。
 禁止的命令：任何 `flutter build`、`gradle` / `gradlew` 编译、两个 `build-apk.sh`。
@@ -117,7 +117,7 @@ HEAD 的 CNB 附件就绪 → 调 `cnb_fetch_sign.py` 下载、签名、校验 �
 | 读版本 | `pubspec.yaml` 与 `app_info.dart` 必须一致，否则中止 |
 | 读说明 | `CHANGELOG.md` 必须有对应版本段且非空，否则中止 |
 | 选 APK | 默认 `dist/app-arm64-release.apk`（CNB 产物经 `cnb_fetch_sign.py` 签名）；允许 `--apk <已签名路径>`，但拒绝 `app/build/` 里的本地包 |
-| 验 APK | `aapt` 查包名/versionName/versionCode/ABI；`apksigner` 查签名必须是 `CN=DSH Fusion` |
+| 验 APK | `aapt` 查包名/versionName/versionCode/ABI；`apksigner` 查签名必须是 `CN=DSH Pocket`，且包名为 `top.frankfurtlin.dshpocket` |
 | 上传 COS | `apps/pocket/apk/dsh-pocket-<ver>-<build>-arm64.apk`，`immutable` 长缓存（路径带版本号，内容永不变）；同时维护兼容入口 `pocket/update.json` |
 | 建 Release | 标签 `v<ver>`，说明取 CHANGELOG，资产名与 COS 一致 |
 | 写清单 | `apps/pocket/update.json`（新规范）+ `pocket/update.json`（兼容入口）→ 指向 **COS 地址**，带 size 与 sha256，`max-age=60` |
@@ -168,9 +168,9 @@ included Gradle build 不经过 `app/android/*.gradle` 的仓库列表，而 tag
 `gh workflow run android-apk.yml --ref main -f mode=debug -f abi=android-arm64`（不发布）；
 新 tag 会自动验证同一套逻辑。
 
-GitHub Actions 的签名来自仓库 secrets 里的历史 CI keystore（目前仍是 `CN=dsh-Go`）；它只用于
-验证 CI 产物，和 CNB 编译后本机用 `CN=DSH Fusion` 签名的发布包不是同一把证书。发布签名
-始终以本机 `cnb_release.py` 生成的 APK 为准。
+GitHub Actions 的签名来自仓库 secrets 里的 CI keystore（2026-12-27 轮换为 `CN=DSH Pocket CI`）；它只用于
+验证 CI 产物，和 CNB 编译后本机用发布密钥 `CN=DSH Pocket` 签名的发布包不是同一把证书。发布签名
+始终以本机 `cnb_release.py` 生成的 APK 为准。更新清单的内置 Ed25519 公钥与私钥也已在同日轮换。
 
 ## 9. 历史与本机缓存
 

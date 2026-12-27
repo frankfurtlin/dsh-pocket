@@ -1735,7 +1735,7 @@ class L10nEn extends L10n {
 
   @override
   String get androidShellAuthorizeHint =>
-      'Install and start Shizuku, then press this button to authorize dsh-Go. Opening or refreshing this page never requests permission.';
+      'Install and start Shizuku, then press this button to authorize dsh-pocket. Opening or refreshing this page never requests permission.';
 
   @override
   String get androidShellStatus => 'Execution status';

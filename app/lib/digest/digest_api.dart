@@ -484,7 +484,7 @@ class DigestSources {
 class DigestApi {
   const DigestApi._();
 
-  static const _channel = MethodChannel('top.frankfurtlin.dshfusion/digest');
+  static const _channel = MethodChannel('top.frankfurtlin.dshpocket/digest');
 
   /// 有没有 Kotlin 侧。测试跑在桌面上，永远不是 Android：要通道的用例把它置
   /// true，并自己 mock 通道。

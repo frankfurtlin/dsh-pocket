@@ -5,7 +5,7 @@ Adjust light and dark, colors, icons, the launch screen, the wallpaper and chat 
 ## Theme
 
 <!-- nav: commonSettings,pluginsTheme -->
-`Settings › Theme` · [Open](dshgo://open/appearance)
+`Settings › Theme` · [Open](dshpocket://open/appearance)
 
 - **Light and dark**: **Light**, **Dark** or **System** (default).
 - **Colors**: Mist, Teal, Dusk, Aqua, Amber, Slate, or **Custom** to drag the hue bar or pick a suggested color. On Android 12 and later, **Use wallpaper colors** follows your wallpaper.

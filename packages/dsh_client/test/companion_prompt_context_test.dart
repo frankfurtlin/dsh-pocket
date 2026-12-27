@@ -47,7 +47,7 @@ void main() {
 
   test('capability uses an encoded session id and authenticated read only', () async {
     handler = (req) async {
-      expect(req.uri.path, '$dshGoCompanionPath/prompt-context');
+      expect(req.uri.path, '$dshPocketCompanionPath/prompt-context');
       expect(req.uri.queryParameters['sessionId'], session);
       expect(req.headers.value('cookie'), 'dsh-auth-fixture=synthetic');
       await reply(req, 200, capability());

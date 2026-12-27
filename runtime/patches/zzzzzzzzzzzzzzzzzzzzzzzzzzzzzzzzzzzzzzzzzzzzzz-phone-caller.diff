@@ -80,9 +80,9 @@
  				name: tool.name,
 -				arguments: args
 +				arguments: args,
-+				...opts.dshGoPhoneCaller && execution.phoneCaller !== void 0
-+					&& client.getServerCapabilities()?.experimental?.["dsh-go/phone-caller"]?.v === 1
-+					? { _meta: { ["dsh-go/phone-caller"]: { v: 1, ...execution.phoneCaller, callId: execution.callId } } } : {}
++				...opts.dshPocketPhoneCaller && execution.phoneCaller !== void 0
++					&& client.getServerCapabilities()?.experimental?.["dsh-pocket/phone-caller"]?.v === 1
++					? { _meta: { ["dsh-pocket/phone-caller"]: { v: 1, ...execution.phoneCaller, callId: execution.callId } } } : {}
  			}, {
  				signal: execution.signal,
  				timeout: opts.toolCallTimeoutMs,
@@ -92,7 +92,7 @@
  		serverName: config.serverName,
 -		toolCallTimeoutMs: config.toolCallTimeoutMs
 +		toolCallTimeoutMs: config.toolCallTimeoutMs,
-+		dshGoPhoneCaller: config.transport === "stdio" && config.dshGoPhoneCaller === true
++		dshPocketPhoneCaller: config.transport === "stdio" && config.dshPocketPhoneCaller === true
  	};
  	const startupOpts = config.failOnStartupError ? {
  		...opts,
@@ -100,7 +100,7 @@
  });
  const Config = z.union([z.object({
  	transport: z.const("stdio"),
-+	dshGoPhoneCaller: z.boolean().default(false),
++	dshPocketPhoneCaller: z.boolean().default(false),
  	serverName: z.string().required().pattern(SERVER_NAME_PATTERN),
  	command: z.string().required(),
  	args: z.array(String).default([]),
@@ -111,7 +111,7 @@
      /** Selects child-process stdio transport. */
      transport: 'stdio';
 +    /** Managed local phone only; sends host caller metadata after server negotiation. */
-+    dshGoPhoneCaller: boolean;
++    dshPocketPhoneCaller: boolean;
      /**
       * Stable local namespace for this server's model-facing tool names
       * (`mcp__<serverName>__<rawName>`). Must match `[A-Za-z0-9_-]{1,32}` and be
@@ -120,7 +120,7 @@
  /** Configuration for one stdio or Streamable HTTP MCP server. */
  export type Config = StdioConfig | StreamableHttpConfig;
 -type StdioConfigInput = Omit<StdioConfig, 'args' | 'env' | 'cwd' | 'toolCallTimeoutMs' | 'failOnStartupError'> & Partial<Pick<StdioConfig, 'args' | 'env' | 'cwd' | 'toolCallTimeoutMs' | 'failOnStartupError'>>;
-+type StdioConfigInput = Omit<StdioConfig, 'dshGoPhoneCaller' | 'args' | 'env' | 'cwd' | 'toolCallTimeoutMs' | 'failOnStartupError'> & Partial<Pick<StdioConfig, 'dshGoPhoneCaller' | 'args' | 'env' | 'cwd' | 'toolCallTimeoutMs' | 'failOnStartupError'>>;
++type StdioConfigInput = Omit<StdioConfig, 'dshPocketPhoneCaller' | 'args' | 'env' | 'cwd' | 'toolCallTimeoutMs' | 'failOnStartupError'> & Partial<Pick<StdioConfig, 'dshPocketPhoneCaller' | 'args' | 'env' | 'cwd' | 'toolCallTimeoutMs' | 'failOnStartupError'>>;
  type StreamableHttpConfigInput = Omit<StreamableHttpConfig, 'headers' | 'toolCallTimeoutMs' | 'failOnStartupError'> & Partial<Pick<StreamableHttpConfig, 'headers' | 'toolCallTimeoutMs' | 'failOnStartupError'>>;
  type ConfigInput = StdioConfigInput | StreamableHttpConfigInput;
  export declare const Config: z<ConfigInput, Config>;
@@ -131,7 +131,7 @@
      serverName: string;
      toolCallTimeoutMs: number;
 +    /** Explicitly enabled only for the managed local phone server. */
-+    dshGoPhoneCaller?: boolean;
++    dshPocketPhoneCaller?: boolean;
  }
  /** State for one sync generation: the current set of disposers keyed by public name. */
  export type ToolDisposers = Map<string, () => void>;

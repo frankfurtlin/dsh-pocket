@@ -25,7 +25,7 @@ export const manifestFixture = () => ({ schema:1, runtimeVersion:'fixture-runtim
   files: ['node_modules/@deepseek-ai/dsh/lib/bin.js', 'runtime/ohos/preload.mjs',
     'runtime/ohos/process/index.mjs', 'runtime/ohos/process/sandbox.mjs',
     'runtime/ohos/lifecycle/index.mjs', 'runtime/ohos/phone/index.mjs', 'runtime/ohos/capabilities/index.mjs',
-    'runtime/bridge/dsh-go-bridge/lib/index.js', 'runtime/ohos/process/child-process.mjs'].map((path,i) => ({path,size:i+11,
+    'runtime/bridge/dsh-pocket-bridge/lib/index.js', 'runtime/ohos/process/child-process.mjs'].map((path,i) => ({path,size:i+11,
       sha256:createHash('sha256').update(Buffer.alloc(i+11, i+1)).digest('hex')})) });
 function publicError(error) {
   if (typeof error.code === 'number') return error;

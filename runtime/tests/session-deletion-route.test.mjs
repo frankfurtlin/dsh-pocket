@@ -7,11 +7,11 @@ import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
 
 const { createSessionDeletion } = await import(
-  pathToFileURL(resolve(process.env.DSH_SESSION_DELETION_ROUTE ?? 'runtime/bridge/dsh-go-bridge/lib/session-deletion.js'))
+  pathToFileURL(resolve(process.env.DSH_SESSION_DELETION_ROUTE ?? 'runtime/bridge/dsh-pocket-bridge/lib/session-deletion.js'))
 );
 
-const CAP = '/dsh-go/v1/sessions/deletion';
-const DEL = '/dsh-go/v1/sessions/delete';
+const CAP = '/dsh-pocket/v1/sessions/deletion';
+const DEL = '/dsh-pocket/v1/sessions/delete';
 
 function harness({ active = [], tasks = [], fail, scheduleOk = true, tree = false, seamVersion = 2, deletionSupported = true } = {}) {
   const calls = [];
@@ -19,7 +19,7 @@ function harness({ active = [], tasks = [], fail, scheduleOk = true, tree = fals
   const related = () => Object.assign(new Error('tasks'), { code: 'session-related' });
   const services = {
     sessionPersistence: {
-      dshGoDeletion: {
+      dshPocketDeletion: {
         version: seamVersion, supported: deletionSupported,
         async delete(id, hooks) {
           calls.push(['delete', id]);
@@ -41,19 +41,19 @@ function harness({ active = [], tasks = [], fail, scheduleOk = true, tree = fals
       },
     },
     agentLoop: {
-      dshGoDeletionVersion: 2,
-      async dshGoDisposeForDeletion(id, options) {
+      dshPocketDeletionVersion: 2,
+      async dshPocketDisposeForDeletion(id, options) {
         calls.push(['dispose', id, options?.cascade === true]);
       },
     },
-    sessionProjectionCache: { dshGoDeletionVersion: 1, async dshGoForget(id) { calls.push(['cache', id]); } },
-    sessionQuery: { dshGoDeletionVersion: 1, async dshGoForget(id) { calls.push(['query', id]); } },
+    sessionProjectionCache: { dshPocketDeletionVersion: 1, async dshPocketForget(id) { calls.push(['cache', id]); } },
+    sessionQuery: { dshPocketDeletionVersion: 1, async dshPocketForget(id) { calls.push(['query', id]); } },
     schedule: {
-      dshGoDeletionVersion: 1,
-      async dshGoCanDelete() { return scheduleOk; },
-      async dshGoInspectDeletion(id) { calls.push(['tasks', id]); return tasks.includes(id); },
+      dshPocketDeletionVersion: 1,
+      async dshPocketCanDelete() { return scheduleOk; },
+      async dshPocketInspectDeletion(id) { calls.push(['tasks', id]); return tasks.includes(id); },
     },
-    workspaceRegistry: { dshGoDeletionVersion: 1, async dshGoForget(id) { calls.push(['workspace', id]); } },
+    workspaceRegistry: { dshPocketDeletionVersion: 1, async dshPocketForget(id) { calls.push(['workspace', id]); } },
   };
   const ctx = {
     get: (name) => services[name],
@@ -88,7 +88,7 @@ function harness({ active = [], tasks = [], fail, scheduleOk = true, tree = fals
 
 test('unknown paths are not handled', async () => {
   const h = harness();
-  assert.equal((await h.request('GET', '/dsh-go/v1/other')).handled, false);
+  assert.equal((await h.request('GET', '/dsh-pocket/v1/other')).handled, false);
   assert.deepEqual(h.logs, []);
 });
 
@@ -240,7 +240,7 @@ test('known OH publication capability is read-only and does not preempt the seam
 
 test('an OH seam without a support getter is not advertised as usable', async () => {
   const h = harness();
-  delete h.services.sessionPersistence.dshGoDeletion.supported;
+  delete h.services.sessionPersistence.dshPocketDeletion.supported;
   assert.deepEqual((await h.request('GET', CAP)).last,
     [200, { supported: process.platform !== 'openharmony', version: 1 }]);
   assert.deepEqual(h.calls, []);

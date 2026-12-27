@@ -69,7 +69,7 @@ stay as before.
 Download the APK (self-hosted, served from Tencent COS behind EdgeOne):
 
 ```bash
-curl -LO https://static.frankfurtlin.top/apps/pocket/apk/dsh-pocket-1.7.56-93-arm64.apk
+curl -LO https://static.frankfurtlin.top/apps/pocket/apk/dsh-pocket-2.0.0-94-arm64.apk
 ```
 
 The filename carries the version: the current build is whatever
@@ -77,7 +77,10 @@ The filename carries the version: the current build is whatever
 pointer is in the update manifest the in-app updater reads
 (`https://static.frankfurtlin.top/apps/pocket/update.json`).
 
-Android 8.0+ (`minSdk 26`), arm64, package name `top.frankfurtlin.dshfusion`.
+Android 8.0+ (`minSdk 26`), arm64, package name `top.frankfurtlin.dshpocket`.
+
+DSH Pocket 2.0.0 is a fresh app identity: install it alongside any older version, reconfigure
+remote hosts and permissions, then uninstall the old app. It does not import the old app's data.
 
 Then open **Settings → Remote hosts → Add SSH host** and fill in address, port and credentials.
 Paste the **DSH login token** — the `?token=` value from the `dsh web` launch URL.
@@ -129,9 +132,10 @@ service. `app/assets/skills/` ships skill bundles that get installed into your h
 
 ## Status
 
-In development, primarily built for personal use. Verified on a real device: install and in-place
-upgrade, SSH remote host, login token, eleven file-preview formats, pet packs, the interest digest
-and the in-app updater. Not yet verified: power draw of a long-lived bridge connection, and
+In development, primarily built for personal use. Verified on a real device (1.x line): install
+and in-place upgrade, SSH remote host, login token, eleven file-preview formats, pet packs, the
+interest digest and the in-app updater. The 2.0.0 migration is covered by automated tests and the
+CNB build; it is a fresh install and has not been verified on a physical device yet. Not yet verified: power draw of a long-lived bridge connection, and
 long-term stability of the accessibility automation.
 
 ## Docs
@@ -150,9 +154,6 @@ Issues and pull requests are welcome, though this is a personal project and repl
 
 ## License
 
-AGPL-3.0. This project is a derivative of [dsh-Go](https://github.com/ccch1mneyyy/dsh-Go)
-(AGPL-3.0) and ports the phone bridge from the same author's earlier Capacitor implementation
-(MIT). Copyright, upstream attribution and third-party asset licenses live in
+AGPL-3.0. Required copyright, upstream and third-party license notices live in
 [NOTICE.md](NOTICE.md) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
-
 Bundled assets — pets, fonts, icons — carry their own licenses and are not covered by this one.

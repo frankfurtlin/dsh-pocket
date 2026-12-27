@@ -90,8 +90,8 @@
  	locate(messageId) {
 @@ -564,6 +590,8 @@
  	send(message, target, wakeup) {
- 		if (this.dshGoDeleting) throw new Error("session is being deleted");
- 		this.loopCtx.get("sessionPersistence")?.dshGoDeletion?.assertAdmit(this.id);
+ 		if (this.dshPocketDeleting) throw new Error("session is being deleted");
+ 		this.loopCtx.get("sessionPersistence")?.dshPocketDeletion?.assertAdmit(this.id);
 +		// Restore older claims before accepting another wake.
 +		if (wakeup && this.phase.kind === "idle") this.inbox.recover();
  		const wakingAfterAbort = wakeup && this.phase.kind !== "idle" && this.phase.abort.signal.aborted;

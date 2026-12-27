@@ -24,7 +24,7 @@ const sessionApi = await import(pathToFileURL(join(deps, 'node_modules/@deepseek
 const { AgentModel, modelSelectionProjectionDefinition } = await import(pathToFileURL(join(deps, 'node_modules/@deepseek-ai/dsh-agent/lib/index.js')));
 const { ToolActivationError } = await import(pathToFileURL(join(deps, 'node_modules/@deepseek-ai/dsh-tools/lib/index.js')));
 // The companion recall gates (runtime/patches/*-companion-recall-gates.diff)
-// import dshGoRecall into the agent loop; the extracted classes need it in
+// import dshPocketRecall into the agent loop; the extracted classes need it in
 // scope, as in runtime/tests/input-recovery.test.mjs. With no recall service
 // registered on the context its gates let everything through. From the
 // dependency tree, else from beside the candidate module.
@@ -34,15 +34,15 @@ async function recallBinding() {
     resolve(dirname(modulePath), '../../dsh-llm/lib/index.js'),
   ]) {
     try {
-      const { dshGoRecall: binding } = await import(pathToFileURL(llm));
+      const { dshPocketRecall: binding } = await import(pathToFileURL(llm));
       if (binding !== undefined) return binding;
     } catch {
       // Not there: try the next tree.
     }
   }
-  throw Error('no patched @deepseek-ai/dsh-llm with dshGoRecall in the deps prefix or beside the candidate');
+  throw Error('no patched @deepseek-ai/dsh-llm with dshPocketRecall in the deps prefix or beside the candidate');
 }
-const dshGoRecall = await recallBinding();
+const dshPocketRecall = await recallBinding();
 
 function region(name) {
   const start = source.indexOf(`//#region lib/types/${name}.js`);
@@ -53,7 +53,7 @@ function region(name) {
 
 class LlmError extends Error {}
 const bindings = {
-  z$1: z, AgentModel, ToolActivationError, dshGoRecall,
+  z$1: z, AgentModel, ToolActivationError, dshPocketRecall,
   agentEvents: (ctx, agent) => { ctx.constructingAgent = agent; return ctx.dispatch; },
   createScope: ctx => ({ ctx }),
   assembleContextFor: (agent, signal) => ({ agent, signal }),

@@ -25,7 +25,7 @@ interface BootRecord { schema: number; strikes: number; active: ActiveRun | null
 interface ResetRecord { schema: number; id: string; keep: string[]; reinstall: boolean; stage: string; kept: string[]; restored: string[]; restorePending: string | null; }
 export interface RecoveryStatus { nextMode: string; strikes: number; failure: RecoveryFailure | null; resetPending: boolean; waitingInstall: boolean; }
 
-const UI_PATHS: string[] = ['root/.dsh/dsh-go', 'root/.dsh/skills', 'root/.agents/skills'];
+const UI_PATHS: string[] = ['root/.dsh/dsh-pocket', 'root/.dsh/skills', 'root/.agents/skills'];
 const PLUGIN_PATHS: string[] = ['root/.dsh/profiles', 'root/.dsh/cordis.patch.yml', 'root/.dsh/.env'];
 const STAGES: string[] = ['saving', 'deleting', 'waitingInstall', 'installing', 'restoring', 'complete'];
 function fail(message: string): never { throw new RuntimeChannelError('ohos_recovery_invalid', message); }

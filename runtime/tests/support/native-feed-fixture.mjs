@@ -2,15 +2,15 @@ import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { NativeCore } from '../../bridge/dsh-go-bridge/lib/native/core.js';
-import { LIMITS } from '../../bridge/dsh-go-bridge/lib/native/limits.js';
-import { normalizeScope } from '../../bridge/dsh-go-bridge/lib/native/util.js';
+import { NativeCore } from '../../bridge/dsh-pocket-bridge/lib/native/core.js';
+import { LIMITS } from '../../bridge/dsh-pocket-bridge/lib/native/limits.js';
+import { normalizeScope } from '../../bridge/dsh-pocket-bridge/lib/native/util.js';
 
 // Real NativeCore discovery and service registration; only Cordis loader/effect boundaries are fixtures.
 export function fixture() {
   const dir = mkdtempSync(join(tmpdir(), 'dsh-feed-cost-'));
   writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'feed-cost', version: '1.0.0',
-    dshGo: { v: 1, contributes: { panels: [{ id: 'p', title: 'P' }] } } }));
+    dshPocket: { v: 1, contributes: { panels: [{ id: 'p', title: 'P' }] } } }));
   writeFileSync(join(dir, 'index.js'), 'export {};\n');
   const entry = { options: { name: join(dir, 'index.js') },
     parent: { tree: { ctx: { baseUrl: pathToFileURL(dir + '/').href } } }, disabled: false };

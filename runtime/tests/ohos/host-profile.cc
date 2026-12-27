@@ -29,7 +29,7 @@ int CaptureArguments(int argc, char** argv) {
   environment << '{';
   bool first = true;
   for (const auto* key : {"HOME", "DSH_HOME", "DSH_AGENTS_HOME", "TMPDIR", "NODE_COMPILE_CACHE",
-      "NARB_DISABLE_NATIVE_CACHE", "DSH_GO_OHOS_NATIVE_LIBRARY_DIR", "DSH_GO_OHOS_LINUX_DIRECTORY", "DSH_PERMISSION_MODE"}) {
+      "NARB_DISABLE_NATIVE_CACHE", "DSH_POCKET_OHOS_NATIVE_LIBRARY_DIR", "DSH_POCKET_OHOS_LINUX_DIRECTORY", "DSH_PERMISSION_MODE"}) {
     const auto* value = std::getenv(key);
     if (!value) return 97;
     if (!first) environment << ',';

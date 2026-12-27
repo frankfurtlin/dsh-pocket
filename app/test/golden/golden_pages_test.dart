@@ -20,7 +20,7 @@
 // Then run it without --update-goldens to prove the baselines match.
 //
 // 兴趣推送 (DigestPage) reads its cached snapshot through the
-// `top.frankfurtlin.dshfusion/digest` method channel (the Kotlin side does the
+// `top.frankfurtlin.dshpocket/digest` method channel (the Kotlin side does the
 // download); the test pins DigestApi.native — the test host is never an Android
 // device — and hands that channel a fixed payload, so no request leaves the
 // process and the page's two item cards come from a constant.
@@ -109,7 +109,7 @@ Future<void> _pumpPage(
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  const digestChannel = MethodChannel('top.frankfurtlin.dshfusion/digest');
+  const digestChannel = MethodChannel('top.frankfurtlin.dshpocket/digest');
   final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   final wasDigestNative = DigestApi.native;
 

@@ -177,7 +177,7 @@ enum ArtifactOrigin {
   /// Linked from the turn's final reply, and named by its tool calls.
   linked,
 
-  /// Appeared in `/sdcard/Download/DSH-Go` (or the old `DSH`) while the turn ran (local engine).
+  /// Appeared in `/sdcard/Download/DSH-Pocket` while the turn ran (local engine).
   phoneOutput,
 }
 
@@ -475,8 +475,7 @@ class FilesChannel {
   /// Android path of a local-engine file; null when it is not there.
   Future<String?> resolveGuest(String path) => channel.invokeMethod<String>('resolveGuest', {'path': path});
 
-  /// Files under [phoneOutputDir] and the old `Download/DSH` (empty without phone
-  /// storage access).
+  /// Files under [phoneOutputDir] (empty without phone storage access).
   Future<List<PhoneOutput>> listOutputs({int depth = 3}) async {
     final raw = await channel.invokeListMethod<Object?>('listOutputs', {'depth': depth}) ?? const [];
     return [
@@ -496,7 +495,7 @@ class FilesChannel {
       channel.invokeMethod<void>('open', {'path': hostPath, 'name': name, 'mime': mime, 'chooser': chooser});
 
   /// Copies an Android file into the public Downloads (`Download/DSH-Pocket`);
-  /// returns where it landed (`Download/DSH-Go/report.pdf`). On HarmonyOS the
+  /// returns where it landed (`Download/DSH-Pocket/report.pdf`). On HarmonyOS the
   /// system's save window asks where: see [savedInChosenPlace] and
   /// [saveWindowDismissed].
   Future<String> saveToDownloads(String hostPath, {required String name, required String mime}) async =>

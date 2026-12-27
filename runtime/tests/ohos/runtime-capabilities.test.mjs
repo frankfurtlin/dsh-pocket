@@ -19,7 +19,7 @@ test('未装服务不能把包内命令表当已装shell，未知原生模块不
 test('实际安装服务的同源命令表、锁范围与卸载状态逐次读取，响应不修改服务', () => {
   const services = new Map([
     ['shell', {}], ['subprocess', { capabilities }],
-    ['sessionPersistence', { dshGoRuntimeCapabilities: { sessionLock: 'main-thread' } }],
+    ['sessionPersistence', { dshPocketRuntimeCapabilities: { sessionLock: 'main-thread' } }],
     ['profileContext', { startedBundles: ['@deepseek-ai/dsh-base'] }],
     ['loader', { entries: () => [{ options: { name: '@deepseek-ai/dsh-tool-bash' }, fiber: { state: 2 } }] }],
   ]);

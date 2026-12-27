@@ -100,7 +100,7 @@ const _bridge = {
         'order': 40,
         'label': {'en': 'Desktop pet', 'zh': '桌宠'},
       },
-      {'package': 'dsh-go-bridge', 'cell': 'general', 'order': -1},
+      {'package': 'dsh-pocket-bridge', 'cell': 'general', 'order': -1},
       {'cell': 'nameless'},
     ],
     'conversation.input.dock': [
@@ -276,7 +276,7 @@ void main() {
       expect(inventory.packages.keys.last, '@deepseek-ai/dsh-client-ui-chat');
       expect(inventory.isOfficial('@deepseek-ai/dsh-experimental-session-search'), isTrue);
       expect(inventory.isOfficial('dsh-cost-meter'), isFalse);
-      expect(inventory.isOfficial('dsh-go-bridge'), isTrue);
+      expect(inventory.isOfficial('dsh-pocket-bridge'), isTrue);
       expect(inventory.isOfficial('@deepseek-ai/never-heard-of'), isTrue);
       expect(inventory.slots, isNull);
     });
@@ -468,7 +468,7 @@ void main() {
       host.bridgeBody = '<html>not found</html>';
       host.requests.clear();
       expect(await client.readBridgeInventory(), isNull);
-      expect(host.requests.map((r) => r.path), [bridgeInventoryPath, dshGoCapabilitiesPath]);
+      expect(host.requests.map((r) => r.path), [bridgeInventoryPath, dshPocketCapabilitiesPath]);
       for (final capabilities in [
         <String>[],
         ['future-capability'],
@@ -485,7 +485,7 @@ void main() {
         } else {
           expect(await client.readBridgeInventory(), isNull);
         }
-        expect(host.requests.map((r) => r.path), [bridgeInventoryPath, dshGoCapabilitiesPath]);
+        expect(host.requests.map((r) => r.path), [bridgeInventoryPath, dshPocketCapabilitiesPath]);
         expect(host.requests.every((r) => r.cookie?.contains(_FakeHost.cookieName) ?? false), isTrue);
         expect(host.requests.every((r) => r.query.isEmpty), isTrue);
       }
@@ -497,7 +497,7 @@ void main() {
         host.capabilitiesStatus = status;
         await expectLater(
           client.readBridgeInventory(),
-          throwsA(isA<DshRemoteException>().having((e) => e.code, 'code', 'dsh-go/http-$status')),
+          throwsA(isA<DshRemoteException>().having((e) => e.code, 'code', 'dsh-pocket/http-$status')),
         );
       }
       host.capabilitiesStatus = 404;
@@ -506,7 +506,7 @@ void main() {
       });
       await expectLater(
         client.readBridgeInventory(),
-        throwsA(isA<DshRemoteException>().having((e) => e.code, 'code', 'dsh-go/not-found')),
+        throwsA(isA<DshRemoteException>().having((e) => e.code, 'code', 'dsh-pocket/not-found')),
       );
       host.capabilitiesBody = jsonEncode({
         'error': {'code': 'route-not-found', 'message': 'route missing'},
@@ -517,7 +517,7 @@ void main() {
       host.capabilities = {'v': 2};
       await expectLater(
         client.readBridgeInventory(),
-        throwsA(isA<DshRemoteException>().having((e) => e.code, 'code', 'dsh-go/unsupported-version')),
+        throwsA(isA<DshRemoteException>().having((e) => e.code, 'code', 'dsh-pocket/unsupported-version')),
       );
       host.capabilities = {'v': 1, 'bridge': '0.4.0'};
       await expectLater(client.readBridgeInventory(), throwsA(isA<DshProtocolException>()));
@@ -532,7 +532,7 @@ void main() {
       });
       host.requests.clear();
       expect((await client.readClientInventory()).tier, ClientInventoryTier.boot);
-      expect(host.requests.where((r) => r.path == dshGoCapabilitiesPath), isEmpty);
+      expect(host.requests.where((r) => r.path == dshPocketCapabilitiesPath), isEmpty);
     });
 
     test('combined inventory retains bridge freshness with an earlier or unavailable page', () async {
@@ -548,7 +548,7 @@ void main() {
         expect(inventory.tier, ClientInventoryTier.bridge);
         expect(inventory.occupancyStale, isTrue);
         expect(host.requests.where((r) => r.path == bridgeInventoryPath).length, 1);
-        expect(host.requests.where((r) => r.path == dshGoCapabilitiesPath), isEmpty);
+        expect(host.requests.where((r) => r.path == dshPocketCapabilitiesPath), isEmpty);
       }
       host.bridge = {
         ..._bridge,
@@ -671,7 +671,7 @@ class _FakeHost {
         } else {
           response.statusCode = 404;
         }
-      case dshGoCapabilitiesPath:
+      case dshPocketCapabilitiesPath:
         if (!authed) {
           response.statusCode = 401;
         } else {

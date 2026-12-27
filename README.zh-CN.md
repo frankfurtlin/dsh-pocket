@@ -73,14 +73,15 @@ DeepSeek Harness（下称 DSH）跑在你自己的服务器上，平时通过浏
 直接装 APK（自建分发，腾讯云 COS + EdgeOne）：
 
 ```
-https://static.frankfurtlin.top/apps/pocket/apk/dsh-pocket-1.7.56-93-arm64.apk
+https://static.frankfurtlin.top/apps/pocket/apk/dsh-pocket-2.0.0-94-arm64.apk
 ```
 
 链接里的版本号随发版变化：最新以 [Releases](https://github.com/frankfurtlin/dsh-pocket/releases/latest)
 为准，App 内「检查更新」读的也是同一份清单（`https://static.frankfurtlin.top/apps/pocket/update.json`）。
 
 - 平台：Android 8.0+（`minSdk 26`），arm64
-- 包名：`top.frankfurtlin.dshfusion`
+- 包名：`top.frankfurtlin.dshpocket`
+- **2.0.0 是全新包**：与旧版并存安装；配好新包后再卸载旧版。不导入旧版应用数据，主机、登录态和权限需要重新配置
 - 最省事：装完后到「设置 → 远程主机 → 网页登录 → 添加」，填网址、账号、密码；
 - 或者「设置 → 远程主机 → 添加 SSH 主机」填地址、端口、用户名与凭据；
   **DSH 登录令牌**填 `dsh web` 启动链接里的 `?token=` 值
@@ -131,16 +132,13 @@ docs/                    构建、架构、设计与运维文档
 
 开发中，自用为主。
 
-- **已真机验证**：安装与覆盖升级、SSH 远程主机、登录令牌、11 种文件预览、宠物包、
-  兴趣推送、自动更新
+- **已真机验证（1.x 版本）**：安装与覆盖升级、SSH 远程主机、登录令牌、11 种文件预览、宠物包、
+  兴趣推送、自动更新；2.0.0 是全新包，尚无真机验证记录，已通过自动测试与 CNB 构建
 - **尚未验证**：手机桥长连的功耗、无障碍自动化的长期稳定性
 
 ## 许可
 
-[AGPL-3.0](LICENSE)。
-
-本项目是 [dsh-Go](https://github.com/ccch1mneyyy/dsh-Go)（AGPL-3.0）的衍生作品，并移植了
-同一作者早期 Capacitor 实现（MIT）的手机桥部分；上游署名与第三方素材授权见
+[AGPL-3.0](LICENSE)。依法必须保留的版权、上游与第三方许可声明见
 [NOTICE.md](NOTICE.md) 与 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 
 派生作品必须延续 AGPL-3.0。随包分发的第三方素材（宠物、字体、图标）各有其授权，

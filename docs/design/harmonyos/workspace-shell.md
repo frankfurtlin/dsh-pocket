@@ -13,7 +13,7 @@ const authority = createGrantAuthority({
 });
 ```
 
-`hostLibrary`来自可信原生启动状态。主环境先装载固定签名addon，再通过RTLD_NOLOAD查找已存在的libdsh_host；不运行另一份host，不从URI/candidatePath取库或工作区路径。生产Node loader使用既有`@dsh-go/ohos-native`固定白名单product `workspace-grants`。Node worker不获得任意原生库加载参数。
+`hostLibrary`来自可信原生启动状态。主环境先装载固定签名addon，再通过RTLD_NOLOAD查找已存在的libdsh_host；不运行另一份host，不从URI/candidatePath取库或工作区路径。生产Node loader使用既有`@dsh-pocket/ohos-native`固定白名单product `workspace-grants`。Node worker不获得任意原生库加载参数。
 
 此调用在原生addon中永久捕获唯一owner napi_env；之后issue/retire要求同一env。owner结束时永久封闭，不能被Worker重新认领。Worker可consume随机一次性ticket，不能通过id/gen直接Acquire。只比较env身份，不跨env调用N-API。首次bindOwner本身依赖上述固定启动顺序；不得把这项初始化推迟到已有不可信Worker之后，也不把任意主线程插件/native代码当已隔离对手。
 
@@ -34,7 +34,7 @@ workerData.dshOhosWorkspaceGrants = { mounts: job.mounts };
 
 **首版只接受一个grant，且policy.workspaceRoot必须精确等于mountPoint。** 缺失、更窄子目录政策、跨grant任务均ERR_WORKSPACE_SCOPE_UNSUPPORTED；不能把仅授权cwd子目录的任务上扩到整个grant。cwd可位于这个已授权根下。更窄政策需要以后原生pin task子目录，当前未实现。
 
-生产Worker使用filesystem.mjs现有入口，自动读取固定workerData字段；此字段只能由可信factory放入，不能从spec/argv/env透传。Node脚本、Python、git、9P尚无该文件消费者，root910须对访问这些虚拟mount的请求明确拒绝，不能转成宿主裸路径。只有内部shell Worker带grant时，factory才以可信值覆盖DSH_GO_OHOS_NATIVE_LIBRARY_DIR；普通无grant Worker和Node脚本保持原scrub行为。
+生产Worker使用filesystem.mjs现有入口，自动读取固定workerData字段；此字段只能由可信factory放入，不能从spec/argv/env透传。Node脚本、Python、git、9P尚无该文件消费者，root910须对访问这些虚拟mount的请求明确拒绝，不能转成宿主裸路径。只有内部shell Worker带grant时，factory才以可信值覆盖DSH_POCKET_OHOS_NATIVE_LIBRARY_DIR；普通无grant Worker和Node脚本保持原scrub行为。
 
 ## 生命周期：退休与实际退出分开
 

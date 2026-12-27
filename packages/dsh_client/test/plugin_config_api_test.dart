@@ -1,4 +1,4 @@
-// The dsh-go bridge's plugin-config routes (PLUGIN-CONFIG-CONTRACT R1 §4)
+// The dsh-pocket bridge's plugin-config routes (PLUGIN-CONFIG-CONTRACT R1 §4)
 // against a fake Host over real HTTP: the list (and its absence), one entry
 // with the live marker, secret facts and an opaque revision, a write, and
 // every refusal: 400 invalid-operation, 404 entry-unavailable, 409 conflict /
@@ -114,7 +114,7 @@ class _Bridge {
       response.write(jsonEncode(payload));
     }
 
-    if (path == dshGoPluginConfigPath) {
+    if (path == dshPocketPluginConfigPath) {
       if (listRefusal case (final status, final payload)) {
         json(status, payload);
       } else if (list == null) {
@@ -122,7 +122,7 @@ class _Bridge {
       } else {
         json(200, list);
       }
-    } else if (path.startsWith('$dshGoPluginConfigPath/')) {
+    } else if (path.startsWith('$dshPocketPluginConfigPath/')) {
       if (refuse case (final status, final payload)) {
         refuse = null;
         if (payload == null) {
@@ -251,7 +251,7 @@ void main() {
 
   test('an entry id with a slash or a space is one path segment', () async {
     await client.readPluginConfig('a/b c');
-    expect(bridge.requests.last.$2, '$dshGoPluginConfigPath/a%2Fb%20c');
+    expect(bridge.requests.last.$2, '$dshPocketPluginConfigPath/a%2Fb%20c');
   });
 
   test('a write sends the revision as read and the path ops; the answer is the new entry', () async {

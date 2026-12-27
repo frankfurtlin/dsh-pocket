@@ -11,7 +11,7 @@
 
 import 'dart:async';
 
-import 'package:dsh_client/dsh_client.dart' show DshGoScope;
+import 'package:dsh_client/dsh_client.dart' show DshPocketScope;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -238,7 +238,7 @@ List<CapsuleItem> composerCapsules(
         icon: a.icon,
         source: ref.read(nativePluginTitleProvider(a.package)),
         busyKey: a.effects.isEmpty ? nativeControlKey(a.package, a.surface, a.id) : null,
-        onTap: () => unawaited(runNativeAction(context, ref, a, scope: DshGoScope(sessionId: sessionId))),
+        onTap: () => unawaited(runNativeAction(context, ref, a, scope: DshPocketScope(sessionId: sessionId))),
       ),
     );
   }

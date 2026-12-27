@@ -238,7 +238,7 @@ extern "C" __attribute__((visibility("default"))) int dsh_node_start(int argc, c
   }
   // The shared host sets this from NativeEngine's framework directory before
   // entering Node. Direct runner probes must stage the same required resource.
-  const char* native_dir = std::getenv("DSH_GO_OHOS_NATIVE_LIBRARY_DIR");
+  const char* native_dir = std::getenv("DSH_POCKET_OHOS_NATIVE_LIBRARY_DIR");
   if (native_dir == nullptr || native_dir[0] != '/') return RejectStartup("ERR_IOS_HOST_WORKER_PRELOAD");
   const std::string worker_preload = std::string(native_dir) + "/DshNodeHost.framework/worker-preload.cjs";
   if (access(worker_preload.c_str(), R_OK) != 0) return RejectStartup("ERR_IOS_HOST_WORKER_PRELOAD");

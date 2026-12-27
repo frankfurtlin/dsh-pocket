@@ -4,7 +4,7 @@
  		runtime;
  		resolveWebAgent;
  		stopping = false;
-+		dshGoAuthorizationAbort = new AbortController();
++		dshPocketAuthorizationAbort = new AbortController();
  		/**
  		* @param ctx - Host services owning storage, dispatch, and Session restoration.
  		* @param config - Validated delivery-history retention and new-Session admission configuration.
@@ -12,7 +12,7 @@
  				try {
  					cleanup = ctx.effect(() => async () => {
  						this.stopping = true;
-+						this.dshGoAuthorizationAbort.abort();
++						this.dshPocketAuthorizationAbort.abort();
  						await this.runtime?.dispose();
  						await this.chain;
  						await this.notifications;
@@ -39,7 +39,7 @@
 +					earlierRecordsPruned: false
 +				}
 +			});
-+			await this.dshGoAuthorize(task, actorSessionId, "create", signal);
++			await this.dshPocketAuthorize(task, actorSessionId, "create", signal);
  			return this.serialize(async () => {
  				const domain = await this.getDomain();
  				signal?.throwIfAborted();
@@ -59,8 +59,8 @@
 -						earlierRecordsPruned: false
 -					}
 -				});
- 				for (const sessionId of task.involvedSessionIds) this.ctx.sessionPersistence.dshGoDeletion?.assertAdmit(sessionId);
-+				this.dshGoAssertFuture(task);
+ 				for (const sessionId of task.involvedSessionIds) this.ctx.sessionPersistence.dshPocketDeletion?.assertAdmit(sessionId);
++				this.dshPocketAssertFuture(task);
  				await domain.table("tasks").put(id, task);
  				this.emitChanged();
  				this.runtime?.requestDrive();
@@ -108,7 +108,7 @@
 +			});
 +			if (prepared.result !== void 0) return prepared.result;
 +			const { task, expected } = prepared;
-+			await this.dshGoAuthorize(task, actorSessionId, "update", signal);
++			await this.dshPocketAuthorize(task, actorSessionId, "update", signal);
 +			return this.serialize(async () => {
 +				const tasks = (await this.getDomain()).table("tasks");
 +				signal?.throwIfAborted();
@@ -117,8 +117,8 @@
 +				if (!isDeepStrictEqual(current, expected)) return { id: request.id, code: "schedule_conflict" };
 +				if (target !== void 0 || request.patch.timing !== void 0 || request.patch.active === true) await this.validateTarget(task.target, signal);
 +				signal?.throwIfAborted();
- 				for (const sessionId of task.involvedSessionIds) this.ctx.sessionPersistence.dshGoDeletion?.assertAdmit(sessionId);
-+				this.dshGoAssertFuture(task);
+ 				for (const sessionId of task.involvedSessionIds) this.ctx.sessionPersistence.dshPocketDeletion?.assertAdmit(sessionId);
++				this.dshPocketAssertFuture(task);
  				await tasks.put(request.id, task);
  				this.emitChanged();
  				this.runtime?.requestDrive();
@@ -126,11 +126,11 @@
  				return this.entry(task);
  			});
  		}
-+		dshGoAssertFuture(task) {
-+			if (this.stopping || this.dshGoAuthorizationAbort.signal.aborted) throw new RemoteError("schedule-authorization-required", "The schedule service stopped. Authorize the task again after reconnecting.");
++		dshPocketAssertFuture(task) {
++			if (this.stopping || this.dshPocketAuthorizationAbort.signal.aborted) throw new RemoteError("schedule-authorization-required", "The schedule service stopped. Authorize the task again after reconnecting.");
 +			if (task.status === "active" && Date.parse(task.record.scheduledAt) <= Date.now()) throw new RemoteError("schedule-authorization-required", "The reviewed task time has passed. Propose a future time and confirm again.");
 +		}
-+		async dshGoAuthorize(task, actorSessionId, operation, signal) {
++		async dshPocketAuthorize(task, actorSessionId, operation, signal) {
 +			const denied = () => new RemoteError("schedule-authorization-required", "This task requires a separate, explicit user authorization. Rejection, cancellation, timeout, or an unavailable confirmation interface does not authorize it.");
 +			if (this.stopping || signal?.aborted) throw denied();
 +			// The Remote form: a person acting on a page, as upstream has it. Whoever can call it as
@@ -139,7 +139,7 @@
 +			const questions = this.ctx.get("userQuestions");
 +			if (questions === void 0) throw denied();
 +			const sessionId = actorSessionId;
-+			this.ctx.sessionPersistence.dshGoDeletion?.assertAdmit(sessionId);
++			this.ctx.sessionPersistence.dshPocketDeletion?.assertAdmit(sessionId);
 +			let agent = this.ctx.agents.get(sessionId);
 +			if (agent === void 0) {
 +				if (this.resolveWebAgent === void 0) throw denied();
@@ -147,7 +147,7 @@
 +			}
 +			if (delegationDepthOf(agent) > 0) throw denied();
 +			const deadline = new AbortController();
-+			const combined = AbortSignal.any([deadline.signal, this.dshGoAuthorizationAbort.signal, ...signal === void 0 ? [] : [signal]]);
++			const combined = AbortSignal.any([deadline.signal, this.dshPocketAuthorizationAbort.signal, ...signal === void 0 ? [] : [signal]]);
 +			if (combined.aborted) throw denied();
 +			const timer = setTimeout(() => deadline.abort(), 120000);
 +			let onAbort;
@@ -155,7 +155,7 @@
 +				onAbort = () => reject(denied());
 +				combined.addEventListener("abort", onAbort, { once: true });
 +			});
-+			const id = `dsh-go-schedule-authorization-${randomUUID()}`;
++			const id = `dsh-pocket-schedule-authorization-${randomUUID()}`;
 +			const approve = "授权 / Authorize";
 +			// Plain text, not Markdown; escape invisible formatting controls in untrusted fields.
 +			const details = JSON.stringify({ operation, sessionId, task }, null, 2).replace(/[\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]/g, (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, "0")}`);
@@ -176,7 +176,7 @@
 +				}), cancelled]);
 +				const accepted = answer?.answers;
 +				if (combined.aborted || this.stopping || !Array.isArray(accepted) || accepted.length !== 1 || accepted[0].id !== id || !Array.isArray(accepted[0].selected) || accepted[0].selected.length !== 1 || accepted[0].selected[0] !== approve || accepted[0].custom !== void 0) throw denied();
-+				this.dshGoAssertFuture(task);
++				this.dshPocketAssertFuture(task);
 +			} catch (error) {
 +				if (error instanceof RemoteError) throw error;
 +				throw denied();

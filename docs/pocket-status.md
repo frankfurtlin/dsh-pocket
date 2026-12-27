@@ -1,4 +1,4 @@
-# fusion 现状（2026-11-20）
+# DSH Pocket 现状（2026-11-20）
 
 > **2026-11-22**：上游那套第三方托管服务（论坛、官方插件市场目录、分享托管、创意工坊后端、
 > 更新镜像）已全部关停，代码里的端点已移除或置空。包名、仓库名、内置技能包统一改为 `dsh-pocket`。
@@ -7,14 +7,16 @@
 
 | 项 | 值 |
 |---|---|
-| 最新发布 | **1.7.56+93**（2026-12-27），36,073,743 B，arm64，`top.frankfurtlin.dshfusion`；逐版变更见 [CHANGELOG.md](../CHANGELOG.md) |
-| 开发中 | — |
+| 最新发布 | **1.7.56+93**（2026-12-27），36,073,743 B，arm64（旧包；不兼容 2.0.0） |
+| 开发中 | **2.0.0+94**（全新包 `top.frankfurtlin.dshpocket`，发布信息见下方） |
 | 手机桥 | 26 个 op（含无障碍 8 项），`dsh-pocket-bridge.service` 常开；`/healthz` 的 `phones` 才是真的有手机连着 |
 | 排序/评估 | MMR 多样性重排（`diversity.mmr_lambda=0.65`、重复阈值 0.85、最多换 2 条）+ 离线指标：`python3 tools/pocket/digest.py --evaluate`（baseline vs MMR）、`--evaluate-history N`（回放最近 N 批） |
 | 推送数据 | `tools/pocket/digest.py` **每小时跑、按内容决定发不发**（高分立即 / 攒够 3 条 / 距上次 ≥4h，其余进 pending）；同一 id 15 天内不重复；源：AI HOT、GitHub Trending、Product Hunt、Hacker News、arXiv（配额 2）、市场报告 + **配置里的 feeds（现在 6 路：TechCrunch AI / MIT Tech Review / Ars Technica / OpenAI News / 量子位 / 少数派）**；加源只改 interests.json 的 feeds；`history/` 不按天删；`archive_history.py` 每 6 小时归档 COS `pocket/digest/<secret>/`；**GitHub Trending 每日新项目（15 天状态去重后）全收并标「重要」，权重 1.6；Product Hunt 权重 1.4（2026-12-27）** |
 | 摘要 / 全文提炼 | 主机插件 `tools/pocket/llm-bridge/`（`pocketLlm`，gw / deepseek-v4.1-flash）；reasoning 块忽略，prompt ≤ 18000 字；**AI 摘要与 AI 全文提炼都必须简体中文**（英文原文也不例外，缓存/重试同样校验）；桥 token 取不到/401 时回退本机 gw 网关 |
 | 阅读器翻译 | **没有**（1.4.0 起，2026-12-10 再次确认）：摘要与提炼已是中文，要看原文点「阅读原文」 |
 | 消息页 / 阅读器 | 进入消息页自动定位第一篇未读；首屏已读时最多自动补 10 页再定位。阅读器顶栏「在浏览器打开」左侧新增「用摘要开新对话」：带标题、AI 摘要（缺失用原文摘要）和原文链接进新对话输入框，不发送、不先建空会话 |
+
+> **命名约定（2026-12-27，2.0.0）**：所有产品标识、包名、签名证书、分享格式、主机桥路由与配置路径统一为 DSH Pocket；新包为 `top.frankfurtlin.dshpocket`，全新安装，不保留旧包/旧协议兼容。
 
 > **2026-12-15 修复**：`[summary]` 全批缺 `aiSummary`/`aiDetail`，原因是 DSH launch token 被
 > `Connection` 热重载后 journal 里的旧行失效，且 `journalctl -n 2000` 被 wallstreet 日志挤掉
@@ -30,7 +32,7 @@
 排障入口：`/root/logs/pocket/digest.log` 的 `[summary]` / `[detail]` 行；线上数据在
 `/srv/hermes/pocket/<secret>/`，App 走的只读入口是 `hermes.frankfurtlin.top/pocket/*`。
 
-把 dsh-Go（Flutter 原生客户端）与 dsh-mobile（作者自己的 Capacitor 套壳）合成的工作仓库。
+DSH Pocket 是独立维护的 Android 客户端与手机桥项目。
 架构决策见 [merge-architecture.md](merge-architecture.md)，逐文件移植方案见 [port-map.md](port-map.md)，
 源码核实记录见 [verify-notes.md](verify-notes.md)，工具链见 [toolchain.md](toolchain.md)。
 
@@ -47,9 +49,9 @@
 | 无障碍自动化（A11yService） | **已搬**（第二个无障碍服务 `bridge.A11yService`），22 个 op 全宣告 | `.../bridge/A11yService.java` + `res/xml/bridge_a11y_service.xml` + `values/bridge_a11y_strings.xml` |
 | 无障碍双开关 | 已做 | 系统服务开关 + 设置页「允许手机桥使用无障碍」（`Settings.a11yEnabled`） |
 
-## 与原版 dsh-Go 的差异（身份与联网）
+## 早期设计取舍（历史）
 
-- **改名**：显示名 `DSH Fusion`（`AppInfo.name` + `android:label`），version `1.0.0`，包名 `top.frankfurtlin.dshfusion`。
+- **品牌**：对外显示名统一为 **DSH Pocket**（`AppInfo.name` + `android:label`）；2.0.0 起包名独立为 `top.frankfurtlin.dshpocket`（全新安装）。
 - **去掉 GitHub star 引导**：`ui/shell/home_shell.dart` 不再挂 `StarPromptHost`，「关于」页的 star 行与 `Spots.star` 索引项一并删除。
 - **去掉更新检查**：不再挂 `UpdateLaunchCheck`（原来每次启动 6 秒后打 GitHub API 查上游 release），
   「关于」页的更新项与 `Spots.updateCheck/updateAuto` 索引项删除。理由：它查的是上游仓库，会引导安装原版 App。
@@ -63,20 +65,20 @@
   可在 `lib/links/dsh_market.dart` 或 `--dart-define=DSH_MARKET_ORIGIN=…` 改）。
 - **托管分享链接已移除**：`conversationLinkMakerProvider` 恒为 null，「分享」面板不再出现「链接」；
   「我的分享链接」设置页从索引中移除。
-- **论坛 / 社区已移除**：功能目录里的论坛卡片、社区页的论坛入口、`dshgo://` 论坛链接处理都删了
+- **论坛 / 社区已移除**：功能目录里的论坛卡片、社区页的论坛入口、`dshpocket://` 论坛链接处理都删了
   （社区页本身取的是上游仓库的 community.json，也一并去掉入口）。
 - **保留的功能**：分享卡与对话回放、酒馆、远程主机与中继、手机桥、无障碍、文件与相册能力。
   这些不会被砍，但其中「插件市场 / 托管分享链接 / 论坛」仍指向作者的 `<market origin>`，
   属于用到才联网的功能（不是后台上报）。
 
-## 和原版 dsh-Go 的代码差异
+## 与早期版本的代码差异（历史）
 
-1. `applicationId` 改为 `top.frankfurtlin.dshfusion` —— 与原版共存，互不覆盖。
+1. `applicationId` 为 `top.frankfurtlin.dshpocket`（2.0.0 起独立包名，全新安装）。
 2. 多一个前台服务 `.bridge.BridgeService` + `FOREGROUND_SERVICE_CONNECTED_DEVICE` 权限 + OkHttp 依赖。
 3. 设置里多一页「手机桥」（origin / 设备名 / 令牌 / 连接开关 / 无障碍入口）。
 4. 手机能力宣告 22 个 op（`ping info shares clipboard.get clipboard.set notify open files.save files.open fs.roots fs.list fs.read fs.write fs.mkdir apps.list apps.launch a11y.status a11y.tree a11y.screenshot a11y.tap a11y.swipe a11y.global`）。
    bridge-server 按 `hello.caps` 决定暴露哪些 `phone_*` 工具，所以服务端零改动。
-5. 许可证整体 **AGPL-3.0**（dsh-Go 的许可），移植自 dsh-mobile 的部分原为 MIT。
+5. 许可证整体 **AGPL-3.0**；第三方与移植部分的许可声明见通知文件。
 
 ## 构建
 
@@ -117,7 +119,7 @@ https://static.frankfurtlin.top/apps/pocket/apk/dsh-pocket-1.7.2-39-arm64.apk
 | 版本 | **1.7.2（versionCode 39）** |
 | 字节 | 39,235,999 |
 | sha256 | `e1a8042b0afaee6463bc133085992c5f465428276f86eca8eabcc7b6335ef9d9` |
-| 签名 | `CN=DSH Fusion`（与历史版本同密钥，可覆盖升级） |
+| 签名 | `CN=DSH Pocket`（2026-12-27 新轮换的发布密钥；与旧版本不同，不能覆盖安装） |
 | 来源 | CNB 构建（未签名）→ 本机 `tools/pocket/cnb_fetch_sign.py` 签名 → `release.py` 发布 |
 
 自动更新清单：`https://static.frankfurtlin.top/apps/pocket/update.json`。
@@ -140,7 +142,7 @@ https://static.frankfurtlin.top/apps/pocket/apk/dsh-pocket-1.7.2-39-arm64.apk
 
 | 项 | 结果 | 依据 |
 |---|---|---|
-| 安装与升级 | 通过 | 覆盖安装后 SharedPreferences 保留；无障碍需重开（namespace 由 `io.github.ccch1mneyyy.dsh_app` 改为 `top.frankfurtlin.dshfusion`，组件完整名变了） |
+| 安装与升级（1.x 历史） | 通过 | 覆盖安装后 SharedPreferences 保留；2.0.0 起改为 `top.frankfurtlin.dshpocket` 全新包，不沿用旧数据 |
 | 远程主机（SSH 只连接） | 通过 | 服务端有 publickey 登录记录，3080 上活跃 mux 连接 |
 | DSH 登录令牌 | 可用 | 取自 `dsh web: http://127.0.0.1:3080/?token=<token>`；**每次 dsh 重启都会变** |
 | 宠物包「水豚噜噜」 | 通过 | 设置 → 宠物里可见 |
@@ -155,7 +157,7 @@ https://static.frankfurtlin.top/apps/pocket/apk/dsh-pocket-1.7.2-39-arm64.apk
 
 - **手机桥暂不启用**（用户 2026-11-22 决定）。服务端 `dsh-pocket-bridge` 仍在跑，随时可开。
 - 后台耗电未测：桥不用了就没有 WSS 常驻负担；若以后再开，按「客户端不 ping + SSH keepalive 45s + 服务端心跳 60s」观察。
-- `dshgo` 这个 URL scheme 与 `.dshgo` 分享文件扩展名仍是旧名（改会破坏已有分享链接与文件，需要单独决策）。
+- 2.0.0 已切换全部标识：`dshpocket://`、`.dshpocket`、`application/vnd.dshpocket+json`、`top.frankfurtlin.dshpocket`、`CN=DSH Pocket`、`/dsh-pocket/v1`、`dshPocket` 与 `$DSH_HOME/dsh-pocket/`；旧分享、旧安装与旧主机插件不再兼容。
 
 ## 默认订阅源（2026-12-15 扩充）
 

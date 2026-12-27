@@ -151,9 +151,9 @@ jobs:
       - name: Verify CI signing certificate
         if: always()
         shell: bash
-        # GitHub Actions still uses the repository's historical CI keystore
-        # (CN=dsh-Go). Distribution builds are signed separately after the CNB
-        # build with the CN=DSH Fusion release key.
+        # GitHub Actions uses the repository's CI keystore (CN=DSH Pocket CI).
+        # Distribution builds are signed separately after the CNB build with
+        # the CN=DSH Pocket release key.
         run: |
           SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
           BT=$(ls -d "$SDK"/build-tools/* 2>/dev/null | sort -V | tail -1)
@@ -168,11 +168,11 @@ jobs:
               out=$(keytool -printcert -jarfile "$f" 2>&1 || true)
             fi
             echo "$out" | sed -n '1,8p'
-            echo "$out" | grep -q "CN=dsh-Go" || { echo "::error::$f 未使用 GitHub CI 的历史签名证书"; fail=1; }
+            echo "$out" | grep -q "CN=DSH Pocket CI" || { echo "::error::$f 未使用 GitHub CI 的签名证书"; fail=1; }
             # apksigner prints the digest as bare lowercase hex, never with
-            # colons — matching "E5:30:D8:AD" here failed every correctly
-            # signed APK. Compare the full SHA-256 instead.
-            echo "$out" | grep -qi "e530d8ad73cb6eafe4b9d3d6e44ac095acfd2d11a5f6c2742ce1c5d17031706f" \
+            # colons — matching a colon-formatted fingerprint here fails every
+            # correctly signed APK. Compare the full SHA-256 instead.
+            echo "$out" | grep -qi "b015b236cc0a23f3fa3aabffb65e011137934064a1bafe194eba7e93475baa1f" \
               || { echo "::error::$f 证书指纹与发布密钥不一致"; fail=1; }
           done
           exit $fail

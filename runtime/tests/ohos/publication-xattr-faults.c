@@ -9,7 +9,7 @@
 
 ssize_t fgetxattr(int fd, const char *name, void *value, size_t size) {
   const char *mode = getenv("DSH_TEST_XATTR_GET_FAULT");
-  if (mode && strcmp(name, "user.dsh_go_ownership") == 0) {
+  if (mode && strcmp(name, "user.dsh_pocket_ownership") == 0) {
     if (strcmp(mode, "range-after-size") == 0) {
       if (value == NULL && size == 0) return 2;
       errno = ERANGE; return -1;
@@ -37,7 +37,7 @@ ssize_t fgetxattr(int fd, const char *name, void *value, size_t size) {
 
 int fsetxattr(int fd, const char *name, const void *value, size_t size, int flags) {
   const char *mode = getenv("DSH_TEST_XATTR_SET_FAULT");
-  if (mode && strcmp(name, "user.dsh_go_ownership") == 0) {
+  if (mode && strcmp(name, "user.dsh_pocket_ownership") == 0) {
     if (strcmp(mode, "io") == 0) { errno = EIO; return -1; }
     if (strcmp(mode, "unsupported") == 0) { errno = ENOTSUP; return -1; }
   }

@@ -52,7 +52,7 @@ export function validateManifest(manifest: RuntimeManifest): RuntimeManifest {
     'runtime/ohos/process/index.mjs', 'runtime/ohos/process/sandbox.mjs',
     'runtime/ohos/lifecycle/index.mjs', 'runtime/ohos/phone/index.mjs',
     'runtime/ohos/capabilities/index.mjs',
-    'runtime/bridge/dsh-go-bridge/lib/index.js', 'runtime/ohos/process/child-process.mjs']) {
+    'runtime/bridge/dsh-pocket-bridge/lib/index.js', 'runtime/ohos/process/child-process.mjs']) {
     if (!paths.has(entry)) throw new RuntimeChannelError('ohos_manifest_invalid', '运行时缺少固定启动入口。');
   }
   return manifest;
@@ -65,7 +65,7 @@ export function validateEnvironment(env: Map<string, Object> | null): Record<str
     'NODE_COMPILE_CACHE', 'HOME', 'TMPDIR'];
   env.forEach((value: Object, key: string) => {
     if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(key) || typeof value !== 'string' || value.includes('\0') ||
-        reserved.includes(key) || key.startsWith('DSH_GO_OHOS_')) {
+        reserved.includes(key) || key.startsWith('DSH_POCKET_OHOS_')) {
       throw new RuntimeChannelError('ohos_invalid_env', '环境变量无效或试图覆盖鸿蒙宿主的固定配置。');
     }
     result[key] = value as string;

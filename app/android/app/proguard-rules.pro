@@ -8,13 +8,13 @@
 # 不打扰模式: the privileged process is started by class name, outside R8's
 # view (Shizuku UserService, `app_process … PrivilegedDisplayMain` over self-ADB),
 # and talks to the app through a hand-written Binder and Parcel/Bundle protocol.
--keep class top.frankfurtlin.dshfusion.phone.background.** { *; }
+-keep class top.frankfurtlin.dshpocket.phone.background.** { *; }
 
 # Independent Shizuku service and self-ADB/app_process command entry points.
--keep class top.frankfurtlin.dshfusion.phone.shell.** { *; }
+-keep class top.frankfurtlin.dshpocket.phone.shell.** { *; }
 
 # The one-attempt self-update UserService is loaded by Shizuku outside R8 references.
--keep class top.frankfurtlin.dshfusion.update.privileged.** { *; }
+-keep class top.frankfurtlin.dshpocket.update.privileged.** { *; }
 
 # Bouncy Castle and Conscrypt look providers and algorithms up by name;
 # libadb-android drives both for wireless-debugging pairing and TLS.
@@ -26,7 +26,7 @@
 # Agent/phone bridge (ported from dsh-mobile): the foreground service, its ops and the
 # Flutter plugin are all reached by name from the framework (Service/FlutterPlugin), and
 # OkHttp's WebSocket listener is invoked reflectively by its own internals.
--keep class top.frankfurtlin.dshfusion.bridge.** { *; }
+-keep class top.frankfurtlin.dshpocket.bridge.** { *; }
 -keep class okhttp3.** { *; }
 -dontwarn okhttp3.**
 -dontwarn okio.**
@@ -37,4 +37,4 @@
 -keep class androidx.startup.** { *; }
 -keep class * extends androidx.work.ListenableWorker { *; }
 -keepnames class * extends androidx.work.ListenableWorker
--keep class top.frankfurtlin.dshfusion.digest.** { *; }
+-keep class top.frankfurtlin.dshpocket.digest.** { *; }

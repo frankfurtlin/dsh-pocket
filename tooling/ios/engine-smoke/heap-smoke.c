@@ -21,7 +21,7 @@ static int probe(int argc, char** argv) {
   }
   // The product runner requires the real adjacent worker-preload.cjs resource.
   // The JS driver supplies this same native-directory contract as the app host.
-  const char* native = getenv("DSH_GO_OHOS_NATIVE_LIBRARY_DIR");
+  const char* native = getenv("DSH_POCKET_OHOS_NATIVE_LIBRARY_DIR");
   if (native == NULL || native[0] != '/') {
     fprintf(stderr, "HEAP_SMOKE_NATIVE_DIRECTORY_REQUIRED\n");
     return 64;

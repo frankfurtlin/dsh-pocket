@@ -1,7 +1,7 @@
 // The side panel's overview: the conversation title, its usage/step summary,
 // and the six 当前对话 cards from 全部功能 that act on this conversation.
 
-import 'package:dsh_client/dsh_client.dart' show DshGoScope;
+import 'package:dsh_client/dsh_client.dart' show DshPocketScope;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -51,7 +51,7 @@ class ConversationOverview extends ConsumerWidget {
             icon: action.icon ?? AppIcons.plugin,
             label: action.label,
             value: ref.watch(nativePluginTitleProvider(action.package)),
-            onTap: () => runNativeAction(context, ref, action, scope: DshGoScope(sessionId: sessionId)),
+            onTap: () => runNativeAction(context, ref, action, scope: DshPocketScope(sessionId: sessionId)),
           ),
       ],
     );

@@ -48,8 +48,8 @@ session_list 612ms  rows=201 top=93 same=200 changed=1  added=0   removed=0
 1. **终端输入不是可访问文本控件**：终端页能打开并拿到远程 shell，但输入区是自绘控件，
    `a11y` 无法聚焦/输入（`phone_type` 报 "focused node is not an editable text field"）。
    TalkBack 用户同样无法用读屏输入，建议给终端加一个可访问的输入通道或备用输入框。
-2. **`dshgo://open/<page>` 在前台时可能不响应**：App 处于前台（会话流式中）时打开
-   `dshgo://open/digest` 无反应；把 App 切到后台再从外部打开同一链接则正常跳转。
+2. **`dshpocket://open/<page>` 在前台时可能不响应**：App 处于前台（会话流式中）时打开
+   `dshpocket://open/digest` 无反应；把 App 切到后台再从外部打开同一链接则正常跳转。
    通知点击走的是后台/冷启动路径，因此当前可用，但前台场景值得查。
 3. `本机引擎` / `登录 DeepSeek 账号` 文案仍残留在二进制（l10n 类整体保留所致），无入口引用。
 
@@ -76,7 +76,7 @@ session_list 612ms  rows=201 top=93 same=200 changed=1  added=0   removed=0
 | 全部功能 → 产出的文件 | ✅ 空态「还没有产出文件」 |
 | 全部功能 → 后台任务 | ✅ 已结束 8 条，完成/停止状态与耗时正确 |
 | 全部功能 → 技能 | ✅ 技能列表（/a-stock-analysis-pro、/aihot、/arxiv、/ccf-* …） |
-| `dshgo://open/community` | ⚠️ 不跳转（catalog 链接，settings 链接均正常） |
+| `dshpocket://open/community` | ⚠️ 不跳转（catalog 链接，settings 链接均正常） |
 
 ### 新发现：语音页残留已删能力
 

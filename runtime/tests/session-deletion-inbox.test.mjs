@@ -35,13 +35,13 @@ async function fixture(t) {
 const message = () => createUserMessage({ content: [{ type: 'text', text: 'synthetic queued input' }], source: { kind: 'user' } });
 async function create(f, id) { return (await f.ctx.agentLoop.createAgent(f.ctx, { sessionId: id })).agent; }
 function remove(f, id, beforeDispose = async () => {}) {
-  return f.ctx.sessionPersistence.dshGoDeletion.delete(id, {
+  return f.ctx.sessionPersistence.dshPocketDeletion.delete(id, {
     validate: async (sessionId) => {
       const activity = await f.ctx.waterfall('workspace/session-activity', { sessionId }, () => Promise.resolve([]));
       assert.deepEqual(activity, []);
       await beforeDispose();
     },
-    dispose: (_id, opts) => f.ctx.agentLoop.dshGoDisposeForDeletion(_id, opts),
+    dispose: (_id, opts) => f.ctx.agentLoop.dshPocketDisposeForDeletion(_id, opts),
     inspectTasks: async () => false,
     cleanup: async () => {},
   });
@@ -56,7 +56,7 @@ test('idle policy notification is discarded by real teardown and permanent delet
   assert.equal(agent.inbox.nextStep[0].source.kind, 'user-approval');
   await remove(f, id);
   assert.equal(agent.inbox.hasPending, false);
-  assert.equal(f.ctx.sessionPersistence.dshGoDeletion.deleted(id), true);
+  assert.equal(f.ctx.sessionPersistence.dshPocketDeletion.deleted(id), true);
   assert.equal(f.ctx.agents.get(id), undefined);
   assert.equal(f.ctx.sessions.get(id), undefined);
   assert.equal(f.ctx.sessionPersistence.tracker.writers.has(id), false);
@@ -75,8 +75,8 @@ test('permanent deletion cascades to the chat subagent sessions', async t => {
   // finds physical artifacts, so make the whole tree durable before deleting the chat.
   await f.ctx.sessionPersistence.flush();
   await remove(f, parent);
-  assert.equal(f.ctx.sessionPersistence.dshGoDeletion.deleted(parent), true);
-  assert.equal(f.ctx.sessionPersistence.dshGoDeletion.deleted(child), true);
+  assert.equal(f.ctx.sessionPersistence.dshPocketDeletion.deleted(parent), true);
+  assert.equal(f.ctx.sessionPersistence.dshPocketDeletion.deleted(child), true);
   for (const id of [parent, child]) {
     assert.equal(f.ctx.agents.get(id), undefined);
     assert.equal(f.ctx.sessions.get(id), undefined);
@@ -97,13 +97,13 @@ test('an active subagent refuses the whole tree before the chat is disposed', as
   try {
     await assert.rejects(remove(f, parent), { code: 'session-active' });
     for (const id of [parent, child]) {
-      assert.equal(f.ctx.sessionPersistence.dshGoDeletion.deleted(id), false);
+      assert.equal(f.ctx.sessionPersistence.dshPocketDeletion.deleted(id), false);
       assert.notEqual(f.ctx.agents.get(id), undefined, 'no agent in the tree is torn down by a refused cascade');
     }
   } finally { release.resolve(); await work; }
   // The whole tree stayed usable: an idle retry cascades as usual.
   await remove(f, parent);
-  for (const id of [parent, child]) assert.equal(f.ctx.sessionPersistence.dshGoDeletion.deleted(id), true);
+  for (const id of [parent, child]) assert.equal(f.ctx.sessionPersistence.dshPocketDeletion.deleted(id), true);
 });
 
 test('pending fence rejects input before disposal and late microtasks cannot restart retired driver', async t => {
@@ -114,7 +114,7 @@ test('pending fence rejects input before disposal and late microtasks cannot res
   t.after(() => release.resolve());
   agent.ctx.effect(() => async () => { entered.resolve(); await release.promise; }, 'deletion inbox test gate');
   const deletion = remove(f, id, async () => {
-    assert.equal(agent.dshGoDeleting, undefined);
+    assert.equal(agent.dshPocketDeleting, undefined);
     assert.throws(() => agent.inject(message()), { name: 'SessionPersistenceNotFoundError' });
     assert.throws(() => agent.wakeDriver(), { name: 'SessionPersistenceNotFoundError' });
   });
@@ -122,7 +122,7 @@ test('pending fence rejects input before disposal and late microtasks cannot res
   const settled = deletion.then(() => 'deleted', error => { throw error; });
   await Promise.race([entered.promise, settled]);
   try {
-    assert.equal(agent.dshGoDeleting, true);
+    assert.equal(agent.dshPocketDeleting, true);
     assert.equal(agent.inbox.hasPending, false);
     await Promise.resolve();
     for (const action of [() => agent.followup(message()), () => agent.steer(message()),
@@ -133,7 +133,7 @@ test('pending fence rejects input before disposal and late microtasks cannot res
     assert.equal(f.modelCalls, 0);
   } finally { release.resolve(); }
   await settled;
-  assert.equal(f.ctx.sessionPersistence.dshGoDeletion.deleted(id), true);
+  assert.equal(f.ctx.sessionPersistence.dshPocketDeletion.deleted(id), true);
 });
 
 test('maintenance remains undeletable even though public status is idle and inbox is pending', async t => {
@@ -146,9 +146,9 @@ test('maintenance remains undeletable even though public status is idle and inbo
     assert.equal(agent.status, 'idle');
     assert.equal(agent.phase.kind, 'maintenance');
     await assert.rejects(remove(f, id), { code: 'session-active' });
-    assert.equal(agent.dshGoDeleting, undefined);
+    assert.equal(agent.dshPocketDeleting, undefined);
     assert.equal(agent.inbox.hasPending, true);
-    assert.equal(f.ctx.sessionPersistence.dshGoDeletion.deleted(id), false);
+    assert.equal(f.ctx.sessionPersistence.dshPocketDeletion.deleted(id), false);
   } finally { release.resolve(); await work; }
   await remove(f, id);
   assert.equal(f.modelCalls, 0);

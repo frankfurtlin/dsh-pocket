@@ -19,7 +19,7 @@ function load(product) {
   }
   if (loaded.has(product)) return loaded.get(product);
   // Set only by the trusted Ark/native host, never by the Dart env map.
-  const directory = process.env.DSH_GO_OHOS_NATIVE_LIBRARY_DIR;
+  const directory = process.env.DSH_POCKET_OHOS_NATIVE_LIBRARY_DIR;
   if (typeof directory !== 'string' || !path.isAbsolute(directory) || directory.includes('\0')) {
     throw failure('ERR_OHOS_NATIVE_LIBRARY_DIRECTORY', 'The application native-library directory is unavailable');
   }

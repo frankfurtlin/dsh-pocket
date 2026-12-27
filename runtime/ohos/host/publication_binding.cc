@@ -201,7 +201,7 @@ napi_value LockExclusive(napi_env env, napi_callback_info info) {
   return result;
 }
 
-constexpr const char* kOwnershipAttribute = "user.dsh_go_ownership";
+constexpr const char* kOwnershipAttribute = "user.dsh_pocket_ownership";
 constexpr size_t kMaximumAttributeBytes = 65536;
 
 bool ReadDescriptor(napi_env env, napi_value value, int* descriptor) {
@@ -554,7 +554,7 @@ void BindPublicationHost(DshReadHostLifecycleV1 read) {
 void RegisterPublicationBinding() {
   BindPublicationHost(nullptr);
 #if !defined(__APPLE__)
-  const char* root=std::getenv("DSH_GO_OHOS_NATIVE_LIBRARY_DIR");char canonical[PATH_MAX];
+  const char* root=std::getenv("DSH_POCKET_OHOS_NATIVE_LIBRARY_DIR");char canonical[PATH_MAX];
   if(root && root[0]=='/') {
     const std::string path=std::string(root)+"/libdsh_host.so";
     if(realpath(path.c_str(),canonical) && path==canonical) HostReader().library=path;

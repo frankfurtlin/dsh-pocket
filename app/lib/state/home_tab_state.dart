@@ -2,7 +2,7 @@
 //
 // The chosen tab lives here rather than in HomeShell's own state because more
 // than the bar writes it: the drawer's 设置 entry, the rail's and the identity
-// bar's 消息 / ⚙ keys, the settings hub's 兴趣推送 row and the `dshgo://open/
+// bar's 消息 / ⚙ keys, the settings hub's 兴趣推送 row and the `dshpocket://open/
 // digest` deep link (the interest push's notification) all switch tabs.
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';

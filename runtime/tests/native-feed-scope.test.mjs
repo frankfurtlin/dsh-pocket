@@ -4,14 +4,14 @@ import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { NativeCore } from '../bridge/dsh-go-bridge/lib/native/core.js';
-import { normalizeScope } from '../bridge/dsh-go-bridge/lib/native/util.js';
-import { LIMITS } from '../bridge/dsh-go-bridge/lib/native/limits.js';
+import { NativeCore } from '../bridge/dsh-pocket-bridge/lib/native/core.js';
+import { normalizeScope } from '../bridge/dsh-pocket-bridge/lib/native/util.js';
+import { LIMITS } from '../bridge/dsh-pocket-bridge/lib/native/limits.js';
 
 function setup(t) {
   t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 10000 });
   const dir = mkdtempSync(join(tmpdir(), 'native-feed-scope-'));
-  writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'scope-fixture', version: '1.0.0', dshGo: {
+  writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'scope-fixture', version: '1.0.0', dshPocket: {
     v: 1, contributes: { panels: [{ id: 'p', title: 'P' }, { id: 'q', title: 'Q' }] },
   } }));
   writeFileSync(join(dir, 'index.js'), 'export function apply() {}\n');

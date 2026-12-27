@@ -4,7 +4,7 @@ import { isAbsolute } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { SIGNAL_EVENT_BYTES, projectRunResult } from './signals-schema.js';
 
-const ROOT = '/dsh-go/v1/companion/signals';
+const ROOT = '/dsh-pocket/v1/companion/signals';
 const ORIGINAL = Symbol.for('cordis.original');
 const MAX_STREAMS = 8;
 const raw = (value) => value?.[ORIGINAL] ?? value;
@@ -15,7 +15,7 @@ async function loadEngine(ctx) {
   const require = createRequire(anchor);
   const [tools, pipeline] = await Promise.all(['@deepseek-ai/dsh-tools', '@deepseek-ai/dsh-tools/pipeline']
     .map((name) => import(pathToFileURL(require.resolve(name)).href)));
-  if (tools.dshGoCompanionResultVersion !== 1 || pipeline.dshGoCompanionResultVersion !== 1
+  if (tools.dshPocketCompanionResultVersion !== 1 || pipeline.dshPocketCompanionResultVersion !== 1
     || typeof tools.ToolsService !== 'function') return null;
   return { ToolsService: tools.ToolsService };
 }
@@ -30,7 +30,7 @@ export function createCompanionSignals(ctx) {
   function current() {
     if (closed || !engine) return { reason: 'engine-unavailable' };
     try {
-      const tools = ctx.get('tools'), owner = raw(tools), api = tools?.dshGoCompanionResults;
+      const tools = ctx.get('tools'), owner = raw(tools), api = tools?.dshPocketCompanionResults;
       if (!(owner instanceof engine.ToolsService) || owner.ctx.fiber.state !== 2 || api?.version !== 1
         || typeof api.subscribe !== 'function' || typeof api.hasProducer !== 'function') return { reason: 'engine-unavailable' };
       if (!api.hasProducer(tools.get('bash'))) return { reason: 'producer-unavailable' };

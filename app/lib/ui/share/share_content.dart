@@ -15,7 +15,7 @@ import '../chat/dsh_ui/dsh_ui.dart';
 import '../chat/run_info.dart' show formatSpan;
 
 /// The project page every card's QR code and footer point at.
-const dshGoProjectUrl = 'https://github.com/$updateRepo';
+const dshPocketProjectUrl = 'https://github.com/$updateRepo';
 
 /// One piece of a share card's body.
 @immutable
@@ -219,7 +219,7 @@ class ShareContent {
     this.model,
     this.stats,
     this.process = const [],
-    this.link = dshGoProjectUrl,
+    this.link = dshPocketProjectUrl,
     this.sessionId,
   });
 

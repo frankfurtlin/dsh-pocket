@@ -27,7 +27,7 @@
 +			const capturedEpoch = epoch;
 +			agent.ctx.on("session/event", (subject, event) => {
 +				if (subject !== session || event.type !== "turn/end") return;
-+				emitAgentEvent(agent.ctx, agent, "dsh-go/phone-run-end", {
++				emitAgentEvent(agent.ctx, agent, "dsh-pocket/phone-run-end", {
 +					sessionId, runId: `${capturedEpoch}:${event.data.turn}`,
 +					completion: event.data.reason?.kind === "completed" ? "completed"
 +						: ["aborted", "error", "blocked", "max-tokens"].includes(event.data.reason?.kind) ? "other" : "unknown"

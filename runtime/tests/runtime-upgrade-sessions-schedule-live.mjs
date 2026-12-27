@@ -41,7 +41,7 @@ function scheduleService(runtime, domain, agent) {
   };
   Object.defineProperty(service, 'ctx', { value: ctx });
   Object.assign(service, {
-    chain: Promise.resolve(), stopping: false, dshGoAuthorizationAbort: new AbortController(),
+    chain: Promise.resolve(), stopping: false, dshPocketAuthorizationAbort: new AbortController(),
     getDomain: async () => domain, emitChanged() {}, queueNotification() {},
     runtime: { requestDrive() {}, deliveryFloorEnd() {}, isExecutionActive() { return false; } },
   });

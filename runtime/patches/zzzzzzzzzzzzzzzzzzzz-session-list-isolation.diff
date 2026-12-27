@@ -25,7 +25,7 @@
  			} catch (error) {
  				signal?.throwIfAborted();
 -				if (!isENOENT(error)) throw error;
-+				if (!isENOENT(error) && !this.dshGoSkipListingEntry(artifact.path, error, signal)) throw error;
++				if (!isENOENT(error) && !this.dshPocketSkipListingEntry(artifact.path, error, signal)) throw error;
  				return;
  			}
  		}));
@@ -55,7 +55,7 @@
 +			try {
 +				return await this.listSessionDirs(project, signal, tolerateUnreadable);
 +			} catch (error) {
-+				if (!tolerateUnreadable || !this.dshGoSkipListingEntry(project, error, signal)) throw error;
++				if (!tolerateUnreadable || !this.dshPocketSkipListingEntry(project, error, signal)) throw error;
 +				return [];
 +			}
 +		});
@@ -71,7 +71,7 @@
 +			try {
 +				return await task(dir);
 +			} catch (error) {
-+				if (!tolerateUnreadable || !this.dshGoSkipListingEntry(dir, error, signal)) throw error;
++				if (!tolerateUnreadable || !this.dshPocketSkipListingEntry(dir, error, signal)) throw error;
 +			}
 +		}));
  		if (projectFailure !== void 0) throw projectFailure.reason;
@@ -91,7 +91,7 @@
  			} catch (error) {
 -				if (!isENOENT(error)) throw error;
 +				if (!isENOENT(error)) {
-+					if (!tolerateUnreadable || !this.dshGoSkipListingEntry(path, error, signal)) throw error;
++					if (!tolerateUnreadable || !this.dshPocketSkipListingEntry(path, error, signal)) throw error;
 +					return { path, revision: `unreadable:${error.code}` };
 +				}
  				return {
@@ -103,7 +103,7 @@
  	}
 -	async listArtifacts(signal) {
 +	/** Warn only for a known single-entry failure; root and programming failures remain fatal. */
-+	dshGoSkipListingEntry(path, error, signal) {
++	dshPocketSkipListingEntry(path, error, signal) {
  		signal?.throwIfAborted();
 -		await this.ensureRootEncoding();
 +		if (!(error instanceof SessionFormatUnsupportedError || error instanceof SessionPersistenceCorruptionError ||
@@ -135,7 +135,7 @@
 -				};
 -				throw error;
 +				if (tolerateUnreadable) {
-+					if (!this.dshGoSkipListingEntry(selected.sourcePath, error, signal)) throw error;
++					if (!this.dshPocketSkipListingEntry(selected.sourcePath, error, signal)) throw error;
 +				} else if (!(error instanceof SessionFormatUnsupportedError || error instanceof SessionPersistenceCorruptionError)) throw error;
 +				return { selected, metadata: void 0 };
  			}
@@ -147,13 +147,13 @@
  		for (const outcome of headers) {
  			if (outcome.status === "rejected") throw outcome.reason;
  			const { selected, metadata } = outcome.value;
- 			if (metadata === void 0 || this.dshGoDeletion.deleted(metadata.header.id)) continue;
+ 			if (metadata === void 0 || this.dshPocketDeletion.deleted(metadata.header.id)) continue;
 -			if (ids.has(metadata.header.id)) throw new Error(`duplicate JSONL session id "${metadata.header.id}" appears in multiple project directories`);
 -			ids.add(metadata.header.id);
 +			if (ids.has(metadata.header.id)) {
 +				const error = new SessionPersistenceCorruptionError(`duplicate JSONL session id "${metadata.header.id}" appears in ${JSON.stringify(ids.get(metadata.header.id))} and ${JSON.stringify(selected.sourcePath)}`);
 +				if (!tolerateUnreadable) throw error;
-+				this.dshGoSkipListingEntry(selected.sourcePath, error, signal);
++				this.dshPocketSkipListingEntry(selected.sourcePath, error, signal);
 +				duplicates.add(metadata.header.id);
 +				continue;
 +			}
@@ -213,7 +213,7 @@
 +			const path = join(project, entry.name);
 +			const error = this.legacyLayout(path);
 +			if (!tolerateUnreadable) throw error;
-+			this.dshGoSkipListingEntry(path, error, signal);
++			this.dshPocketSkipListingEntry(path, error, signal);
 +		}
  		return entries.filter((entry) => entry.isDirectory()).map((entry) => join(project, entry.name));
  	}

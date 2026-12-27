@@ -14,7 +14,7 @@
 
 ## 2. 传输
 
-新增可选接口：**`GET /dsh-go/v1/runtime-capabilities`**，返回 JSON，`Content-Type: application/json; charset=utf-8`，`Cache-Control: no-store`。它位于现有 dsh-go bridge 的命名空间，复用现有 HTTP 连接和启动 token 换取的 Cookie，不创设第二套凭据。接口实现放在 OHOS 的 Cordis 插件中，只有鸿蒙运行时或显式仿真才注册；Android 的 bridge 和启动配置不改。
+新增可选接口：**`GET /dsh-pocket/v1/runtime-capabilities`**，返回 JSON，`Content-Type: application/json; charset=utf-8`，`Cache-Control: no-store`。它位于现有 dsh-pocket bridge 的命名空间，复用现有 HTTP 连接和启动 token 换取的 Cookie，不创设第二套凭据。接口实现放在 OHOS 的 Cordis 插件中，只有鸿蒙运行时或显式仿真才注册；Android 的 bridge 和启动配置不改。
 
 成功返回 HTTP 200。POST 等非只读方法返回 405。必须经过已有 webServer 鉴权及 Origin/Host 路由防护；不能因使用 127.0.0.1 或因为该接口只读就豁免。若现有 guard 尚未就绪，遵循其失败状态，不先提供一个匿名能力端点。
 

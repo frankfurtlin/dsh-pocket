@@ -5,7 +5,7 @@
 // computer on the phone, show the 8-digit code that the person types into the
 // computer's Remote plugin, then receive this phone's own device credentials.
 //
-// Wire: upstream `docs/device-pairing-v1.md` and `docs/dsh-go-pairing-integration.md`
+// Wire: upstream `docs/device-pairing-v1.md` and `docs/dsh-pocket-pairing-integration.md`
 // (plugin 0.6.4 line, `cc9fafd` + `ffefd4f`). Proof vectors:
 // `fixtures/pairing/v1/proof.json` (copied into this package's tests).
 library;
@@ -97,7 +97,7 @@ PairingScan parsePairingScan(String text, {DateTime? now}) {
       uri.hasQuery ||
       match == null ||
       !_isKey32(match.group(1)!)) {
-    throw const PairingException('PAIRING_SCAN_INVALID', 'This is not a DSH Go pairing code.');
+    throw const PairingException('PAIRING_SCAN_INVALID', 'This is not a DSH Pocket pairing code.');
   }
   return PairingTicketScan(_origin(uri.origin), match.group(1)!);
 }
@@ -112,7 +112,7 @@ PairingLegacyScan _parseLegacyScan(String text, DateTime now) {
   final map = asMap(decoded);
   final server = asString(map?['serverUrl']);
   if (map == null || map['type'] != 'dsh.remote.pairing' || server == null) {
-    throw const PairingException('PAIRING_SCAN_INVALID', 'This is not a DSH Go pairing code.');
+    throw const PairingException('PAIRING_SCAN_INVALID', 'This is not a DSH Pocket pairing code.');
   }
   final origin = _origin(server);
   if (origin.toString() != server) {

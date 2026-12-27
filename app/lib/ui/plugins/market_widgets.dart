@@ -69,7 +69,7 @@ Color marketFlagColor(BuildContext context, String flag) {
 class MarketRiskCard extends StatelessWidget {
   const MarketRiskCard({super.key, required this.listing});
 
-  final DshGoListing listing;
+  final DshPocketListing listing;
 
   @override
   Widget build(BuildContext context) {

@@ -3,7 +3,7 @@ import { createNativePhonePort } from './native-port.mjs';
 import { registerPhoneRoutes } from './routes.mjs';
 import { registerPhoneTools } from './tools.mjs';
 
-export const name = 'dsh-go-ohos-phone';
+export const name = 'dsh-pocket-ohos-phone';
 export const inject = ['tools', 'ohosLifecycle', 'approval'];
 const simulationSymbol = Symbol.for('dsh.go.ohos.sim');
 const phoneSymbol = Symbol.for('dsh.go.ohos.phone');

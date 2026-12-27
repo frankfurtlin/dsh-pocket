@@ -1,6 +1,6 @@
 # 酒馆：agent 玩法
 
-> 总纲见 [roleplay.md](roleplay.md)，界面见 [roleplay-ui.md](roleplay-ui.md)。这一册是增强层：状态、导演、群像、记忆、组件、工具、异步剧情、做卡助手，以及卡里的 `extensions.dshgo` 怎么写。后端（`packages/dsh_tavern`）交给 Pro。
+> 总纲见 [roleplay.md](roleplay.md)，界面见 [roleplay-ui.md](roleplay-ui.md)。这一册是增强层：状态、导演、群像、记忆、组件、工具、异步剧情、做卡助手，以及卡里的 `extensions.dshpocket` 怎么写。后端（`packages/dsh_tavern`）交给 Pro。
 
 ## 0. 结论
 
@@ -35,12 +35,12 @@
 ### 2.1 状态文档
 
 - 一份 JSON。存在**消息变量**里（酒馆助手的 message 作用域：每条消息、每个备选回答各一份），所以天然跟着节点走：换回答、切分支、删消息时自动回到那个节点的样子（总纲 §5.2）。
-- DSH 卡的状态放在 `dshgo` 键下；MVU 卡的 `stat_data` 和酒馆助手的其他变量原样放在旁边，互不干扰。
+- DSH 卡的状态放在 `dshpocket` 键下；MVU 卡的 `stat_data` 和酒馆助手的其他变量原样放在旁边，互不干扰。
 - 对话级的东西（剧中时间的设置、导演笔记、整理者推断出的状态定义）放在对话变量里，不随节点回退。
 
 ### 2.2 定义
 
-卡的 `extensions.dshgo.state.schema` 用 JSON Schema 的一个子集，加几个 `x-dsh` 关键字：
+卡的 `extensions.dshpocket.state.schema` 用 JSON Schema 的一个子集，加几个 `x-dsh` 关键字：
 
 | 写什么 | 例子 | 用来 |
 |---|---|---|
@@ -78,7 +78,7 @@
 - **派生值**：`"mood": {"x-dsh-derive": {"if": [{">": [{"var": "affection"}, 60]}, "亲近", "普通"]}}`。表达式用 JsonLogic 的写法（一种用 JSON 写的表达式，规范公开），在 Dart 里实现一个子集：比较、算术、逻辑、取值。
 - **触发**：`{"when": <JsonLogic>, "once": true, "do": [...]}`。动作有：改状态、给主模型插一段提示（下一回合）、出一条 `<dsh-notice>`、给导演发一个事件、解锁结局或成就。每回合提交状态后检查一遍。
 
-伙伴的亲近度规则（每 6 小时最多 +0.01、不因缺席扣分）就是写成这样的一组规则，放在伙伴卡的 `extensions.dshgo.bond` 里。
+伙伴的亲近度规则（每 6 小时最多 +0.01、不因缺席扣分）就是写成这样的一组规则，放在伙伴卡的 `extensions.dshpocket.bond` 里。
 
 ### 2.6 给模型看什么
 
@@ -120,7 +120,7 @@
 
 ### 3.4 剧本卡
 
-DSH 卡可以带一份剧本（`extensions.dshgo.story`）：
+DSH 卡可以带一份剧本（`extensions.dshpocket.story`）：
 
 - `outline`：故事大纲，只给导演看。
 - `acts`：章节，每章有目标、进入下一章的条件（JsonLogic，看状态），以及最少、最多回合数。没到最少回合不推进；过了最多回合，导演强制推进（学 IBSEN：判断「目标完成了没有」时模型常拿不准，到点就推）。
@@ -227,7 +227,7 @@ DSH 卡可以带一份剧本（`extensions.dshgo.story`）：
 
 ### 6.4 小游戏
 
-- 两种来源：卡里带的模板（`extensions.dshgo.minigames`，模型写 `<dsh-game id="lockpick" difficulty="3"/>` 调用），或模型当场写一段 HTML（`<dsh-game>` 里直接放代码，需要卡或你开了「允许即兴小游戏」）。
+- 两种来源：卡里带的模板（`extensions.dshpocket.minigames`，模型写 `<dsh-game id="lockpick" difficulty="3"/>` 调用），或模型当场写一段 HTML（`<dsh-game>` 里直接放代码，需要卡或你开了「允许即兴小游戏」）。
 - 跑在画布的前端块里，和酒馆助手的前端块同样的环境，多一个 `dsh.finish(result)`。
 - 玩完，结果作为你下一句话的开头：「【小游戏·开锁】成功，用时 12 秒。」剧情接着讲。
 - 即兴小游戏建议用 `deepseek-v4-pro` 写；写坏了（报错、白屏）显示「这个小游戏没跑起来」和一个「跳过」。
@@ -306,7 +306,7 @@ App 里现在没有工具调用循环（伙伴的轻量模式只收文字），`
 
 ## 10. 卡的扩展和玩法包
 
-### 10.1 `extensions.dshgo`（v1）
+### 10.1 `extensions.dshpocket`（v1）
 
 ```json
 {
@@ -333,7 +333,7 @@ App 里现在没有工具调用循环（伙伴的轻量模式只收文字），`
 
 学 RisuAI 的模块：把一套玩法从卡里拿出来，单独成包，挂到哪张卡上都能用。
 
-- **是什么**：一份独立的 `extensions.dshgo`（可以只有其中几块），加上可选的世界书、正则、快速回复和资源，打成一个 zip（`.dshpack`，根目录 `pack.json`）。
+- **是什么**：一份独立的 `extensions.dshpocket`（可以只有其中几块），加上可选的世界书、正则、快速回复和资源，打成一个 zip（`.dshpack`，根目录 `pack.json`）。
 - **挂在哪**：全局、某个角色、某段对话。几层一起生效时，状态定义按路径合并（同一路径，对话 > 角色 > 全局 > 卡自带）；规则、组件、骰子技能取并集；世界书和正则按 ST 的来源顺序加进去。
 - **例子**：跑团（属性、技能、检定、骰子、战斗回合）、剧中手机、恋爱养成（好感、阶段、纪念日）、悬疑（线索本、指认判定）、生存（饱食、体力、昼夜）。
 - App 自带几个；做卡助手能写；也能导入别人做的。

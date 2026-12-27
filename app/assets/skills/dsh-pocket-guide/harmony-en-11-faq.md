@@ -11,7 +11,7 @@ Check the host status at the bottom of the chat list.
 Reset and uninstall both delete data on this phone; you rarely need them to fix a problem.
 
 <!-- nav: commonSettings,phoneEngineDiagnostics -->
-`Settings › Diagnostics` · [Open](dshgo://open/diagnostics)
+`Settings › Diagnostics` · [Open](dshpocket://open/diagnostics)
 
 To report a problem, export a diagnostics bundle here. It includes the version, device, bounded engine logs and captured errors, not all system logs or a complete crash history. The app attempts to remove keys and tokens; still inspect the bundle before sharing it.
 
@@ -30,7 +30,7 @@ After reproducing it, tap **Export recent keyboard geometry** under **This app's
 ## The engine stops in the background, or notifications don't arrive
 
 <!-- nav: commonSettings,phoneEngineKeepAlive -->
-`Settings › Background running` · [Open](dshgo://open/background)
+`Settings › Background running` · [Open](dshpocket://open/background)
 
 The system may suspend the app soon after it leaves the screen. Background running offers an opt-in long-running task protection switch, off by default. Only while a local task is running and this build has the required system eligibility does the app request continuous execution and report its actual state. Turning it off or ending the task releases protection.
 
@@ -98,12 +98,12 @@ See [Pets](06-pets.md).
 
 ## A plugin is installed but doesn't show up
 
-Check that the plugin is enabled, and restart the engine if asked. A plugin's native UI needs the dsh-go bridge on the host: this phone's engine has it built in, remote hosts usually don't. A display place may also be turned off in the plugin's details. Plugin panels without a native UI appear in the Plugins group of All features, opening in the app or as Web entries. See [Plugins](08-plugins.md).
+Check that the plugin is enabled, and restart the engine if asked. A plugin's native UI needs the DSH Pocket bridge on the host: this phone's engine has it built in, remote hosts usually don't. A display place may also be turned off in the plugin's details. Plugin panels without a native UI appear in the Plugins group of All features, opening in the app or as Web entries. See [Plugins](08-plugins.md).
 
 ## What the app sends
 
 <!-- nav: commonSettings,hubPrivacy,usageStatsTitle -->
-`Settings › Privacy and sharing › Send anonymous usage stats` · [Open](dshgo://open/usage-stats)
+`Settings › Privacy and sharing › Send anonymous usage stats` · [Open](dshpocket://open/usage-stats)
 
 Usage statistics aren't sent on HarmonyOS for now. The switch is off and locked, and neither the welcome screen nor an upgrade notice offers it.
 

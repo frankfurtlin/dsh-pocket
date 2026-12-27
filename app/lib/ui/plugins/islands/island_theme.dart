@@ -5,7 +5,7 @@ import '../../theme/theme.dart';
 
 /// What an island takes from the App's look (§8): light / dark, the accent,
 /// text colours, lines and surfaces as DSH Web's alias tokens, and the text
-/// size. Pushed with `__dshGoIsland.setTheme` whenever it changes; the page
+/// size. Pushed with `__dshPocketIsland.setTheme` whenever it changes; the page
 /// never reloads for it.
 @immutable
 class IslandTheme {
@@ -64,7 +64,7 @@ class IslandTheme {
   /// The WebView's text zoom, percent (50–300, as Android takes it).
   int get textZoom => (textScale * 100).round().clamp(50, 300);
 
-  /// `__dshGoIsland.setTheme`'s argument.
+  /// `__dshPocketIsland.setTheme`'s argument.
   Map<String, Object?> toJson() => {'dark': dark, 'tokens': tokens};
 
   @override

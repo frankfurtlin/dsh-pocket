@@ -68,7 +68,7 @@ final pluginConfigScopeProvider = Provider<PluginConfigScope>((ref) {
   return PluginConfigScope.of(bundles);
 });
 
-/// The Host interface the page runs on: the dsh-go bridge's complete plugin
+/// The Host interface the page runs on: the DSH Pocket bridge's complete plugin
 /// configuration where the Host has it, else the live fields DSH serves
 /// through the engine settings (the relay never reaches the bridge).
 final pluginConfigApiProvider = Provider<PluginConfigApi?>((ref) {
@@ -77,7 +77,7 @@ final pluginConfigApiProvider = Provider<PluginConfigApi?>((ref) {
   ref.listen(engineSettingsProvider, (_, _) => changes.add(null));
   final engine = EngineSettingsPluginConfigApi(ref, changes.stream);
   final client = ref.watch(activeConnectionProvider.select((c) => c.value?.client));
-  if (client == null || !client.canReachDshGo) return engine;
+  if (client == null || !client.canReachDshPocket) return engine;
   final bridge = BridgePluginConfigApi(client, engine, scope: () => ref.read(pluginConfigScopeProvider));
   final restarts = client.hostEvents.listen((event) {
     if (event is HostReadyEvent) bridge.forget();

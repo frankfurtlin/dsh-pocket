@@ -136,10 +136,10 @@ def sign(unsigned: str, props: dict[str, str]) -> None:
 
 
 def verify(props: dict[str, str], version_name: str) -> str:
-    """签名者必须是 CN=DSH Fusion，版本号必须与 pubspec 一致。"""
+    """签名者必须是 CN=DSH Pocket，版本号必须与 pubspec 一致。"""
     apksigner = os.path.join(BUILD_TOOLS, 'apksigner')
     shown = sh(apksigner, 'verify', '--print-certs', APK_OUT).stdout
-    if 'CN=DSH Fusion' not in shown:
+    if 'CN=DSH Pocket' not in shown:
         raise Fail(f'签名者不对：\n{shown}')
     aapt = os.path.join(BUILD_TOOLS, 'aapt2')
     badging = sh(aapt, 'dump', 'badging', APK_OUT).stdout
@@ -148,6 +148,8 @@ def verify(props: dict[str, str], version_name: str) -> str:
         raise Fail('读不出版本号')
     if found.group(1) != version_name:
         raise Fail(f'APK 版本 {found.group(1)} 与 pubspec 的 {version_name} 不一致')
+    if "package: name='top.frankfurtlin.dshpocket'" not in badging:
+        raise Fail('APK 不是新包 top.frankfurtlin.dshpocket')
     return found.group(1)
 
 

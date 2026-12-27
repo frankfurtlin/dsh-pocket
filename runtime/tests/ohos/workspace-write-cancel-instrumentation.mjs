@@ -7,7 +7,7 @@ import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
 import { setImmediate, clearImmediate } from 'node:timers';
 const config = JSON.parse(readFileSync(process.env.OHOS_WRITE_CANCEL_CONFIG, 'utf8'));
-process.env.DSH_GO_OHOS_SIM_ADDONS = JSON.stringify([
+process.env.DSH_POCKET_OHOS_SIM_ADDONS = JSON.stringify([
   'libdsh_flock.so', 'libdsh_require_builtin.so', 'libdsh_workspace_grants.so', 'workspace-publisher.node',
 ].map(name => join(config.nativeDirectory, name)));
 await import(pathToFileURL(join(config.source, 'runtime/ohos/sim/preload.mjs')));
@@ -65,7 +65,7 @@ export function observeWrite(LocalFileSystem, SandboxedFileSystem) {
 }
 
 const require = createRequire(join(config.payload, 'package.json'));
-const native = require('@dsh-go/ohos-native').load('workspace-grants').binding;
+const native = require('@dsh-pocket/ohos-native').load('workspace-grants').binding;
 const methods = ['beginWholeOutput', 'writeWholeOutput', 'closeWholeOutput', 'stepWholeOutput', 'abortWholeOutput'];
 const calls = [], restorers = [], leaseIds = new Map();
 function nativeInput(method, args) {

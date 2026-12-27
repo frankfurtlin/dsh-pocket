@@ -201,7 +201,7 @@ class CompanionLocalStore {
 
   Future<Map<String, Object?>> exportCompanion() => _transaction(
     (doc, at) => {
-      'schema': 'dsh-go/companion-export',
+      'schema': 'dsh-pocket/companion-export',
       ..._snapshotJson(doc, at),
       'exportedAt': at,
       'memories': _records(doc).map(_clone).toList(),

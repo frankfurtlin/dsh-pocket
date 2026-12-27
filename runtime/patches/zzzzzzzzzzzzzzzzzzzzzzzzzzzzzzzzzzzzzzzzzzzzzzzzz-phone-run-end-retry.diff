@@ -10,9 +10,9 @@
  import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
  import { scrubbedParentEnv } from "@deepseek-ai/dsh-subprocess";
 @@ -498,10 +498,12 @@
- 		dshGoPhoneCaller: config.transport === "stdio" && config.dshGoPhoneCaller === true,
+ 		dshPocketPhoneCaller: config.transport === "stdio" && config.dshPocketPhoneCaller === true,
  		onPhoneCall(generation, caller) {
- 			if (generation.getServerCapabilities()?.experimental?.["dsh-go/phone-caller"]?.runLifecycle === 1) {
+ 			if (generation.getServerCapabilities()?.experimental?.["dsh-pocket/phone-caller"]?.runLifecycle === 1) {
 +				// A retained end is written ahead of this call on the same ordered stream.
 +				deliverPhoneEnds();
  				const key = phoneKey(caller);
@@ -27,7 +27,7 @@
  	let firstAttemptError;
  	/** A generation may act only while it is the current one on a live plugin. */
  	const isCurrent = (generation) => !disposed && client === generation;
--	const removePhoneEnd = opts.dshGoPhoneCaller ? ctx.on("dsh-go/phone-run-end", async ({ sessionId, runId, completion }) => {
+-	const removePhoneEnd = opts.dshPocketPhoneCaller ? ctx.on("dsh-pocket/phone-run-end", async ({ sessionId, runId, completion }) => {
 -		const key = phoneKey({ sessionId, runId });
 -		const generation = phoneRuns.get(key);
 -		if (generation === void 0) return;
@@ -37,10 +37,10 @@
 -			return;
 -		}
 -		try {
--			await generation.request({ method: "dsh-go/phone-run-end", params: { v: 1, sessionId, runId, completion } },
+-			await generation.request({ method: "dsh-pocket/phone-run-end", params: { v: 1, sessionId, runId, completion } },
 -				specTypeSchemas.EmptyResult, { timeout: config.toolCallTimeoutMs });
 -		} catch {
-+	const removePhoneEnd = opts.dshGoPhoneCaller ? ctx.on("dsh-go/phone-run-end", ({ sessionId, runId, completion }) => {
++	const removePhoneEnd = opts.dshPocketPhoneCaller ? ctx.on("dsh-pocket/phone-run-end", ({ sessionId, runId, completion }) => {
 +		const run = phoneRuns.get(phoneKey({ sessionId, runId }));
 +		// The first classification is final, as natively; a repeated end never re-sends.
 +		if (run === void 0 || run.completion !== void 0) return;
@@ -57,13 +57,13 @@
 +	function deliverPhoneEnds() {
 +		const generation = client;
 +		if (disposed || generation === void 0 || connectedAt === void 0
-+			|| generation.getServerCapabilities()?.experimental?.["dsh-go/phone-caller"]?.runLifecycle !== 1) return;
++			|| generation.getServerCapabilities()?.experimental?.["dsh-pocket/phone-caller"]?.runLifecycle !== 1) return;
 +		for (const [key, run] of phoneRuns) {
 +			if (run.completion === void 0 || run.sending) continue;
 +			run.sending = true;
  			// No caller AbortSignal: cancelled turns still need to retire native work.
 -			ctx.logger.warn(`${label}: phone run end unacknowledged; launch retirement is required for cleanup`);
-+			generation.request({ method: "dsh-go/phone-run-end", params: { v: 1, sessionId: run.sessionId, runId: run.runId, completion: run.completion } },
++			generation.request({ method: "dsh-pocket/phone-run-end", params: { v: 1, sessionId: run.sessionId, runId: run.runId, completion: run.completion } },
 +				specTypeSchemas.EmptyResult, { timeout: config.toolCallTimeoutMs }).then(() => {
 +				if (phoneRuns.get(key) === run) phoneRuns.delete(key);
 +			}, (error) => {

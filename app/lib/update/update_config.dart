@@ -107,7 +107,7 @@ class UpdateMirror {
   /// The app's own mirror at [origin] (default [updateDownloadOrigin]).
   static UpdateMirror selfHosted([String origin = updateDownloadOrigin]) {
     final base = origin.endsWith('/') ? origin.substring(0, origin.length - 1) : origin;
-    return UpdateMirror(id: 'dshgo', label: Uri.tryParse(base)?.host ?? base, releases: '$base/download/');
+    return UpdateMirror(id: 'dshpocket', label: Uri.tryParse(base)?.host ?? base, releases: '$base/download/');
   }
 
   /// Rewrites a github.com URL to go through this mirror. URLs on other hosts

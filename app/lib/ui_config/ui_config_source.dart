@@ -117,7 +117,7 @@ String? dshHomeFromSkillPath(String path) {
   return home.isEmpty ? null : home;
 }
 
-/// A remote host's `$DSH_HOME/dsh-go/ui.json`, read over its connection and
+/// A remote host's `$DSH_HOME/dsh-pocket/ui.json`, read over its connection and
 /// re-read on every [kicks] event; bursts settle for [debounce] first.
 class RemoteUiConfigSource implements UiConfigSource {
   RemoteUiConfigSource({
@@ -232,7 +232,7 @@ class RemoteUiConfigSource implements UiConfigSource {
         return;
       }
       _session = session;
-      _path = '$home/dsh-go/ui.json';
+      _path = '$home/dsh-pocket/ui.json';
       _skillMissing = guessed;
       await _read();
     } finally {

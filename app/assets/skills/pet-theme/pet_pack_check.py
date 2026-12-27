@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Checks a dsh-Go pet pack directory against the app's import gates.
+"""Checks a dsh-pocket pet pack directory against the app's import gates.
 
     python3 pet_pack_check.py <pack-dir> [--compat-reactions]
 
@@ -273,7 +273,7 @@ def check_pack(pack_dir, compat_reactions):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description='Check a dsh-Go pet pack before importing it.')
+    parser = argparse.ArgumentParser(description='Check a dsh-pocket pet pack before importing it.')
     parser.add_argument('pack_dir')
     parser.add_argument('--compat-reactions', action='store_true',
                         help='also require plain-string reactions (older apps)')

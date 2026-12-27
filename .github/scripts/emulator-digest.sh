@@ -15,7 +15,7 @@ adb() { timeout 30 "$ADB_BIN" "$@"; }
 
 cd "${GITHUB_WORKSPACE}/app" || exit 1
 
-APP_ID=top.frankfurtlin.dshfusion
+APP_ID=top.frankfurtlin.dshpocket
 
 # 1. 不预构建：`flutter test` 会用自己的 dart-define / target 构建测试 APK；预构建的
 #    APK 一旦被 Gradle 判成 UP-TO-DATE，工具会装上它却报 "No tests ran."（12-10 两次）。
@@ -66,8 +66,8 @@ start_watchers() {
 dump_diagnostics() {
   adb logcat -d -v time > logcat-timeout.txt 2>/dev/null || true
   adb shell dumpsys activity activities > dumpsys-activities.txt 2>/dev/null || true
-  adb shell cmd package resolve-activity --brief top.frankfurtlin.dshfusion > resolve-activity.txt 2>/dev/null || true
-  adb shell pm list packages | grep dshfusion > packages.txt 2>/dev/null || true
+  adb shell cmd package resolve-activity --brief top.frankfurtlin.dshpocket > resolve-activity.txt 2>/dev/null || true
+  adb shell pm list packages | grep dshpocket > packages.txt 2>/dev/null || true
   adb shell getprop sys.boot_completed > boot.txt 2>/dev/null || true
 }
 
@@ -90,7 +90,7 @@ run_test() {
     if grep -q "All tests passed!" /tmp/digest-test.log 2>/dev/null; then
       passed=1
       echo "All tests passed; stopping the app so the tool can finish"
-      adb shell am force-stop top.frankfurtlin.dshfusion >/dev/null 2>&1 || true
+      adb shell am force-stop top.frankfurtlin.dshpocket >/dev/null 2>&1 || true
       for _ in $(seq 1 15); do
         kill -0 "$pid" 2>/dev/null || break
         sleep 1
@@ -122,7 +122,7 @@ fi
 # 2b. 偶尔 flutter test 装完就报 "No tests ran."（工具没连上刚启动的 App）：清装重试一次。
 if [ "$status" -ne 0 ] && grep -q "No tests ran." /tmp/digest-test.log; then
   echo "retry: clean install after No tests ran"
-  adb uninstall top.frankfurtlin.dshfusion >/dev/null 2>&1 || true
+  adb uninstall top.frankfurtlin.dshpocket >/dev/null 2>&1 || true
   sleep 3
   start_watchers
   run_test

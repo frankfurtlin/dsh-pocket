@@ -6,7 +6,7 @@
  import { brandString } from "@deepseek-ai/dsh-brand";
  import { AgentModel, agentEvents, assembleContextFor, modelSelectionProjectionDefinition } from "@deepseek-ai/dsh-agent";
 -import { AssistantStreamAccumulator, BlockAssembler, LlmAttemptId, LlmError, createAssistantMessage, createDeveloperMessage, createSystemMessage, createUserMessage, errorChain, markAgentLoopRequest } from "@deepseek-ai/dsh-llm";
-+import { dshGoRecall, AssistantStreamAccumulator, BlockAssembler, LlmAttemptId, LlmError, createAssistantMessage, createDeveloperMessage, createSystemMessage, createUserMessage, errorChain, markAgentLoopRequest } from "@deepseek-ai/dsh-llm";
++import { dshPocketRecall, AssistantStreamAccumulator, BlockAssembler, LlmAttemptId, LlmError, createAssistantMessage, createDeveloperMessage, createSystemMessage, createUserMessage, errorChain, markAgentLoopRequest } from "@deepseek-ai/dsh-llm";
  import { SessionLogOffset, SessionPreparation, ToolCallRecovery, canonicalHeader, headerEquals, interruptedTurnClosers, isReplacementSurfaceEvent } from "@deepseek-ai/dsh-session";
  import { SessionPersistenceNotFoundError } from "@deepseek-ai/dsh-session-persistence";
  import { assertNever, deepFreeze } from "@deepseek-ai/dsh-util-values";
@@ -14,7 +14,7 @@
  		};
  		this.runtimeContext = new RuntimeContextProjection(this.ctx, session);
  		this.systemPrompt = new SystemPromptProjection(session);
-+		dshGoRecall.registerDriver(this, loopCtx);
++		dshPocketRecall.registerDriver(this, loopCtx);
  	}
  	get status() {
  		return this.phase.kind === "idle" || this.phase.kind === "maintenance" ? "idle" : "running";
@@ -22,23 +22,23 @@
  		if (status !== previousStatus) this.dispatch.emit("agent/status", { status });
  	}
  	send(message, target, wakeup) {
-+		dshGoRecall.guardSession(this.loopCtx, { sessionId: this.id, agent: this, operation: "send" });
- 		if (this.dshGoDeleting) throw new Error("session is being deleted");
- 		this.loopCtx.get("sessionPersistence")?.dshGoDeletion?.assertAdmit(this.id);
++		dshPocketRecall.guardSession(this.loopCtx, { sessionId: this.id, agent: this, operation: "send" });
+ 		if (this.dshPocketDeleting) throw new Error("session is being deleted");
+ 		this.loopCtx.get("sessionPersistence")?.dshPocketDeletion?.assertAdmit(this.id);
  		// Restore older claims before accepting another wake.
 @@ -648,6 +650,7 @@
  	*   the inbox insertion so a reentrant cancel cannot reclassify it.
  	*/
  	wakeDriver(wakeAfterAbort = false) {
-+		dshGoRecall.guardSession(this.loopCtx, { sessionId: this.id, agent: this, operation: "wake" });
- 		if (this.dshGoDeleting) throw new Error("session is being deleted");
- 		this.loopCtx.get("sessionPersistence")?.dshGoDeletion?.assertAdmit(this.id);
++		dshPocketRecall.guardSession(this.loopCtx, { sessionId: this.id, agent: this, operation: "wake" });
+ 		if (this.dshPocketDeleting) throw new Error("session is being deleted");
+ 		this.loopCtx.get("sessionPersistence")?.dshPocketDeletion?.assertAdmit(this.id);
  		if (this.phase.kind !== "idle") {
 @@ -716,6 +719,7 @@
  		if (this.phase.kind !== "running") throw new Error(`agent "${this.id}": pre-step outside running phase`);
  		const signal = this.phase.abort.signal;
  		const claimed = this.inbox.claim(target, position.turn);
-+		const recall = await dshGoRecall.prepare(this.loopCtx, this, position, claimed, signal);
++		const recall = await dshPocketRecall.prepare(this.loopCtx, this, position, claimed, signal);
  		const selection = this.model.current();
  		if (selection === void 0) throw new Error(`agent "${this.id}" has no provider/model: set AgentOptions.provider and AgentOptions.model or record a model selection`);
  		const toolSet = await this.loopCtx.tools.resolve({
@@ -47,13 +47,13 @@
  		});
  		try {
 -			const assembly = await this.loopCtx.systemPrompt.assemble({
-+			const assembly = await this.loopCtx.systemPrompt.assemble(dshGoRecall.assemblyContext({
++			const assembly = await this.loopCtx.systemPrompt.assemble(dshPocketRecall.assemblyContext({
  				...assembleContextFor(this, signal),
  				modelSelection: selection,
  				toolSet
 -			});
 +			}, recall));
-+			dshGoRecall.verifyAssembly(recall, assembly);
++			dshPocketRecall.verifyAssembly(recall, assembly);
  			signal.throwIfAborted();
  			const decision = await this.dispatch.waterfall("agent/pre-step", {
  				messages: claimed,
@@ -69,7 +69,7 @@
  	}
  	/** Open one turn before claiming its first proposed step. */
  	async turn() {
-+		dshGoRecall.guardSession(this.loopCtx, { sessionId: this.id, agent: this, operation: "wake" });
++		dshPocketRecall.guardSession(this.loopCtx, { sessionId: this.id, agent: this, operation: "wake" });
  		if (this.phase.kind !== "running") this.throwError(/* @__PURE__ */ new Error(`agent "${this.id}": turn without driver reservation`));
  		const phase = this.phase;
  		const { signal } = phase.abort;
@@ -78,7 +78,7 @@
  		let firstAttempt = true;
  		while (true) {
 -			const { config, preparedCall } = await this.prepareRequest(turn, step, decision.selection, signal);
-+			const recallOrigin = await dshGoRecall.admitLoop(this.loopCtx, this, decision.recall, signal);
++			const recallOrigin = await dshPocketRecall.admitLoop(this.loopCtx, this, decision.recall, signal);
 +			const { config, preparedCall } = await this.prepareRequest(turn, step, decision.selection, signal, recallOrigin);
  			const sections = renderContextSections(this.loopCtx.systemPrompt.refreshContext(assembly, {
  				...assembleContextFor(this, signal),
@@ -87,7 +87,7 @@
  				turn,
  				step
  			}, startsRequestSeries, signal);
-+			dshGoRecall.bindRequest(request, recallOrigin);
++			dshPocketRecall.bindRequest(request, recallOrigin);
  			const live = new AssistantStreamAttempt(this.session.id, ++this.assistantAttemptCounter, () => ++this.assistantStreamRevision, turn, step, (frame) => {
  				this.dispatch.emit("agent/assistant-stream", { frame });
  			});
@@ -113,7 +113,7 @@
  }
  /** Concrete agent factory and driver service. */
  var AgentLoop = class extends Service {
-+	dshGoRecallVersion = 1;
++	dshPocketRecallVersion = 1;
  	static inject = [
  		"agents",
  		"sessions",
@@ -121,15 +121,15 @@
  		};
  		const untrack = this.ownership.track(dispose);
  		try {
-+			dshGoRecall.guardSession(loopCtx, { sessionId: id, operation: source === "resume" ? "resume" : "create", recallHistory: session.dshGoRecallHistory });
- 			ownerCtx.get("sessionPersistence")?.dshGoDeletion?.assertAdmit(id);
- 			if (parentAgent !== void 0) ownerCtx.get("sessionPersistence")?.dshGoDeletion?.assertAdmit(parentAgent.id);
++			dshPocketRecall.guardSession(loopCtx, { sessionId: id, operation: source === "resume" ? "resume" : "create", recallHistory: session.dshPocketRecallHistory });
+ 			ownerCtx.get("sessionPersistence")?.dshPocketDeletion?.assertAdmit(id);
+ 			if (parentAgent !== void 0) ownerCtx.get("sessionPersistence")?.dshPocketDeletion?.assertAdmit(parentAgent.id);
  			assertAgentOptions(agentOptions);
 @@ -1721,6 +1732,7 @@
  	* @returns the owned handle and stored cursor, or `undefined` without a backend.
  	*/
  	async createStoredSession(session, signal) {
-+		dshGoRecall.guardSession(this.runtime.ctx, { sessionId: session.id, operation: "create", recallHistory: session.dshGoRecallHistory });
++		dshPocketRecall.guardSession(this.runtime.ctx, { sessionId: session.id, operation: "create", recallHistory: session.dshPocketRecallHistory });
  		const persistence = this.runtime.ctx.get("sessionPersistence");
  		if (persistence === void 0) return void 0;
  		return {
@@ -137,7 +137,7 @@
  	/** Resume through an explicit persistence handle used by the deferred config path. */
  	resumeWith(ownerCtx, persistence, options) {
  		const id = options.resumeSessionId;
-+		dshGoRecall.guardSession(this.runtime.ctx, { sessionId: id, operation: "resume" });
++		dshPocketRecall.guardSession(this.runtime.ctx, { sessionId: id, operation: "resume" });
  		const published = (async () => {
  			const ownerAbort = new AbortController();
  			const unfollowOwner = ownerCtx.effect(() => () => {
@@ -145,15 +145,15 @@
  					const coldRead = await handle.read(0, void 0, { signal: fused });
  					fused.throwIfAborted();
  					const persisted = coldRead.events;
-+					dshGoRecall.guardSession(this.runtime.ctx, { sessionId: id, operation: "resume", recallHistory: dshGoRecall.hasHistory(persisted) });
++					dshPocketRecall.guardSession(this.runtime.ctx, { sessionId: id, operation: "resume", recallHistory: dshPocketRecall.hasHistory(persisted) });
  					const closers = interruptedTurnClosers(persisted);
  					if (closers.length > 0) await handle.append(closers);
  					preparation = SessionPreparation.create(this.runtime.ctx.sessions.prepare(id, {
 --- a/node_modules/@deepseek-ai/dsh-compaction-basic/lib/index.js
 +++ b/node_modules/@deepseek-ai/dsh-compaction-basic/lib/index.js
 @@ -1,3 +1,5 @@
-+import { dshGoRecall } from "@deepseek-ai/dsh-llm";
-+export const dshGoRecallVersion = 1;
++import { dshPocketRecall } from "@deepseek-ai/dsh-llm";
++export const dshPocketRecallVersion = 1;
  import z from "@deepseek-ai/schemastery";
  import { CompactionEngine, CompactionId, ManualCompactionError, compactCheckpointSource, toolPairingBalancedAfter, toolPairingBalancedBefore } from "@deepseek-ai/dsh-compaction";
  import { BlockAssembler, CONTEXT_WINDOW_EXCEEDED_CODE, LlmError, contentHasImage, createUserMessage, errorChain } from "@deepseek-ai/dsh-llm";
@@ -161,7 +161,7 @@
  * @returns safe text-only summary blocks and the exact call envelope and output.
  */
  async function summarizeWithLlm(ctx, config, input, agent, signal) {
-+	dshGoRecall.denyAuxiliary(ctx, agent.session);
++	dshPocketRecall.denyAuxiliary(ctx, agent.session);
  	const latest = agent.session.requestHeader()?.config;
  	const configured = config.summarizationProvider.length === 0 ? void 0 : {
  		provider: config.summarizationProvider,
@@ -172,7 +172,7 @@
  import { isVolatile } from "@deepseek-ai/cosmokit";
  import { assertNever, deepEqualJson } from "@deepseek-ai/dsh-util-values";
 -import { APP_IDENTITY, IMAGE_OFFLOAD_REQUIRED_CODE, LlmAdapter, LlmError, ProviderRequestId, ReasoningEffortId, RetryPolicySchema, ToolCallId, attributionHeaders, contentHasImage, errorChain, isContextWindowExceededError, isQuotaExceededError, offloadedImageText, projectOffloadedImages, requestImageHandleText, requiredImageOffload, resolveImageAttachmentAccess, resolveRetryPolicy, textOnlyImageText } from "@deepseek-ai/dsh-llm";
-+import { dshGoRecall, APP_IDENTITY, IMAGE_OFFLOAD_REQUIRED_CODE, LlmAdapter, LlmError, ProviderRequestId, ReasoningEffortId, RetryPolicySchema, ToolCallId, attributionHeaders, contentHasImage, errorChain, isContextWindowExceededError, isQuotaExceededError, offloadedImageText, projectOffloadedImages, requestImageHandleText, requiredImageOffload, resolveImageAttachmentAccess, resolveRetryPolicy, textOnlyImageText } from "@deepseek-ai/dsh-llm";
++import { dshPocketRecall, APP_IDENTITY, IMAGE_OFFLOAD_REQUIRED_CODE, LlmAdapter, LlmError, ProviderRequestId, ReasoningEffortId, RetryPolicySchema, ToolCallId, attributionHeaders, contentHasImage, errorChain, isContextWindowExceededError, isQuotaExceededError, offloadedImageText, projectOffloadedImages, requestImageHandleText, requiredImageOffload, resolveImageAttachmentAccess, resolveRetryPolicy, textOnlyImageText } from "@deepseek-ai/dsh-llm";
  import { MAX_TIMER_DELAY_MS, deadline, idleWatchdog, timeoutOf } from "@deepseek-ai/dsh-timeout";
  import { ImageVariantId, longEdgeDimensions, requestImageDimensions } from "@deepseek-ai/dsh-attachment";
  import { createHash } from "node:crypto";
@@ -180,7 +180,7 @@
  });
  /** DeepSeek provider using Messages content and native thinking replay. */
  var DeepSeekAdapter = class extends LlmAdapter {
-+	dshGoRecallVersion = 1;
++	dshPocketRecallVersion = 1;
  	dependencies;
  	files;
  	imageAccess = (ref) => {
@@ -189,9 +189,9 @@
  				signal.throwIfAborted();
  				const betas = [...fileIds !== void 0 && fileIds.size > 0 ? [MESSAGES_FILES_BETA] : [], ...body.messages.some((message) => message.content.some((block) => block.type === "tool_addition" || block.type === "tool_removal")) ? [MESSAGES_TOOL_CHANGES_BETA] : []];
 +				// Includes every stale-file retry; no SDK hides additional model POSTs.
-+				await dshGoRecall.beforeFetch(options);
++				await dshPocketRecall.beforeFetch(options);
 +				signal.throwIfAborted();
-+				dshGoRecall.guardFetch(options);
++				dshPocketRecall.guardFetch(options);
  				const response = await fetch(`${messagesApiRoot(connection.baseURL)}/messages`, {
  					method: "POST",
  					signal,
@@ -209,9 +209,9 @@
  import { brandString } from "@deepseek-ai/dsh-brand";
  import z from "@deepseek-ai/schemastery";
  import { MAX_TIMER_DELAY_MS } from "@deepseek-ai/dsh-timeout";
-+//#region dsh-go companion recall admission
++//#region dsh-pocket companion recall admission
 +// Process-local identities never travel in model-visible request fields.
-+const RECALL_HISTORY_TYPE = "plugin:dsh-go/companion-recall";
++const RECALL_HISTORY_TYPE = "plugin:dsh-pocket/companion-recall";
 +const recallDrivers = new WeakMap();
 +const recallRequests = new WeakMap();
 +const recallPhysicalRequests = new WeakMap();
@@ -227,7 +227,7 @@
 +function recallSessionHistory(session) {
 +	// Maintained while Session already validates/replays/appends its log.
 +	// No new deprecated synchronous log snapshot reads on ordinary sessions.
-+	return session?.dshGoRecallHistory === true;
++	return session?.dshPocketRecallHistory === true;
 +}
 +function recallMarker(sessionId) {
 +	if (typeof sessionId !== "string" || sessionId.length === 0) return false;
@@ -246,7 +246,7 @@
 +	return history || recallSessionHistory(session) || recallMarker(sessionId);
 +}
 +function recallService(ctx) {
-+	return ctx?.get("dshGoCompanionRecall");
++	return ctx?.get("dshPocketCompanionRecall");
 +}
 +function recallGuardSession(ctx, { sessionId, agent, operation, recallHistory = false }) {
 +	const history = recallHistory || recallSessionHistory(agent?.session);
@@ -277,7 +277,7 @@
 +	}
 +	return sources;
 +}
-+const dshGoRecall = Object.freeze({
++const dshPocketRecall = Object.freeze({
 +	version: 1,
 +	historyType: RECALL_HISTORY_TYPE,
 +	hasHistory: recallEvents,
@@ -318,13 +318,13 @@
 +		const prepared = recallAssemblies.get(context);
 +		const section = prepared?.value.section;
 +		if (section === void 0) return void 0;
-+		if (context.agent !== prepared.agent || context.scope !== prepared.agent || section.name !== "dsh-go:confirmed-memory" || section.interpolate !== false || typeof section.text !== "string") throw recallFailure();
++		if (context.agent !== prepared.agent || context.scope !== prepared.agent || section.name !== "dsh-pocket:confirmed-memory" || section.interpolate !== false || typeof section.text !== "string") throw recallFailure();
 +		return { name: section.name, text: section.text, interpolate: false, order: 100 };
 +	},
 +	verifyAssembly(prepared, assembly) {
 +		if (prepared === void 0) return;
 +		const expected = prepared.value.section;
-+		const sections = assembly.sections.filter((section) => section.name === "dsh-go:confirmed-memory");
++		const sections = assembly.sections.filter((section) => section.name === "dsh-pocket:confirmed-memory");
 +		if (expected === void 0 ? sections.length !== 0 : sections.length !== 1 || sections[0].text !== expected.text || sections[0].interpolate !== false) {
 +			prepared.coordinator.retireAgent(prepared.agent, "adapter-unavailable");
 +			throw recallFailure("COMPANION_RECALL_ASSEMBLY_UNAVAILABLE");
@@ -362,7 +362,7 @@
 +		const origin = recallRequests.get(options);
 +		if (origin !== void 0) {
 +			recallOriginCurrent(origin);
-+			if (options.sessionId !== origin.agent.id || adapter !== void 0 && adapter.dshGoRecallVersion !== 1) throw recallFailure("COMPANION_RECALL_ADAPTER_UNAVAILABLE");
++			if (options.sessionId !== origin.agent.id || adapter !== void 0 && adapter.dshPocketRecallVersion !== 1) throw recallFailure("COMPANION_RECALL_ADAPTER_UNAVAILABLE");
 +			return;
 +		}
 +		for (const [id, session] of recallSources(ctx, options)) if (recallProtected(id, session)) throw recallFailure("COMPANION_RECALL_AUXILIARY_BLOCKED");
@@ -425,7 +425,7 @@
  				value: _metadata
  			});
  		}
-+		dshGoRecallVersion = 1;
++		dshPocketRecallVersion = 1;
  		adapters = (__runInitializers(this, _instanceExtraInitializers), /* @__PURE__ */ new Map());
  		directory = /* @__PURE__ */ new Map();
  		discoveries = /* @__PURE__ */ new Map();
@@ -435,7 +435,7 @@
  		*/
 -		async prepareCall(config, signal, configure) {
 +		async prepareCall(config, signal, configure, recallOrigin) {
-+			dshGoRecall.guardPreparation(this.ctx, config, recallOrigin);
++			dshPocketRecall.guardPreparation(this.ctx, config, recallOrigin);
  			signal?.throwIfAborted();
  			const { provider, model, ...controls } = config;
  			const registration = this.registration(provider);
@@ -443,7 +443,7 @@
  			try {
  				const registration = prepared?.registration ?? this.registration(options.provider);
  				const adapter = registration.adapter;
-+				dshGoRecall.guardLlm(this.ctx, options, adapter);
++				dshPocketRecall.guardLlm(this.ctx, options, adapter);
  				let modelInfo;
  				let resolvedConfig;
  				let dispatch;
@@ -452,7 +452,7 @@
  					if (Object.isFrozen(resolvedOptions)) deepFreeze(projectedOptions);
  				}
 -				iterator = dispatch(this.forAdapter(projectedOptions, adapter))[Symbol.asyncIterator]();
-+				iterator = dispatch(dshGoRecall.inheritRequest(options, this.forAdapter(projectedOptions, adapter)))[Symbol.asyncIterator]();
++				iterator = dispatch(dshPocketRecall.inheritRequest(options, this.forAdapter(projectedOptions, adapter)))[Symbol.asyncIterator]();
  			} catch (error) {
  				yield adapterFailureChunk(error, options.signal);
  				return;
@@ -460,7 +460,7 @@
  			return this.streamWithRegistration(options);
  		}
  		streamWithRegistration(options, prepared) {
-+			dshGoRecall.guardLlm(this.ctx, options, prepared?.registration.adapter);
++			dshPocketRecall.guardLlm(this.ctx, options, prepared?.registration.adapter);
  			return this.ctx.waterfall(this, "llm/stream", options, () => this.adapterStream(options, prepared));
  		}
  	};
@@ -469,12 +469,12 @@
  }
  //#endregion
 -export { ACCOUNT_QUOTA_EXCEEDED_CODE, APP_IDENTITY, AssistantStreamAccumulator, BlockAssembler, CONTEXT_SUMMARY_MAX_CHARS, CONTEXT_WINDOW_EXCEEDED_CODE, EMPTY_RESPONSE_CODE, HarnessError, IMAGE_OFFLOAD_REQUIRED_CODE, INVALID_CREDENTIAL_CODE, LlmAdapter, LlmAttemptId, LlmError, LlmRuntime, LlmRuntime as default, MessageId, ProviderRequestId, QUOTA_EXCEEDED_CODE, ReasoningEffortId, RetryPolicySchema, ToolCallId, assembleAssistantStream, assertUsableApiKey, assistantStreamChunks, assistantStreamFirstTokenTime, assistantStreamHasVisibleContent, assistantStreamHasVisibleText, attributionHeaders, boundContextSummary, callConfigEquals, chunkHasVisibleText, contentHasFile, contentHasImage, createAssistantMessage, createDeveloperMessage, createMessage, createSystemMessage, createToolResultMessage, createUserMessage, errorChain, expandAssistantStream, fileHandleText, freezeMessage, isAgentLoopRequest, isContextWindowExceededError, isHarnessError, isQuotaExceededError, isTokenDelta, isVisibleChunk, joinAssistantStreamText, lastAssistantStreamChunk, markAgentLoopRequest, normalizeApiKey, offloadedImageText, projectFilesToText, projectImagesForTextModel, projectOffloadedImages, projectToolUpdates, requestImageHandleText, requiredImageOffload, resolveImageAttachmentAccess, resolveRetryPolicy, runFirstTokenTime, runFirstVisibleTime, textOnlyImageText, userAgent };
-+export { dshGoRecall, ACCOUNT_QUOTA_EXCEEDED_CODE, APP_IDENTITY, AssistantStreamAccumulator, BlockAssembler, CONTEXT_SUMMARY_MAX_CHARS, CONTEXT_WINDOW_EXCEEDED_CODE, EMPTY_RESPONSE_CODE, HarnessError, IMAGE_OFFLOAD_REQUIRED_CODE, INVALID_CREDENTIAL_CODE, LlmAdapter, LlmAttemptId, LlmError, LlmRuntime, LlmRuntime as default, MessageId, ProviderRequestId, QUOTA_EXCEEDED_CODE, ReasoningEffortId, RetryPolicySchema, ToolCallId, assembleAssistantStream, assertUsableApiKey, assistantStreamChunks, assistantStreamFirstTokenTime, assistantStreamHasVisibleContent, assistantStreamHasVisibleText, attributionHeaders, boundContextSummary, callConfigEquals, chunkHasVisibleText, contentHasFile, contentHasImage, createAssistantMessage, createDeveloperMessage, createMessage, createSystemMessage, createToolResultMessage, createUserMessage, errorChain, expandAssistantStream, fileHandleText, freezeMessage, isAgentLoopRequest, isContextWindowExceededError, isHarnessError, isQuotaExceededError, isTokenDelta, isVisibleChunk, joinAssistantStreamText, lastAssistantStreamChunk, markAgentLoopRequest, normalizeApiKey, offloadedImageText, projectFilesToText, projectImagesForTextModel, projectOffloadedImages, projectToolUpdates, requestImageHandleText, requiredImageOffload, resolveImageAttachmentAccess, resolveRetryPolicy, runFirstTokenTime, runFirstVisibleTime, textOnlyImageText, userAgent };
++export { dshPocketRecall, ACCOUNT_QUOTA_EXCEEDED_CODE, APP_IDENTITY, AssistantStreamAccumulator, BlockAssembler, CONTEXT_SUMMARY_MAX_CHARS, CONTEXT_WINDOW_EXCEEDED_CODE, EMPTY_RESPONSE_CODE, HarnessError, IMAGE_OFFLOAD_REQUIRED_CODE, INVALID_CREDENTIAL_CODE, LlmAdapter, LlmAttemptId, LlmError, LlmRuntime, LlmRuntime as default, MessageId, ProviderRequestId, QUOTA_EXCEEDED_CODE, ReasoningEffortId, RetryPolicySchema, ToolCallId, assembleAssistantStream, assertUsableApiKey, assistantStreamChunks, assistantStreamFirstTokenTime, assistantStreamHasVisibleContent, assistantStreamHasVisibleText, attributionHeaders, boundContextSummary, callConfigEquals, chunkHasVisibleText, contentHasFile, contentHasImage, createAssistantMessage, createDeveloperMessage, createMessage, createSystemMessage, createToolResultMessage, createUserMessage, errorChain, expandAssistantStream, fileHandleText, freezeMessage, isAgentLoopRequest, isContextWindowExceededError, isHarnessError, isQuotaExceededError, isTokenDelta, isVisibleChunk, joinAssistantStreamText, lastAssistantStreamChunk, markAgentLoopRequest, normalizeApiKey, offloadedImageText, projectFilesToText, projectImagesForTextModel, projectOffloadedImages, projectToolUpdates, requestImageHandleText, requiredImageOffload, resolveImageAttachmentAccess, resolveRetryPolicy, runFirstTokenTime, runFirstVisibleTime, textOnlyImageText, userAgent };
 --- a/node_modules/@deepseek-ai/dsh-session-title-llm/lib/index.js
 +++ b/node_modules/@deepseek-ai/dsh-session-title-llm/lib/index.js
 @@ -1,3 +1,5 @@
-+import { dshGoRecall } from "@deepseek-ai/dsh-llm";
-+export const dshGoRecallVersion = 1;
++import { dshPocketRecall } from "@deepseek-ai/dsh-llm";
++export const dshPocketRecallVersion = 1;
  import z from "@deepseek-ai/schemastery";
  import { BlockAssembler, createUserMessage } from "@deepseek-ai/dsh-llm";
  import { MAX_TIMER_DELAY_MS, deadline } from "@deepseek-ai/dsh-timeout";
@@ -482,7 +482,7 @@
  * @throws {Error} when input bounds, route preparation, the deadline, cancellation, or an operational finish failure occurs.
  */
  async function executeSessionTitleLlm(ctx, config, request, titleProvider, prepared) {
-+	dshGoRecall.denyAuxiliary(ctx, request.session);
++	dshPocketRecall.denyAuxiliary(ctx, request.session);
  	const env_1 = {
  		stack: [],
  		error: void 0,
@@ -493,7 +493,7 @@
  import { assertNever, deepFreeze, snapshotJsonValue } from "@deepseek-ai/dsh-util-values";
  import { scopeOf, scopeTarget } from "@deepseek-ai/dsh-scope";
 -import { callConfigEquals } from "@deepseek-ai/dsh-llm";
-+import { dshGoRecall, callConfigEquals } from "@deepseek-ai/dsh-llm";
++import { dshPocketRecall, callConfigEquals } from "@deepseek-ai/dsh-llm";
  //#region lib/types/types.js
  /**
  * Brand a string as a {@link SessionId}.
@@ -501,7 +501,7 @@
  *   closers outside the inherited prefix counted by `inheritedEventCount`.
  */
  function buildForkSeed(events, boundary) {
-+	if (dshGoRecall.hasHistory(events)) throw new SessionForkError("Automatic recall history cannot be forked", "COMPANION_RECALL_HISTORY_PROTECTED");
++	if (dshPocketRecall.hasHistory(events)) throw new SessionForkError("Automatic recall history cannot be forked", "COMPANION_RECALL_HISTORY_PROTECTED");
  	const prefix = events.slice(0, boundary + 1);
  	prefix.push({
  		type: "session/end-seed",
@@ -509,9 +509,9 @@
  * @typert object
  */
  var Session = class Session {
-+	#dshGoRecallHistory = false;
-+	get dshGoRecallHistory() { return this.#dshGoRecallHistory; }
-+	get dshGoRecallVersion() { return 1; }
++	#dshPocketRecallHistory = false;
++	get dshPocketRecallHistory() { return this.#dshPocketRecallHistory; }
++	get dshPocketRecallVersion() { return 1; }
  	log = [];
  	/** Single incremental owner of surface acceptance and projection state. */
  	surfaceManager;
@@ -519,7 +519,7 @@
  				throw new Error(`invalid seed event at index ${index}: ${error instanceof Error ? error.message : "invalid surface metadata"}`);
  			}
  			this.log.push(mode === "snapshot" ? deepFreeze(snapshot) : snapshot);
-+			if (snapshot.type === dshGoRecall.historyType) this.#dshGoRecallHistory = true;
++			if (snapshot.type === dshPocketRecall.historyType) this.#dshPocketRecallHistory = true;
  		}
  		this.firstLiveSeq = SessionLogOffset(this.log.length);
  		this.header = restoredHeader ?? snapshotSessionHeader(id, header);
@@ -527,7 +527,7 @@
  				...callbackArgs
  			]);
  			this.log.push(event);
-+			if (event.type === dshGoRecall.historyType) this.#dshGoRecallHistory = true;
++			if (event.type === dshPocketRecall.historyType) this.#dshPocketRecallHistory = true;
  			this.eventsSnapshot = void 0;
  			if (entry !== void 0 && callbacks !== void 0) invokeContainedSessionObservers(entry.emitCtx, "session/event", entry.id, callbackArgs, callbacks);
  		} finally {
@@ -536,7 +536,7 @@
  		}
  		this.derivedNodes = nodes.length;
 -		return [...this.derived];
-+		return dshGoRecall.tagHistory(this, [...this.derived]);
++		return dshPocketRecall.tagHistory(this, [...this.derived]);
  	}
  	/**
  	* Project one event with all committed message projections applied.
@@ -544,7 +544,7 @@
  	*/
  	create(id, options) {
  		const session = this.prepare(id, options);
-+		dshGoRecall.guardSession(this.ctx, { sessionId: session.id, operation: "create", recallHistory: session.dshGoRecallHistory });
++		dshPocketRecall.guardSession(this.ctx, { sessionId: session.id, operation: "create", recallHistory: session.dshPocketRecallHistory });
  		this.ctx.effect(function* () {
  			yield this.enter(session);
  			this.announce(session);
@@ -552,15 +552,15 @@
  	fork(source, boundary, childSessionId) {
  		if (childSessionId !== void 0 && this.get(childSessionId) !== void 0) throw new SessionForkError(`session "${childSessionId}" already exists`, "SESSION_ALREADY_EXISTS");
  		const liveSource = this._resolveForkSource(source);
-+		dshGoRecall.guardSession(this.ctx, { sessionId: liveSource.id, agent: this.ctx.get("agents")?.get(liveSource.id), operation: "fork", recallHistory: liveSource.dshGoRecallHistory });
++		dshPocketRecall.guardSession(this.ctx, { sessionId: liveSource.id, agent: this.ctx.get("agents")?.get(liveSource.id), operation: "fork", recallHistory: liveSource.dshPocketRecallHistory });
  		const events = liveSource.snapshotEvents();
  		const resolved = this._forkBoundary(liveSource.id, events, boundary);
  		const seed = resolved === void 0 ? [] : buildForkSeed(events, resolved);
 --- a/node_modules/@deepseek-ai/dsh-subagent-fork-in-process/lib/index.js
 +++ b/node_modules/@deepseek-ai/dsh-subagent-fork-in-process/lib/index.js
 @@ -1,3 +1,5 @@
-+import { dshGoRecall } from "@deepseek-ai/dsh-llm";
-+export const dshGoRecallVersion = 1;
++import { dshPocketRecall } from "@deepseek-ai/dsh-llm";
++export const dshPocketRecallVersion = 1;
  import z from "@deepseek-ai/schemastery";
  //#region lib/types/index.js
  /**
@@ -568,14 +568,14 @@
  * @returns the seed events, contiguous from seq 0; empty when no turn has completed.
  */
  function completedTurnPrefix(parent) {
-+	dshGoRecall.guardSession(parent.ctx, { sessionId: parent.id, agent: parent, operation: "fork", recallHistory: parent.session.dshGoRecallHistory });
++	dshPocketRecall.guardSession(parent.ctx, { sessionId: parent.id, agent: parent, operation: "fork", recallHistory: parent.session.dshPocketRecallHistory });
  	const events = parent.session.snapshotEvents();
  	const lastEnd = events.findLast((e) => e.type === "turn/end");
  	if (lastEnd === void 0) return [];
 --- a/node_modules/@deepseek-ai/dsh-system-prompt/lib/index.js
 +++ b/node_modules/@deepseek-ai/dsh-system-prompt/lib/index.js
 @@ -1,3 +1,4 @@
-+import { dshGoRecall } from "@deepseek-ai/dsh-llm";
++import { dshPocketRecall } from "@deepseek-ai/dsh-llm";
  import { Service } from "@deepseek-ai/cordis";
  import z from "@deepseek-ai/schemastery";
  import { AnonymousEntries, NamedEntries, ScopedLayers, scopeTarget } from "@deepseek-ai/dsh-scope";
@@ -583,7 +583,7 @@
  };
  /** Registry service for the prompt inputs assembled before each model step. */
  var SystemPrompt = class extends Service {
-+	dshGoRecallVersion = 1;
++	dshPocketRecallVersion = 1;
  	static Config = z.object({
  		includeHarnessIdentity: z.boolean().default(true),
  		includeRuntimeContext: z.boolean().default(true),
@@ -591,7 +591,7 @@
  		for (const [name, provider] of this.layers.global.variables.entries()) variables[name] = provider(context);
  		for (const layer of scopeLayers) for (const [name, provider] of layer.variables.entries()) variables[name] = provider(context);
  		const sectionByName = this.layers.merge(scope, (layer) => layer.sections);
-+		const recallSection = dshGoRecall.section(context);
++		const recallSection = dshPocketRecall.section(context);
 +		if (recallSection !== void 0) {
 +			if (sectionByName.has(recallSection.name)) throw new Error("Companion recall section is already registered");
 +			sectionByName.set(recallSection.name, recallSection);
@@ -605,7 +605,7 @@
  //#region lib/types/index.js
  /** Executes visible capabilities directly and owns their complete batch settlement. */
  var NativeToolExecutor = class {
-+	dshGoRecallVersion = 1;
++	dshPocketRecallVersion = 1;
  	maxParallel;
  	pipeline;
  	constructor(ctx, maxParallel = () => 10) {
@@ -615,7 +615,7 @@
  import { a as ToolNotFoundError, m as ToolBatchExecutionError, n as TOOL_ABORTED, o as ToolOutputError, p as validateJsonSchemaValue, r as TOOL_ABORTED_BEFORE_DISPATCH } from "./shared-DTdn5dXO.js";
  import { scopeTarget } from "@deepseek-ai/dsh-scope";
 -import { HarnessError, createToolResultMessage } from "@deepseek-ai/dsh-llm";
-+import { dshGoRecall, HarnessError, createToolResultMessage } from "@deepseek-ai/dsh-llm";
++import { dshPocketRecall, HarnessError, createToolResultMessage } from "@deepseek-ai/dsh-llm";
  import { assertNever, deepFreeze, snapshotJsonValue } from "@deepseek-ai/dsh-util-values";
  import { randomUUID } from "node:crypto";
  import { emitAgentEvent } from "@deepseek-ai/dsh-agent";
@@ -623,7 +623,7 @@
  * for complete calls, including a single-call batch.
  */
  var ToolExecutionPipeline = class {
-+	dshGoRecallVersion = 1;
++	dshPocketRecallVersion = 1;
  	ctx;
  	source;
  	tools;
@@ -632,7 +632,7 @@
  	}
  	get(name, scope, toolSet) {
 +		// Every resolver may run plugin code, including later batch classification.
-+		if (scope !== void 0) dshGoRecall.guardSession(this.ctx, { sessionId: scope.id, agent: scope, operation: "tool" });
++		if (scope !== void 0) dshPocketRecall.guardSession(this.ctx, { sessionId: scope.id, agent: scope, operation: "tool" });
  		return this.source.get === void 0 ? this.tools.executable(name, scope, toolSet) : this.source.get(name, scope, toolSet);
  	}
  	resolveExecution(name, scope, nested, toolSet) {
@@ -640,7 +640,7 @@
  				...base,
  				arguments: deepFreeze(detached)
  			};
-+			dshGoRecall.captureTool(execution, agent);
++			dshPocketRecall.captureTool(execution, agent);
  			this.deferredContexts.set(execution, deferredContexts);
  			this.contentFinalizers.set(execution, finalizerFor());
  			if (!rejected) this.contentProjectors.set(execution, capturedProjector);
@@ -649,11 +649,11 @@
  		exec.signal = signal;
  		try {
 +			// An around-execute await must not reach a plugin-owned tool-set view.
-+			dshGoRecall.guardTool(this.ctx, exec);
++			dshPocketRecall.guardTool(this.ctx, exec);
  			const tool = this.resolveExecution(exec.name, exec.agent, exec.parent !== void 0, exec.toolSet);
  			if (!tool) throw new ToolNotFoundError(exec.name);
 +			// Final synchronous guard: an around-execute wrapper may have awaited.
-+			dshGoRecall.guardTool(this.ctx, exec);
++			dshPocketRecall.guardTool(this.ctx, exec);
  			state.bodyInvoked = true;
  			const returned = await tool.execute(exec.arguments, exec);
  			const result = this.createSuccessResult(exec, tool, returned);
@@ -661,7 +661,7 @@
  		const additionalContexts = [...result.additionalContexts ?? [], ...decisionContexts];
  		if (Object.hasOwn(decision, "value")) {
  			if (result.isError) throw new TypeError("tools/post-execute cannot replace the value of a failed result");
-+			dshGoRecall.guardTool(this.ctx, exec);
++			dshPocketRecall.guardTool(this.ctx, exec);
  			const tool = this.resolveExecution(exec.name, exec.agent, exec.parent !== void 0, exec.toolSet);
  			if (tool === void 0) throw new ToolNotFoundError(exec.name);
  			const replaced = this.createSuccessResult(exec, tool, decision.value);
@@ -669,7 +669,7 @@
  			...result.meta !== void 0 ? { meta: result.meta } : {},
  			...result.additionalContexts !== void 0 ? { additionalContexts: result.additionalContexts } : {}
  		});
-+		dshGoRecall.guardTool(this.ctx, exec);
++		dshPocketRecall.guardTool(this.ctx, exec);
  		const tool = this.resolveExecution(exec.name, exec.agent, exec.parent !== void 0, exec.toolSet);
  		if (tool === void 0) throw new ToolNotFoundError(exec.name);
  		const normalized = this.createSuccessResult(exec, tool, result.value);

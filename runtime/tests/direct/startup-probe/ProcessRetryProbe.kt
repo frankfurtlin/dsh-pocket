@@ -1,4 +1,4 @@
-package io.github.ccch1mneyyy.dsh_app.runtime
+package top.frankfurtlin.dshpocket.runtime
 
 import android.content.Context
 import android.os.Process as AndroidProcess
@@ -23,8 +23,8 @@ fun main(args: Array<String>) {
         check(setExecutable(true, true))
     }
     val child = ProcessBuilder("/bin/sleep", "45").directory(if (captured) root else other).apply {
-        if (captured) environment()["DSH_GO_RUNTIME_ROOT"] = root.canonicalPath
-        else environment().remove("DSH_GO_RUNTIME_ROOT")
+        if (captured) environment()["DSH_POCKET_RUNTIME_ROOT"] = root.canonicalPath
+        else environment().remove("DSH_POCKET_RUNTIME_ROOT")
     }.start()
     val pid = child.pid().toInt()
     val started = RuntimeProcessOwnership.stat(File("/proc/$pid/stat").readText())!!.second

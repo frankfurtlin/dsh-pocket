@@ -8,13 +8,13 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {performance} from 'node:perf_hooks';
 import {pathToFileURL} from 'node:url';
-import {NativeCore} from '../bridge/dsh-go-bridge/lib/native/core.js';
-import {effectiveLimits} from '../bridge/dsh-go-bridge/lib/native/limits.js';
-import {createNativeRoutes} from '../bridge/dsh-go-bridge/lib/native/routes.js';
+import {NativeCore} from '../bridge/dsh-pocket-bridge/lib/native/core.js';
+import {effectiveLimits} from '../bridge/dsh-pocket-bridge/lib/native/limits.js';
+import {createNativeRoutes} from '../bridge/dsh-pocket-bridge/lib/native/routes.js';
 
 async function fixture(t) {
   const dir=await mkdtemp(join(tmpdir(),'dsh-micro-generation-'));
-  await writeFile(join(dir,'package.json'),JSON.stringify({name:'micro-generation-test',version:'1.0.0',dshGo:{v:1,capabilities:['micro'],contributes:{micro:[{id:'caption'},{id:'other'}]}}}));
+  await writeFile(join(dir,'package.json'),JSON.stringify({name:'micro-generation-test',version:'1.0.0',dshPocket:{v:1,capabilities:['micro'],contributes:{micro:[{id:'caption'},{id:'other'}]}}}));
   await writeFile(join(dir,'index.js'),'');
   const entry={options:{name:pathToFileURL(join(dir,'index.js')).href},parent:{tree:{ctx:{baseUrl:pathToFileURL(dir+'/').href}}},fiber:{uid:7}};
   const disposers=[];
@@ -24,7 +24,7 @@ async function fixture(t) {
   const server=createServer((req,res)=>{const u=new URL(req.url,'http://local');void routes.handle(req,res,u.pathname,u)});
   server.on('upgrade',(req,s,h)=>routes.upgrade(req,s,h));
   server.listen(0,'127.0.0.1');await once(server,'listening');
-  const ws=new WebSocket(`ws://127.0.0.1:${server.address().port}/dsh-go/v1/stream`);
+  const ws=new WebSocket(`ws://127.0.0.1:${server.address().port}/dsh-pocket/v1/stream`);
   const events=[],queued=[],waiters=[];
   ws.addEventListener('message',e=>{
     const m=JSON.parse(e.data);events.push(m);

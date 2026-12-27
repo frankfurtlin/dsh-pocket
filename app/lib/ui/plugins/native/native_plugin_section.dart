@@ -3,7 +3,7 @@
 // problems, the last view's size, the last tap's round trip — that opens the
 // problems with their paths. Plugins without a native part get nothing here.
 
-import 'package:dsh_client/dsh_client.dart' show DshGoPanel, PluginBundle;
+import 'package:dsh_client/dsh_client.dart' show DshPocketPanel, PluginBundle;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -57,7 +57,7 @@ class NativePluginPanels extends ConsumerWidget {
     if (!ref.watch(nativeSurfaceOnProvider((package, NativeSurface.panel)))) return const SizedBox.shrink();
     final panels = ref.watch(
       nativeContributionsProvider.select(
-        (c) => c.plugin(package)?.panels.where((p) => p.placement.contains(DshGoPanel.pluginPage)).toList(),
+        (c) => c.plugin(package)?.panels.where((p) => p.placement.contains(DshPocketPanel.pluginPage)).toList(),
       ),
     );
     if (panels == null || panels.isEmpty) return const SizedBox.shrink();

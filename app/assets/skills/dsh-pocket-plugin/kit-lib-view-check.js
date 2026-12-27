@@ -916,7 +916,7 @@ function parseActions(raw, path, ctx) {
 }
 
 const DATA_IMAGE = /^data:image\/(png|jpeg|jpg|webp|gif);base64,/i
-/** `asset:icons/a.png`: a file in the plugin's `dshGo.assets` directory. */
+/** `asset:icons/a.png`: a file in the plugin's `dshPocket.assets` directory. */
 const ASSET_REF = /^asset:([A-Za-z0-9_~-][A-Za-z0-9._~-]*(\/[A-Za-z0-9_~-][A-Za-z0-9._~-]*)*)$/
 const ASSET_EXT = /\.(png|jpe?g|webp|gif)$/i
 

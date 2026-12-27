@@ -25,7 +25,7 @@ async function fixture(t, { enabled = true, supported = true, lifecycle = false,
   await ctx.plugin(await load('dsh-mcp-client'), {
     serverName: 'phone', transport: 'stdio', command: process.execPath,
     args: [fileURLToPath(new URL('./fixtures/phone-caller-mcp.mjs', import.meta.url)), lifecycle ? 'lifecycle' : supported ? 'supported' : 'legacy', ...extra],
-    dshGoPhoneCaller: enabled, failOnStartupError: true,
+    dshPocketPhoneCaller: enabled, failOnStartupError: true,
     ...(toolCallTimeoutMs === undefined ? {} : { toolCallTimeoutMs }),
     reconnect: reconnect ? { enabled: true, initialDelayMs: 10, maxDelayMs: 50, maxAttempts: 100 } : { enabled: false },
   });

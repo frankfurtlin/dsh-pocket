@@ -378,7 +378,7 @@ async fn connect_tunnel_reporting(
     let address = SocketAddr::new(host.parse().map_err(|_| TUNNEL)?, port);
     let stream = TcpStream::connect(address).await.map_err(|_| TUNNEL)?;
     report("vpnReachable");
-    let mut rpc = RemotePairingClient::new(RpPairingSocket::new(stream), "dsh-go-self-runner");
+    let mut rpc = RemotePairingClient::new(RpPairingSocket::new(stream), "dsh-pocket-self-runner");
     // This is a use-existing-pairing path, never a background PIN/pairing prompt.
     rpc.attempt_pair_verify().await.map_err(|_| PAIRING)?;
     rpc.validate_pairing(&mut pairing)

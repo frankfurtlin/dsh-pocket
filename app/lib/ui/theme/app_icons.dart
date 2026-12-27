@@ -393,7 +393,7 @@ abstract final class AppIcons {
   /// 「问 AI」: a question about the app for the agent (ui/common/ask_ai.dart).
   static const askAi = DshGlyphs.sparkle;
 
-  /// 「给 dsh-go 点个 star」: the project on GitHub (ui/star/).
+  /// 「给 DSH Pocket 点个 star」: the project on GitHub (ui/star/).
   static const starProject = DshGlyphs.star;
   static const important = DshGlyphs.sealWarning;
   static const theme = DshGlyphs.palette;

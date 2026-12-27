@@ -13,13 +13,13 @@ import 'native_icons.dart';
 
 /// The four places of protocol v1 a plugin can show up in.
 enum NativeSurface {
-  composerActions(DshGoSurfaces.composerActions, DshGoSurfaces.composerActions),
-  messageActions(DshGoSurfaces.messageActions, DshGoSurfaces.messageActions),
-  composerStrip(DshGoSurfaces.composerStrip, DshGoSurfaces.composerStrip),
-  panel(DshGoSurfaces.panels, DshGoSurfaces.panel),
-  composerTools(DshGoSurfaces.composerTools, DshGoSurfaces.composerTools),
-  sessionActions(DshGoSurfaces.sessionActions, DshGoSurfaces.sessionActions),
-  turnNote(DshGoSurfaces.turnNote, DshGoSurfaces.turnNote);
+  composerActions(DshPocketSurfaces.composerActions, DshPocketSurfaces.composerActions),
+  messageActions(DshPocketSurfaces.messageActions, DshPocketSurfaces.messageActions),
+  composerStrip(DshPocketSurfaces.composerStrip, DshPocketSurfaces.composerStrip),
+  panel(DshPocketSurfaces.panels, DshPocketSurfaces.panel),
+  composerTools(DshPocketSurfaces.composerTools, DshPocketSurfaces.composerTools),
+  sessionActions(DshPocketSurfaces.sessionActions, DshPocketSurfaces.sessionActions),
+  turnNote(DshPocketSurfaces.turnNote, DshPocketSurfaces.turnNote);
 
   const NativeSurface(this.wire, this.invoke);
 
@@ -109,8 +109,8 @@ abstract final class NativeLimits {
 class NativeIssue {
   const NativeIssue(this.pointer, this.message, {this.code = '', this.error = false, this.at});
 
-  /// From the bridge: [DshGoIssue.path], its code put in the app's words.
-  factory NativeIssue.fromBridge(DshGoIssue issue, {DateTime? at}) => NativeIssue(
+  /// From the bridge: [DshPocketIssue.path], its code put in the app's words.
+  factory NativeIssue.fromBridge(DshPocketIssue issue, {DateTime? at}) => NativeIssue(
     issue.path,
     nativeIssueText(issue.code, count: issue.count),
     code: issue.code,
@@ -118,7 +118,7 @@ class NativeIssue {
     at: at,
   );
 
-  /// JSON Pointer (`/dshGo/contributes/composer.actions/2/label`,
+  /// JSON Pointer (`/dshPocket/contributes/composer.actions/2/label`,
   /// `/runtime/translate`).
   final String pointer;
 
@@ -284,7 +284,7 @@ class NativePanel {
   /// IconName.
   final String? icon;
 
-  /// [DshGoPanel.sessionTab], [DshGoPanel.features].
+  /// [DshPocketPanel.sessionTab], [DshPocketPanel.features].
   final Set<String> placement;
 
   /// The plugin pushes data after the view.
@@ -370,7 +370,7 @@ class NativePlugin {
   final Set<String> capabilities;
   final List<String> media;
   final List<String> micro;
-  final List<DshGoOverlay> overlays;
+  final List<DshPocketOverlay> overlays;
 
   /// The native part shows ([state] is `ok`).
   bool get native => state == 'ok';
@@ -455,7 +455,7 @@ class NativeContributions {
 ///   panel titles 16, only the 对话详情 and 全部功能 placements.
 /// - v1.2: a button that `requires` a capability shows only when [features]
 ///   (what this app supports now) has it.
-NativeContributions nativeContributionsFrom(DshGoContributions raw, {Set<String> features = const {}}) {
+NativeContributions nativeContributionsFrom(DshPocketContributions raw, {Set<String> features = const {}}) {
   final seen = <String>{};
   return NativeContributions(
     rev: raw.rev,
@@ -466,7 +466,7 @@ NativeContributions nativeContributionsFrom(DshGoContributions raw, {Set<String>
   );
 }
 
-NativePlugin _plugin(DshGoPlugin p, Set<String> features) {
+NativePlugin _plugin(DshPocketPlugin p, Set<String> features) {
   final issues = [for (final i in p.issues) NativeIssue.fromBridge(i)];
   if (!p.native) {
     return NativePlugin(
@@ -485,7 +485,7 @@ NativePlugin _plugin(DshGoPlugin p, Set<String> features) {
     return runes.length <= max ? clean : String.fromCharCodes(runes.take(max));
   }
 
-  List<NativeAction> actions(NativeSurface surface, List<DshGoAction> declared, int labelMax) => [
+  List<NativeAction> actions(NativeSurface surface, List<DshPocketAction> declared, int labelMax) => [
     for (final a
         in declared.where((a) => a.ready && a.requires.every(features.contains)).take(NativeLimits.actionsPerPlugin))
       if (cut(a.label, labelMax) case final label when label.isNotEmpty)
@@ -516,10 +516,10 @@ NativePlugin _plugin(DshGoPlugin p, Set<String> features) {
     for (final panel in p.panels.where((x) => x.ready).take(NativeLimits.panelsPerPlugin))
       if ({
             for (final where in panel.placement)
-              if (where == DshGoPanel.sessionTab ||
-                  where == DshGoPanel.features ||
-                  where == DshGoPanel.chatPanel ||
-                  where == DshGoPanel.pluginPage)
+              if (where == DshPocketPanel.sessionTab ||
+                  where == DshPocketPanel.features ||
+                  where == DshPocketPanel.chatPanel ||
+                  where == DshPocketPanel.pluginPage)
                 where,
           }
           case final placement when placement.isNotEmpty)
@@ -531,7 +531,7 @@ NativePlugin _plugin(DshGoPlugin p, Set<String> features) {
           placement: placement,
           live: panel.live,
           micro: p.capabilities.contains('micro') && p.micro.contains(panel.micro) ? panel.micro : null,
-          sheet: panel.presentation == DshGoPanel.sheet,
+          sheet: panel.presentation == DshPocketPanel.sheet,
         ),
   ];
 

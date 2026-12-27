@@ -7,14 +7,14 @@ import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { NativeCore } from '../bridge/dsh-go-bridge/lib/native/core.js';
-import { createNativeRoutes } from '../bridge/dsh-go-bridge/lib/native/routes.js';
-import { effectiveLimits } from '../bridge/dsh-go-bridge/lib/native/limits.js';
+import { NativeCore } from '../bridge/dsh-pocket-bridge/lib/native/core.js';
+import { createNativeRoutes } from '../bridge/dsh-pocket-bridge/lib/native/routes.js';
+import { effectiveLimits } from '../bridge/dsh-pocket-bridge/lib/native/limits.js';
 import { hasSurface, hasComponent } from '../../sdk/plugin-kit/lib/caps.js';
 
 async function fixture(t) {
   const dir = mkdtempSync(join(tmpdir(), 'native-caps-'));
-  writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'caps-test', version: '1.0.0', dshGo: {
+  writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'caps-test', version: '1.0.0', dshPocket: {
     v: 1, contributes: { panels: [{ id: 'panel', title: 'Panel', placement: ['plugin'] }] },
   } }));
   writeFileSync(join(dir, 'index.js'), '');
@@ -45,7 +45,7 @@ async function fixture(t) {
     rmSync(dir, { recursive: true, force: true });
   });
   return { get caps() { return caps; }, async get(query, path = 'views/caps-test/panel') {
-    const res = await fetch(`http://127.0.0.1:${server.address().port}/dsh-go/v1/${path}?${query}`);
+    const res = await fetch(`http://127.0.0.1:${server.address().port}/dsh-pocket/v1/${path}?${query}`);
     return { status: res.status, body: await res.json() };
   } };
 }

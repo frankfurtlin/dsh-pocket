@@ -26,7 +26,7 @@ void _trace(String message) {
   }
 }
 
-/// 设置 → 手机操控 → 「完成后返回 dsh-go」, on by default.
+/// 设置 → 手机操控 → 「完成后返回 DSH Pocket」, on by default.
 class PhoneReturnPrefController extends Notifier<bool> {
   static const key = 'phone_return_after_done';
 

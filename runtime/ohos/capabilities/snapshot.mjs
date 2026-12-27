@@ -24,7 +24,7 @@ function lifecycleCapabilities(ctx) {
 export function runtimeCapabilities(ctx, bootId) {
   const subprocess = ctx.get('subprocess')?.capabilities;
   const shell = ctx.get('shell');
-  const storage = ctx.get('sessionPersistence')?.dshGoRuntimeCapabilities;
+  const storage = ctx.get('sessionPersistence')?.dshPocketRuntimeCapabilities;
   const loader = ctx.get('loader');
   const bundles = ctx.get('profileContext')?.startedBundles;
   const bundled = Array.isArray(bundles) && bundles.length > 0 && loader !== undefined &&

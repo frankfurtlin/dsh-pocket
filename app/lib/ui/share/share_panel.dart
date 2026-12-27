@@ -223,7 +223,7 @@ class ShareBuild {
   /// The pictures the file carries, by asset id (for its replay preview).
   final Map<String, ConversationAsset> assets;
 
-  /// The `.dshgo` file (and what a link uploads).
+  /// The `.dshpocket` file (and what a link uploads).
   final ShareFileText file;
 
   ShareFileText? _page;

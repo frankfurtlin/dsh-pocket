@@ -19,7 +19,7 @@
 
 import 'dart:async';
 
-import 'package:dsh_client/dsh_client.dart' show DshGoPanel;
+import 'package:dsh_client/dsh_client.dart' show DshPocketPanel;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -57,7 +57,7 @@ abstract final class ChatPluginsMetrics {
 }
 
 /// The chat page's seven slots in page order (the header's, then the
-/// composer's): how the island stacks them (`recipes.json` `dsh-go.chat`)
+/// composer's): how the island stacks them (`recipes.json` `dsh-pocket.chat`)
 /// and how the sources line names them.
 const chatSheetSlots = [
   Slots.headerActions,
@@ -73,7 +73,7 @@ const chatSheetSlots = [
 final chatNativePanelsProvider = Provider.autoDispose<List<NativePanel>>((ref) {
   final panels = [
     for (final p in ref.watch(nativePanelsProvider))
-      if (p.placement.contains(DshGoPanel.chatPanel)) p,
+      if (p.placement.contains(DshPocketPanel.chatPanel)) p,
   ];
   final names = {for (final p in panels) p.package: ref.watch(nativePluginTitleProvider(p.package)).toLowerCase()};
   panels.sort((a, b) {
@@ -244,7 +244,7 @@ class ChatWebPluginsPane extends ConsumerWidget {
 }
 
 /// The capsule row's id for the entry (`composer_capsules.dart`).
-const chatPluginsCapsuleId = 'dsh-go:plugins';
+const chatPluginsCapsuleId = 'dsh-pocket:plugins';
 
 /// The web plugins' part: whose they are, then their island or the way to
 /// DSH Web.

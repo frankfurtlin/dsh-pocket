@@ -61,7 +61,7 @@ const _dpr = 3.0;
 
 final _zh = lookupL10n(AppLocale.zhCN);
 
-const _digestChannel = MethodChannel('top.frankfurtlin.dshfusion/digest');
+const _digestChannel = MethodChannel('top.frankfurtlin.dshpocket/digest');
 
 /// 兴趣推送的一屏：一条内容。
 const _digestItem = '消息 tab 里的这一条';

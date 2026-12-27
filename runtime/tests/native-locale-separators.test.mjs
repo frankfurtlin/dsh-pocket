@@ -3,12 +3,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
-import { checkManifest } from '../bridge/dsh-go-bridge/lib/native/manifest.js';
-import { parseText, resolveText } from '../bridge/dsh-go-bridge/lib/native/util.js';
+import { checkManifest } from '../bridge/dsh-pocket-bridge/lib/native/manifest.js';
+import { parseText, resolveText } from '../bridge/dsh-pocket-bridge/lib/native/util.js';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 function render(text, locale) {
-  return checkManifest({ name: 'locale-fixture', version: '1.0.0', dshGo: {
+  return checkManifest({ name: 'locale-fixture', version: '1.0.0', dshPocket: {
     v: 1, title: text,
     contributes: {
       'composer.actions': [{ id: 'choose', label: text, effect: { type: 'insert', text: 'x' } }],

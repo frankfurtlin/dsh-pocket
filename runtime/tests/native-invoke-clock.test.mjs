@@ -7,9 +7,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { performance } from 'node:perf_hooks';
-import { NativeCore } from '../bridge/dsh-go-bridge/lib/native/core.js';
-import { createNativeRoutes } from '../bridge/dsh-go-bridge/lib/native/routes.js';
-import { effectiveLimits } from '../bridge/dsh-go-bridge/lib/native/limits.js';
+import { NativeCore } from '../bridge/dsh-pocket-bridge/lib/native/core.js';
+import { createNativeRoutes } from '../bridge/dsh-pocket-bridge/lib/native/routes.js';
+import { effectiveLimits } from '../bridge/dsh-pocket-bridge/lib/native/limits.js';
 
 const realSetTimeout = setTimeout, realClearTimeout = clearTimeout;
 const WATCHDOG_MS = 5000; // Does not replace the production handler's real 3000 ms deadline.
@@ -89,7 +89,7 @@ async function fixture(t) {
     dir = mkdtempSync(join(tmpdir(), 'native-invoke-clock-'));
     const entries = [A, B].map((pkg, index) => {
       const folder = join(dir, pkg); mkdirSync(folder);
-      writeFileSync(join(folder, 'package.json'), JSON.stringify({ name: pkg, version: '1.0.0', dshGo: { v: 1, contributes: { panels: [{ id: 'panel', title: 'Panel' }] } } }));
+      writeFileSync(join(folder, 'package.json'), JSON.stringify({ name: pkg, version: '1.0.0', dshPocket: { v: 1, contributes: { panels: [{ id: 'panel', title: 'Panel' }] } } }));
       writeFileSync(join(folder, 'index.js'), '');
       return { options: { name: pathToFileURL(join(folder, 'index.js')).href }, parent: { tree: { ctx: { baseUrl: pathToFileURL(folder + '/').href } } }, fiber: { uid: index + 1 } };
     });
@@ -138,7 +138,7 @@ async function fixture(t) {
         const error = new FixtureError(label, cause); trace.push({ ...at, error: label, entered: counts.get(pkg) });
         reject(error); req?.destroy();
       };
-      req = request({ host: '127.0.0.1', port, path: '/dsh-go/v1/invoke', method: 'POST', agent: false, headers: { 'content-type': 'application/json', 'content-length': Buffer.byteLength(wire), connection: 'close' } }, res => {
+      req = request({ host: '127.0.0.1', port, path: '/dsh-pocket/v1/invoke', method: 'POST', agent: false, headers: { 'content-type': 'application/json', 'content-length': Buffer.byteLength(wire), connection: 'close' } }, res => {
         responseSeen = true; const chunks = [];
         res.on('data', chunk => chunks.push(chunk));
         res.on('aborted', () => fail('response aborted'));

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Turns pet art into a dsh-Go pet pack (docs/design/pets.md section 3).
+"""Turns pet art into a dsh-pocket pet pack (docs/design/pets.md section 3).
 
     python3 tool/pet_theme_convert.py --input DIR --out DIR [--id ID] [--input-name NAME]
 
@@ -127,7 +127,7 @@ def load_svg(theme_dir, name):
 
 
 def map_theme(theme, log=print):
-    """theme.json -> dsh-Go mapping."""
+    """theme.json -> dsh-pocket mapping."""
     def names_of(files):
         return [anim_name(f) for f in files or []]
 
@@ -152,7 +152,7 @@ def map_theme(theme, log=print):
                      if anim_name(f) != anim_name(t['file']) and anim_name(f) not in state_names]
             if extra:
                 log('  note: ' + key + ' ' + str(t['minSessions']) + ': ' + ', '.join(extra)
-                    + ' not exported (dsh-Go keeps one animation per tier)')
+                    + ' not exported (dsh-pocket keeps one animation per tier)')
 
     idle_pool = []
     for item in theme.get('idleAnimations') or []:
@@ -348,7 +348,7 @@ def fit_canvas(anims, force_crisp=False):
 
 
 def generic_mapping(anims):
-    """Animation names -> dsh-Go states, reactions and idle extras."""
+    """Animation names -> dsh-pocket states, reactions and idle extras."""
     states = {}
     reactions = {}
     extras = []
@@ -523,7 +523,7 @@ def build(input_path, out_root, pack_id=None, name=None, source_url=None, previe
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(description='Turn pet art into a dsh-Go pet pack.')
+    ap = argparse.ArgumentParser(description='Turn pet art into a dsh-pocket pet pack.')
     ap.add_argument('--input', '--theme', dest='input', required=True,
                     help='theme directory, image folder, or Aseprite export')
     ap.add_argument('--out', required=True, help='output directory (gets <id>/)')

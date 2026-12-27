@@ -5,7 +5,7 @@
 ## 选择宠物
 
 <!-- nav: commonSettings,botsPets -->
-`设置 › 宠物` · [打开](dshgo://open/pets)
+`设置 › 宠物` · [打开](dshpocket://open/pets)
 
 在设置首页「外观」分组里点**宠物**，或在对话里长按宠物选**宠物设置**。先选一只宠物，下面的设置才会出现。
 

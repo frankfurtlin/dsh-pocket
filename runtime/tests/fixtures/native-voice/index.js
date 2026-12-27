@@ -1,8 +1,8 @@
 // Test-only native plugin (runtime/tests/native-capabilities-live.mjs): a 0.3 s WAV made on the
 // Host, a caption channel that emits much faster than 10 Hz, and a record of capability events.
-export const name = "dsh-go-fixture-voice";
+export const name = "dsh-pocket-fixture-voice";
 
-const V = (globalThis.__dshGoFixtureVoice ??= { events: [], media: 0, keys: [] });
+const V = (globalThis.__dshPocketFixtureVoice ??= { events: [], media: 0, keys: [] });
 
 /** 16 kHz mono PCM16 sine, as a WAV file. */
 function wav(ms = 300, hz = 440) {
@@ -16,20 +16,20 @@ function wav(ms = 300, hz = 440) {
 }
 
 export function apply(ctx) {
-  ctx.inject(["dshGo"], (ctx) => {
-    ctx.dshGo.on("read", (scope) => [
+  ctx.inject(["dshPocket"], (ctx) => {
+    ctx.dshPocket.on("read", (scope) => [
       { type: "audio", op: "play", instance: "reading", src: "media:speech", key: `m_${scope.messageId ?? "x"}` },
       { type: "voice", op: "start", instance: "reading" },
       { type: "overlay", op: "show", instance: "reading", id: "line" },
     ]);
-    ctx.dshGo.on("events", () => ({ copy: JSON.stringify(V) }));
-    ctx.dshGo.panel("captions", { view: { type: "text", text: "字幕" } });
-    ctx.dshGo.media("speech", (scope, { key }) => {
+    ctx.dshPocket.on("events", () => ({ copy: JSON.stringify(V) }));
+    ctx.dshPocket.panel("captions", { view: { type: "text", text: "字幕" } });
+    ctx.dshPocket.media("speech", (scope, { key }) => {
       V.media++;
       V.keys.push(key ?? null);
       return { body: wav(), contentType: "audio/wav" };
     });
-    ctx.dshGo.micro("caption", {
+    ctx.dshPocket.micro("caption", {
       data(scope, emit) {
         let i = 0;
         emit({ text: "第 0 句", progress: 0 });
@@ -37,6 +37,6 @@ export function apply(ctx) {
         return () => clearInterval(t);
       },
     });
-    ctx.dshGo.onCapability((scope, event) => { V.events.push(`${event.event}@${scope.sessionId ?? ""}`); });
+    ctx.dshPocket.onCapability((scope, event) => { V.events.push(`${event.event}@${scope.sessionId ?? ""}`); });
   });
 }

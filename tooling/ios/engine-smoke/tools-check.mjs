@@ -16,7 +16,7 @@ const { values } = parseArgs({ options: { simulator: { type: 'string' }, app: { 
 for (const key of ['simulator', 'app', 'work']) if (!values[key]) throw new Error(`--${key} required`);
 const work = resolve(values.work);
 mkdirSync(work, { recursive: true });
-const bundleId = 'io.github.ccch1mneyyy.dshgo';
+const bundleId = 'io.github.ccch1mneyyy.dshpocket';
 const clean = (text) => String(text).replace(/%/g, '%25').replace(/\r?\n/g, '%0A');
 const notice = (title, text) => console.log(`::notice title=${title}::${clean(text).slice(0, 3500)}`);
 const fail = (title, text) => console.log(`::error title=${title}::${clean(text).slice(0, 3500)}`);

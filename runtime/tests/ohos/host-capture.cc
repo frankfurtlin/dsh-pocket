@@ -95,7 +95,7 @@ dsh::HostOptions Options(const std::filesystem::path& base) {
   for (const char* relative : {"runtime/ohos/preload.mjs", "node_modules/@deepseek-ai/dsh/lib/bin.js",
        "runtime/ohos/process/index.mjs", "runtime/ohos/process/sandbox.mjs",
        "runtime/ohos/lifecycle/index.mjs", "runtime/ohos/phone/index.mjs",
-       "runtime/ohos/capabilities/index.mjs", "runtime/bridge/dsh-go-bridge/lib/index.js",
+       "runtime/ohos/capabilities/index.mjs", "runtime/bridge/dsh-pocket-bridge/lib/index.js",
        "runtime/ohos/process/child-process.mjs"}) {
     const auto path = std::filesystem::path(options.runtime_root) / relative;
     std::filesystem::create_directories(path.parent_path());

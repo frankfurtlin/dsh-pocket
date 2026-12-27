@@ -23,7 +23,7 @@ assert.equal(typeof WebAssembly, 'undefined');
   assert.equal(info.bindingSource, 'ohos-hap-libs');
   assert.ok(info.bindingPath.endsWith('/libdsh_require_builtin.so'));
   assert.equal(typeof api.requireBuiltin('internal/modules/esm/loader').getOrInitializeCascadedLoader, 'function');
-  const helper = requireAt('@dsh-go/ohos-native');
+  const helper = requireAt('@dsh-pocket/ohos-native');
   assert.throws(() => helper.load('internal-loader'), { code: 'ERR_OHOS_NATIVE_PRODUCT' });
   const { tryLockExclusive } = await import(requireAt.resolve('@deepseek-ai/node-addon-system/flock'));
   await fs.mkdir(workspace, { recursive: true });

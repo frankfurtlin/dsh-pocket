@@ -94,7 +94,7 @@ bool ProtectedEnv(const std::string& key) {
       key == "OPENSSL_CONF" || key == "OPENSSL_MODULES" ||
       key.compare(0, 5, "NODE_") == 0 || key.compare(0, 3, "UV_") == 0 ||
       key.compare(0, 3, "LD_") == 0 || key.compare(0, 5, "DYLD_") == 0 ||
-      key.compare(0, 7, "DSH_GO_") == 0 || key.compare(0, 5, "NARB_") == 0;
+      key.compare(0, 7, "DSH_POCKET_") == 0 || key.compare(0, 5, "NARB_") == 0;
 }
 
 class Environment {
@@ -300,7 +300,7 @@ void Host::Start(HostOptions options, StartNode start_node, StopNode stop_node) 
   File(options.runtime_root, "runtime/ohos/phone/index.mjs");
 #endif
   File(options.runtime_root, "runtime/ohos/capabilities/index.mjs");
-  File(options.runtime_root, "runtime/bridge/dsh-go-bridge/lib/index.js");
+  File(options.runtime_root, "runtime/bridge/dsh-pocket-bridge/lib/index.js");
   File(options.runtime_root, "runtime/ohos/process/child-process.mjs");
   std::lock_guard<std::mutex> lock(mutex_);
   Require(!state_.consumed, "ERR_OHOS_HOST_ALREADY_STARTED", "Restart the application before starting Node again");
@@ -354,7 +354,7 @@ void Host::Run(HostOptions options, StartNode start_node) {
         "{\"id\":\"ohos-phone\",\"name\":" + Json(File(options.runtime_root, "runtime/ohos/phone/index.mjs")) + "},"
 #endif
         "{\"id\":\"ohos-capabilities\",\"name\":" + Json(File(options.runtime_root, "runtime/ohos/capabilities/index.mjs")) + "},"
-        "{\"id\":\"dsh-go-bridge\",\"name\":" + Json(File(options.runtime_root, "runtime/bridge/dsh-go-bridge/lib/index.js")) + "}]}]\n");
+        "{\"id\":\"dsh-pocket-bridge\",\"name\":" + Json(File(options.runtime_root, "runtime/bridge/dsh-pocket-bridge/lib/index.js")) + "}]}]\n");
     int code;
     {
       Environment environment;
@@ -365,8 +365,8 @@ void Host::Run(HostOptions options, StartNode start_node) {
       environment.Set("TMPDIR", temporary);
       environment.Set("NODE_COMPILE_CACHE", cache);
       environment.Set("NARB_DISABLE_NATIVE_CACHE", "1");
-      environment.Set("DSH_GO_OHOS_NATIVE_LIBRARY_DIR", options.native_library_dir);
-      environment.Set("DSH_GO_OHOS_LINUX_DIRECTORY", options.linux_directory);
+      environment.Set("DSH_POCKET_OHOS_NATIVE_LIBRARY_DIR", options.native_library_dir);
+      environment.Set("DSH_POCKET_OHOS_LINUX_DIRECTORY", options.linux_directory);
       environment.Set("DSH_PERMISSION_MODE", mode);
       std::vector<std::string> argv{"dsh-node", "--jitless", "--import",
         File(options.runtime_root, "runtime/ohos/preload.mjs"),

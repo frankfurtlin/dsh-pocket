@@ -1,13 +1,13 @@
 # 插件平台：接缝、开放接口与稳定性承诺
 
-> 2026-11-05。回答三个问题：别人的插件怎么接进 dsh-go；想专门给 dsh-go 写插件的人拿到什么接口；原生界面开放到什么程度还能保持稳定。
+> 2026-11-05。回答三个问题：别人的插件怎么接进 DSH Pocket；想专门给 DSH Pocket 写插件的人拿到什么接口；原生界面开放到什么程度还能保持稳定。
 > 在 [plugin-seams.md](plugin-seams.md)（接缝规格）、[native-plugins.md](native-plugins.md)（原生路线）和 [plugin-ui-v3.md](plugin-ui-v3.md)（网页插件兼容与新位置）上继续，不另起一套。本文定方向和规则；协议细节仍以 [native-plugins-protocol.md](native-plugins-protocol.md) 为准。
 
 ## 0. 结论
 
 | 问题 | 决定 |
 |---|---|
-| 别人的插件怎么接进来 | 分三条路，成本从低到高：不改代码（命令、技能、设置表单、工具）→ 给工具加原生卡片 → 写 `dshGo` 清单。已有网页界面的插件继续走网页岛，同时可以逐项换成原生 |
+| 别人的插件怎么接进来 | 分三条路，成本从低到高：不改代码（命令、技能、设置表单、工具）→ 给工具加原生卡片 → 写 `dshPocket` 清单。已有网页界面的插件继续走网页岛，同时可以逐项换成原生 |
 | 给专门写插件的人什么 | 一份协议、一个 SDK（类型、校验、测试宿主、预览）、一组有明确预算的位置。逻辑跑在引擎里，App 只画声明好的组件 |
 | 开放到什么程度 | 能加的尽量加：位置和组件继续扩充。App 外观的骨架不交出去：不替换官方界面，不在 App 里运行插件代码，不让插件决定几何和动效 |
 | 怎么保证稳定 | 每个位置都有数量、字数、频率和时间上限；单项写错只丢那一项；连续违规自动降级；新位置靠协商，旧 App 不受影响。这些写成[对作者的承诺](../plugins/stability.md) |
@@ -18,8 +18,8 @@
 | 作者 | 现状 | 走哪条路 | 要做什么 |
 |---|---|---|---|
 | 已有 DSH 插件，没有界面 | 命令、技能、设置已经是原生 | 不改代码 | 什么都不用做；想要好看的结果，给工具加 `presentationMeta` |
-| 已有 DSH 网页插件 | 座位规划自动处理：原生适配器 → 网页岛 → 「在网页版打开」 | 先不改；想更好再逐项迁 | 在 `package.json` 加 `dshGo`，App 用原生界面，网页版继续用网页界面，互不影响 |
-| 专门给 dsh-go 写 | 从零开始 | `dshGo` 协议 | 用 `@dsh-go/plugin-kit`，照[从零到市场](../plugins/from-zero.md)走 |
+| 已有 DSH 网页插件 | 座位规划自动处理：原生适配器 → 网页岛 → 「在网页版打开」 | 先不改；想更好再逐项迁 | 在 `package.json` 加 `dshPocket`，App 用原生界面，网页版继续用网页界面，互不影响 |
+| 专门给 DSH Pocket 写 | 从零开始 | `dshPocket` 协议 | 用 `@dsh-pocket/plugin-kit`，照[从零到市场](../plugins/from-zero.md)走 |
 
 作者入口是[选一条路](../plugins/choose-path.md)，不用先读完协议。
 
@@ -77,7 +77,7 @@
 
 1. 桥接：`limits.js` 加上限，`manifest.js` 解析和渲染，需要时改 `routes.js`、`core.js`。
 2. SDK：`node scripts/sync-bridge.mjs` 同步解析器；更新 `schema/*.json`、`scripts/types/*.in`、`lib/check.js`、`lib/testing.js`，再跑 `gen-types`、`sync-skill`。
-3. 客户端：`dsh_go_api.dart` 解析；`DshGoSurfaces.all` 声明。
+3. 客户端：`dsh_pocket_api.dart` 解析；`DshPocketSurfaces.all` 声明。
 4. App：`native_model.dart`、`native_state.dart` 加 provider，再画界面；`native_plugin_section.dart` 的开关自动出现。
 5. 测试：桥接单测、SDK 测试、App 组件测试，涉及布局的加 golden。
 6. 文档：`docs/plugins/slots.md` 中英文，协议文档，`versions.md` 的兼容说明。

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""把 clawd-dev-life 主题渲染成 dsh-Go 宠物包的过渡层。
+"""把 clawd-dev-life 主题渲染成 dsh-pocket 宠物包的过渡层。
 
 - APNG -> 逐帧解码 -> 6x6 块降采样到 48x48 画布（1 逻辑单位 = 2 画布像素）
 - idle.svg / roam.svg / drag.svg -> 复算它们的 CSS 动画，渲染到 288x288 再同样降采样

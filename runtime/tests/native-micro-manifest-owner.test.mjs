@@ -6,9 +6,9 @@ import {createServer} from 'node:http';
 import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
-import {NativeCore} from '../bridge/dsh-go-bridge/lib/native/core.js';
-import {effectiveLimits} from '../bridge/dsh-go-bridge/lib/native/limits.js';
-import {createNativeRoutes} from '../bridge/dsh-go-bridge/lib/native/routes.js';
+import {NativeCore} from '../bridge/dsh-pocket-bridge/lib/native/core.js';
+import {effectiveLimits} from '../bridge/dsh-pocket-bridge/lib/native/limits.js';
+import {createNativeRoutes} from '../bridge/dsh-pocket-bridge/lib/native/routes.js';
 const prefixArg=process.env.DSH_TEST_PREFIX??process.env.DSH_PREFIX;
 const PKG='micro-manifest-test';
 
@@ -20,15 +20,15 @@ async function fixture(t){
  const dir=await mkdtemp(join(tmpdir(),'micro-manifest-owner-'));
  let ctx,core,routes,server,ws;
  const probe={starts:0,cleanups:0,emitters:[]};
- const manifest=(name,version)=>({name,version,type:'module',dshGo:{v:1,capabilities:['micro'],contributes:{micro:[{id:'caption'}]}}});
+ const manifest=(name,version)=>({name,version,type:'module',dshPocket:{v:1,capabilities:['micro'],contributes:{micro:[{id:'caption'}]}}});
  const write=async(which,version)=>writeFile(join(dir,which,'package.json'),JSON.stringify(manifest(which==='main'?PKG:'micro-unrelated-test',version)));
  const {mkdir}=await import('node:fs/promises');
  await mkdir(join(dir,'main'));await mkdir(join(dir,'other'));
  await write('main','1.0.0');await write('other','1.0.0');
  await writeFile(join(dir,'main','plugin.mjs'),`
 import {readFileSync} from 'node:fs';
-export const inject=['dshGo','probe'];
-export function apply(ctx){ctx.dshGo.micro('caption',{data(scope,emit){
+export const inject=['dshPocket','probe'];
+export function apply(ctx){ctx.dshPocket.micro('caption',{data(scope,emit){
  ctx.probe.starts++;ctx.probe.emitters.push(emit);
  emit({text:'manifest-'+JSON.parse(readFileSync(new URL('./package.json',import.meta.url),'utf8')).version});
  return()=>{ctx.probe.cleanups++};
@@ -41,11 +41,11 @@ export function apply(ctx){ctx.dshGo.micro('caption',{data(scope,emit){
  ]));
  let broadcast;const firstChanged=new Promise(r=>broadcast=r);
  t.after(async()=>{ws?.close();routes?.dispose();await ctx?.fiber.dispose();core?.dispose();server?.closeAllConnections();if(server)await new Promise(r=>server.close(r));await rm(dir,{recursive:true,force:true})});
- ctx=await boot('dsh',main,[],c=>{core=new NativeCore(c,effectiveLimits({}),'test');core.onChanged(broadcast);c.provide('dshGo',core.service);c.provide('probe',probe)});
+ ctx=await boot('dsh',main,[],c=>{core=new NativeCore(c,effectiveLimits({}),'test');core.onChanged(broadcast);c.provide('dshPocket',core.service);c.provide('probe',probe)});
  await ctx.loader.await();assert(ctx.loader.resolve('include:micro'));assert(ctx.loader.resolve('include:other'));
  routes=createNativeRoutes(core);server=createServer((req,res)=>{const u=new URL(req.url,'http://local');void routes.handle(req,res,u.pathname,u)});server.on('upgrade',(req,s,h)=>routes.upgrade(req,s,h));
  server.listen(0,'127.0.0.1');await once(server,'listening');
- ws=new WebSocket(`ws://127.0.0.1:${server.address().port}/dsh-go/v1/stream`);
+ ws=new WebSocket(`ws://127.0.0.1:${server.address().port}/dsh-pocket/v1/stream`);
  const messages=[],waiters=[];
  ws.addEventListener('message',e=>{const m=JSON.parse(e.data);messages.push(m);for(const w of [...waiters])if(w.p(m)){waiters.splice(waiters.indexOf(w),1);clearTimeout(w.timer);w.resolve(m)}});
  const next=p=>{const m=messages.find(p);if(m)return Promise.resolve(m);return new Promise((resolve,reject)=>{const w={p,resolve,timer:setTimeout(()=>reject(Error('WS response deadline')),3000)};waiters.push(w)})};

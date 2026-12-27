@@ -25,7 +25,7 @@ List<MenuGroup> nativeMessageMenuGroups(BuildContext context, AssistantChatItem 
   if (plugins.isEmpty) return const [];
   final messageId = ref.read(chatProvider(sessionId).notifier).replyMessageId(item);
   if (messageId == null) return const [];
-  final target = DshGoScope(sessionId: sessionId, messageId: messageId);
+  final target = DshPocketScope(sessionId: sessionId, messageId: messageId);
   return [
     for (final plugin in plugins)
       MenuGroup(

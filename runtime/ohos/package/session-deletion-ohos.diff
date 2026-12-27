@@ -35,12 +35,12 @@
      // Global identity lease closes the alternate-cwd create race; the original directory
      // lease also excludes older runtime writers. Neither inode is ever unlinked.
      async acquireWriter(id, dir, header) {
---- a/runtime/bridge/dsh-go-bridge/lib/session-deletion.js
-+++ b/runtime/bridge/dsh-go-bridge/lib/session-deletion.js
+--- a/runtime/bridge/dsh-pocket-bridge/lib/session-deletion.js
++++ b/runtime/bridge/dsh-pocket-bridge/lib/session-deletion.js
 @@ -43,6 +43,8 @@
-       await services.cache.dshGoForget(sessionId);
-       await services.query.dshGoForget(sessionId);
-       await services.workspace.dshGoForget(sessionId);
+       await services.cache.dshPocketForget(sessionId);
+       await services.query.dshPocketForget(sessionId);
+       await services.workspace.dshPocketForget(sessionId);
 +      const { cleanupSessionResources } = await import("@earendil-works/pi-ai");
 +      cleanupSessionResources(sessionId);
      },
@@ -54,7 +54,7 @@
 +        else {
 +          const services = await seam();
 +          const supported = services !== undefined && (process.platform !== "openharmony"
-+            || services.persistence.dshGoDeletion.supported === true);
++            || services.persistence.dshPocketDeletion.supported === true);
 +          send(res, 200, { supported, version: 1 });
 +        }
          return true;

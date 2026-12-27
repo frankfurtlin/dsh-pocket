@@ -29,7 +29,7 @@ import sys
 import tempfile
 
 #: 内置公钥（32 字节 raw base64），与 app/lib/update/manifest_signature.dart 一致。
-PUBLIC_KEY_B64 = 'mbPz2/mRA9Cc+MknoWQvpyFed1ZQdAzNN1TAbh+Txx8='
+PUBLIC_KEY_B64 = '3kW2VhI1im+QqCP3UCUDG45EeqOoQW9O79FrhjRwbtU='
 
 KEY_FILE = os.environ.get('POCKET_UPDATE_KEY', '/root/.secrets/pocket-update-key.pem')
 

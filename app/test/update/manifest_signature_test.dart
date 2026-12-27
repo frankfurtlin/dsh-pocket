@@ -24,7 +24,7 @@ const signedManifest = r'''
  "notes": "- 新增：清单签名（Ed25519）—— `update.json` 现在带 `signature` 字段，App 内置公钥，\n  清单被换掉/改过就验不过，不会再被指向别的包或旧版本\n- 新增：灰度发布 —— `update.json` 可以带 `rollout` 百分比，只有落在这一批的设备会自动\n  被提示；手动检查不受影响。`release.py --rollout 20` 就是 20% 灰度\n- 新增：App 回到前台时也会补检查一次（距上次成功超过 24 小时才查），不用再靠重启\n- 修复：1.1.5 的会话列表快照在装完后的第一次启动还没有内容，这次是第二次启动就能立刻看到",
  "publishedAt": "2026-11-26T09:00:00+08:00",
  "rollout": 20,
- "signature": "zw+lOCN4efaZpiklwx8aCtc97O+w8kkBApAz5ha8NKdxjumKAdizuuLtx3Jy/yIVO6BhezC8vW7PdX6h9Uf4CA=="
+ "signature": "TOB4+RGwOCneT/WWrEZbklfV1nbFmuShkd4xup54pN8i8DlAdOeRrNyOebkahlbGtcyNnpIE5dGhGcaqi0SUDg=="
 }
 ''';
 

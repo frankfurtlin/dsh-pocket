@@ -69,7 +69,7 @@ export class OhosManagedSkillStorage implements ManagedSkillStorage {
     const index = path.lastIndexOf('/');
     // A leading dot cannot occur in a request path component. This reserved
     // sibling therefore cannot collide with another supplied bundle file.
-    return path.substring(0, index + 1) + '.dsh-go-tmp-' + path.substring(index + 1);
+    return path.substring(0, index + 1) + '.dsh-pocket-tmp-' + path.substring(index + 1);
   }
 
   async permits(directory: string, paths: string[]): Promise<boolean> {

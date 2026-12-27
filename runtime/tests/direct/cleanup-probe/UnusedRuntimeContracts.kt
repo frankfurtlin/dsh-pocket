@@ -1,4 +1,4 @@
-package io.github.ccch1mneyyy.dsh_app.runtime
+package top.frankfurtlin.dshpocket.runtime
 
 import java.io.File
 

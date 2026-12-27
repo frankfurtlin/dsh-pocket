@@ -6,8 +6,8 @@ import { pathToFileURL } from 'node:url';
 import { fields } from './schema.js';
 import { canonicalUuid, recallError, validRecallSessionId } from './recall-schema.js';
 
-const RECORD = 'plugin:dsh-go/companion-recall';
-const FULL_PRESET = 'dsh-go-companion-full';
+const RECORD = 'plugin:dsh-pocket/companion-recall';
+const FULL_PRESET = 'dsh-pocket-companion-full';
 const CONFIG_RECORDS = new Set(['agent-preset/selected', 'model/selection',
   'permission/preset', 'approval/policy', 'sandbox/mode', 'plan/mode']);
 const unavailable = () => recallError(503, 'adapter-unavailable', 'Automatic recall is unavailable for this engine route');
@@ -28,11 +28,11 @@ async function loadEngine(ctx) {
     await Promise.all(names.map((name) => import(pathToFileURL(require.resolve(name)).href)));
   if (typeof session.Session !== 'function' || typeof session.appendPluginRecord !== 'function'
     || typeof scope.scopeOf !== 'function' || typeof scope.scopeChainOf !== 'function'
-    || llm.dshGoRecall?.version !== 1 || typeof llm.dshGoRecall.isDriver !== 'function'
+    || llm.dshPocketRecall?.version !== 1 || typeof llm.dshPocketRecall.isDriver !== 'function'
     || typeof deepseek.DeepSeekAdapter !== 'function' || typeof native.NativeToolExecutor !== 'function'
     || typeof pipeline.ToolExecutionPipeline !== 'function' || typeof permissions.AUTO_PRESET !== 'string'
-    || !cordis.symbols?.original || [title, compaction, fork].some((module) => module.dshGoRecallVersion !== 1)) throw unavailable();
-  return { ...session, ...scope, dshGoRecall: llm.dshGoRecall,
+    || !cordis.symbols?.original || [title, compaction, fork].some((module) => module.dshPocketRecallVersion !== 1)) throw unavailable();
+  return { ...session, ...scope, dshPocketRecall: llm.dshPocketRecall,
     DeepSeekAdapter: deepseek.DeepSeekAdapter, NativeToolExecutor: native.NativeToolExecutor,
     ToolExecutionPipeline: pipeline.ToolExecutionPipeline, AUTO_PRESET: permissions.AUTO_PRESET,
     original: cordis.symbols.original };
@@ -47,7 +47,7 @@ export async function createRecallEngineAdapter(ctx, { contexts } = {}) {
   let engine;
   const records = new WeakMap();
   const sessionOwners = new WeakMap();
-  const coordinator = () => ctx.get('dshGoCompanionRecall');
+  const coordinator = () => ctx.get('dshPocketCompanionRecall');
   const retire = (record, reason) => {
     if (!record) return;
     record.invalidated = true;
@@ -61,7 +61,7 @@ export async function createRecallEngineAdapter(ctx, { contexts } = {}) {
     marked = undefined;
     coordinator()?.retireAll('adapter-disposed');
     return projection?.dispose();
-  }, 'dsh-go-bridge: recall engine owner');
+  }, 'dsh-pocket-bridge: recall engine owner');
   engine = await loadEngine(ctx);
   if (closed) throw unavailable();
   const projectionRegistry = ctx.get('sessionProjections');
@@ -69,7 +69,7 @@ export async function createRecallEngineAdapter(ctx, { contexts } = {}) {
   const definition = {
     // v1 checkpoints treated C740 persona records as clean. Refold their full
     // history under this stricter policy; an old eligible:true is not evidence.
-    key: 'dshGoCompanionRecallClean', stateVersion: 2,
+    key: 'dshPocketCompanionRecallClean', stateVersion: 2,
     stateSchema: { parse(value) {
       if (!fields(value, ['v', 'sessionId', 'eligible']) || value.v !== 1
         || !validRecallSessionId(value.sessionId) || typeof value.eligible !== 'boolean') throw unavailable();
@@ -94,38 +94,38 @@ export async function createRecallEngineAdapter(ctx, { contexts } = {}) {
   ].map(([type, names]) => [type, Object.fromEntries(names.map((key) => [key, type.prototype[key]]))]));
   function exact(value, type) {
     const methods = originals.get(type);
-    return value != null && Object.getPrototypeOf(value) === type.prototype && value.dshGoRecallVersion === 1
+    return value != null && Object.getPrototypeOf(value) === type.prototype && value.dshPocketRecallVersion === 1
       && Object.entries(methods).every(([key, method]) => typeof method === 'function'
         && type.prototype[key] === method && value[key] === method);
   }
   const raw = (value) => value?.[engine.original] ?? value;
   function services(from = ctx) {
     return Object.fromEntries(['agentLoop', 'llm', 'systemPrompt', 'agents', 'sessions', 'agentPresets',
-      'tools', 'permissionPresets', 'sessionController', 'sessionProjections', 'dshGoCompanionRecall']
+      'tools', 'permissionPresets', 'sessionController', 'sessionProjections', 'dshPocketCompanionRecall']
       .map((name) => [name, from.get(name)]));
   }
   function baseCapability(from = ctx) {
     if (closed || !liveFiber(ctx.fiber) || !projection) return denied('adapter-unavailable');
     const service = services(from);
-    if (['agentLoop', 'llm', 'systemPrompt'].some((name) => service[name]?.dshGoRecallVersion !== 1
+    if (['agentLoop', 'llm', 'systemPrompt'].some((name) => service[name]?.dshPocketRecallVersion !== 1
       || !liveFiber(raw(service[name])?.ctx?.fiber))) return denied('engine-unpatched');
     if (typeof service.agents?.get !== 'function' || typeof service.sessions?.get !== 'function'
       || typeof service.agentPresets?.presetForSession !== 'function' || typeof service.agentPresets?.composedPreset !== 'function'
       || typeof service.tools?.selectExecutor !== 'function' || typeof service.llm?.registration !== 'function'
       || typeof service.permissionPresets?.current !== 'function' || typeof service.sessionController?.resolveAgent !== 'function'
-      || raw(service.dshGoCompanionRecall)?.registerContext !== contexts.registerContext
+      || raw(service.dshPocketCompanionRecall)?.registerContext !== contexts.registerContext
       || raw(service.sessionProjections) !== raw(projectionRegistry)) return denied('engine-unavailable');
     return { supported: true, reason: null, service };
   }
   function inspect(agent, scope, previous) {
-    if (!agent || scope !== agent || !engine.dshGoRecall.isDriver(agent)
-      || agent.dshGoDeleting || !liveFiber(agent.ctx?.fiber) || !liveFiber(agent.loopCtx?.fiber)) return denied('agent-unavailable');
+    if (!agent || scope !== agent || !engine.dshPocketRecall.isDriver(agent)
+      || agent.dshPocketDeleting || !liveFiber(agent.ctx?.fiber) || !liveFiber(agent.loopCtx?.fiber)) return denied('agent-unavailable');
     const base = baseCapability(agent.loopCtx);
     if (!base.supported) return base;
     const { service } = base;
     if (service.agents.get(agent.id) !== agent || service.sessions.get(agent.id) !== agent.session
       || !(agent.session instanceof engine.Session) || agent.session.id !== agent.id
-      || agent.session.dshGoRecallVersion !== 1 || engine.scopeOf(agent.ctx) !== agent) return denied('agent-changed');
+      || agent.session.dshPocketRecallVersion !== 1 || engine.scopeOf(agent.ctx) !== agent) return denied('agent-changed');
     if (service.agentPresets.presetForSession(agent.session) !== FULL_PRESET
       || service.agentPresets.composedPreset(agent.ctx) !== FULL_PRESET) return denied('wrong-preset');
     const chain = engine.scopeChainOf(agent);
@@ -167,7 +167,7 @@ export async function createRecallEngineAdapter(ctx, { contexts } = {}) {
       const { agent } = target;
       const state = projection.stateOf(agent.session);
       const history = agent.session.toolHistory();
-      return state.sessionId === agent.id && state.eligible && !agent.session.dshGoRecallHistory
+      return state.sessionId === agent.id && state.eligible && !agent.session.dshPocketRecallHistory
         && agent.status === 'idle' && agent.phase.kind === 'idle' && agent.session.inheritedEventCount === 0
         && agent.inbox.nextTurn.length === 0 && agent.inbox.nextStep.length === 0 && agent.inbox.claimed.length === 0
         && agent.session.requestHeader() === undefined && history.tools.length === 0 && history.updates.length === 0;
@@ -217,7 +217,7 @@ export async function createRecallEngineAdapter(ctx, { contexts } = {}) {
     },
     async stop({ agent, scope }) {
       const record = agent && records.get(agent);
-      if (!record || scope !== agent || !engine.dshGoRecall.isDriver(agent)) return;
+      if (!record || scope !== agent || !engine.dshPocketRecall.isDriver(agent)) return;
       record.invalidated = true;
       if (marked === record) marked = undefined;
       agent.cancel({ kind: 'user' }, { keepInbox: true });

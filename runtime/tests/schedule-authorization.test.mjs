@@ -10,7 +10,7 @@ const prefix = process.env.DSH_PREFIX;
 if (!prefix) throw Error('Set DSH_PREFIX to an isolated patched candidate, not a live Host');
 const modulePath = join(resolve(prefix), 'node_modules/@deepseek-ai/dsh-schedule/lib/index.js');
 const source = await readFile(modulePath, 'utf8');
-assert.match(source, /dshGoAuthorize\(task, actorSessionId, "create", signal\)/);
+assert.match(source, /dshPocketAuthorize\(task, actorSessionId, "create", signal\)/);
 const { ScheduleService, createAfterScheduleRecord } = await import(pathToFileURL(modulePath));
 const { apply: applyTools } = await import(pathToFileURL(join(resolve(prefix), 'node_modules/@deepseek-ai/dsh-tool-schedule/lib/index.js')));
 const approveLabel = '\u6388\u6743 / Authorize';
@@ -48,7 +48,7 @@ function fixture({ answer = granted, provider = true, resolveError = false, dele
       controls.push('resolve');
       return resolveError ? { error: Error('Synthetic missing session') } : { agent };
     } },
-    sessionPersistence: { stat: async () => ({ header: { delegationDepth: 0 } }), dshGoDeletion: {
+    sessionPersistence: { stat: async () => ({ header: { delegationDepth: 0 } }), dshPocketDeletion: {
       assertAdmit() {},
       async withMutation(work) { assert.equal(inMutation, false); inMutation = true; try { return await work(); } finally { inMutation = false; } },
     } },
@@ -57,7 +57,7 @@ function fixture({ answer = granted, provider = true, resolveError = false, dele
   const service = Object.create(ScheduleService.prototype);
   Object.defineProperty(service, 'ctx', { value: ctx });
   Object.assign(service, {
-    limits: { newSessionIntervalMs: 60000 }, chain: Promise.resolve(), stopping: false, dshGoAuthorizationAbort: new AbortController(),
+    limits: { newSessionIntervalMs: 60000 }, chain: Promise.resolve(), stopping: false, dshPocketAuthorizationAbort: new AbortController(),
     resolveWebAgent: async () => { if (resolveError) throw Object.assign(Error('Unavailable'), { code: 'schedule-authorization-required' }); return agent; },
     queueNotification: () => controls.push('notification'),
     getDomain: async () => ({ table(name) { assert.equal(name, 'tasks'); return table; } }),
@@ -212,7 +212,7 @@ for (const cancellation of ['caller', 'service']) test(`pending ${cancellation} 
   const creation = f.service.create(createRequest(), f.agent.id, caller.signal);
   await delay();
   if (cancellation === 'caller') caller.abort();
-  else { f.service.stopping = true; f.service.dshGoAuthorizationAbort.abort(); }
+  else { f.service.stopping = true; f.service.dshPocketAuthorizationAbort.abort(); }
   await assert.rejects(creation, required);
   f.approve();
   await delay();
@@ -265,7 +265,7 @@ test('service shutdown after authorization but before queued commit prevents mut
   assert.equal(f.requests.length, 1);
   assert.equal(f.requests[0].signal.aborted, true, 'human already answered');
   f.service.stopping = true;
-  f.service.dshGoAuthorizationAbort.abort();
+  f.service.dshPocketAuthorizationAbort.abort();
   release();
   await assert.rejects(creation);
   assert.equal(f.writes.length, 0);
@@ -292,7 +292,7 @@ for (const cancellation of ['caller', 'service', 'timeout']) test(`pending updat
   if (cancellation === 'caller') caller.abort();
   else if (cancellation === 'service') {
     f.service.stopping = true;
-    f.service.dshGoAuthorizationAbort.abort();
+    f.service.dshPocketAuthorizationAbort.abort();
   } else t.mock.timers.tick(120000);
   await assert.rejects(editing, required);
   f.approve();

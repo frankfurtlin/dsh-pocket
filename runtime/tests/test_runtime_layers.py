@@ -79,7 +79,7 @@ class LayerPackaging(unittest.TestCase):
             (self.pnpm / name).write_text('pnpm fixture')
         self.versions = dict(runtimeVersion='layer-fixture', abi='arm64-v8a', ubuntuVersion='24.04.5',
                              nodeVersion='24', dshVersion='test', pnpmVersion='11', prootVersion='5',
-                             tallocVersion='2', androidShmemVersion='0', dshGoBridge='fixture')
+                             tallocVersion='2', androidShmemVersion='0', dshPocketBridge='fixture')
         self.jni = self.root / 'jni.json'
         self.jni.write_text('{}')
 

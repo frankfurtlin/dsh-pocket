@@ -35,6 +35,12 @@ node packages/bridge-server/tools/smoke.mjs              # 桥服务冒烟（91 
 
 - **不手改生成物**：`app/build/`、`.dart_tool/`、`app/lib/l10n/gen/*`。界面文案改
   `app/lib/l10n/parts/*.arb`（中英同步）后重新生成，不要直接编辑 gen 结果。
+- **产品标识统一 DSH Pocket**（2.0.0 起独立标识，2026-12-27）：产品名、包名、主机桥和分享格式统一用
+  DSH Pocket 命名：Android `applicationId`/namespace `top.frankfurtlin.dshpocket`，发布证书
+  `CN=DSH Pocket`（GitHub CI 为 `CN=DSH Pocket CI`），`dshpocket://` / `.dshpocket` /
+  `application/vnd.dshpocket+json`，主机桥 `/dsh-pocket/v1`、`dsh-pocket.*`、`dshPocket` 清单字段、
+  `dsh-pocket-bridge`、`$DSH_HOME/dsh-pocket/`。2.0.0 是全新安装，不保留旧包/旧协议/旧分享兼容。
+  许可证、NOTICE 与第三方声明里的上游版权/许可正文依法保留，不能删除或改名。详见 `docs/architecture.md`。
 - **只暂存明确路径**，不要 `git add .`。
 - **改功能必须全仓同步文档、规则和用户文案**（用户 2026-12-18 定的规矩）：每次改完功能，先
   在仓库里搜相关词，按 `README*.md`、`docs/`、`AGENTS.md`、`CHANGELOG.md`、`tools/pocket/README.md`、

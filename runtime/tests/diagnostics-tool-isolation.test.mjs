@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createFixture, requestSystemText } from './fixtures/companion-recall-engine.mjs';
 
-const source = await readFile(new URL('../../app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/PhoneGuest.kt', import.meta.url), 'utf8');
+const source = await readFile(new URL('../../app/android/app/src/main/kotlin/top/frankfurtlin/dshpocket/phone/PhoneGuest.kt', import.meta.url), 'utf8');
 function constant(name) {
   const marker = 'const val ' + name + ' = """';
   const start = source.indexOf(marker);
@@ -35,7 +35,7 @@ for (const rootExecutor of ['native', 'ptc']) test('automatic diagnostics exclud
   await f.ctx.plugin(await f.engine.load('dsh-mcp-client'), {
     serverName: 'phone', transport: 'stdio', command: process.execPath,
     args: [fileURLToPath(new URL('./fixtures/phone-caller-mcp.mjs', import.meta.url)), 'supported'],
-    dshGoPhoneCaller: true, failOnStartupError: true, reconnect: { enabled: false },
+    dshPocketPhoneCaller: true, failOnStartupError: true, reconnect: { enabled: false },
   });
   assert(f.ctx.tools.schemas().some(tool => tool.name === 'mcp__phone__screen'));
   await f.ctx.agentPresets.register({ ...row.config, plugins });

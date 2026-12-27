@@ -1,12 +1,12 @@
-# port-map：dsh-mobile 手机桥 → dsh-Go 移植方案
+# port-map：dsh-mobile 手机桥 → dsh-pocket 移植方案
 
 
 > 本文记录当时的合并方案与路径。**实现已经变化**：Android 包名已改为
-> `top.frankfurtlin.dshfusion`，仓库目录为 `/root/workspace/dsh-pocket`，
+> `top.frankfurtlin.dshpocket`，仓库目录为 `/root/workspace/dsh-pocket`，
 > 技能包为 `dsh-pocket-*`。阅读时以当前代码为准。
 
 > 读者：直接照此改代码的 agent。
-> 目标仓库 `/root/workspace/dsh-pocket`（dsh-Go fork），源仓库 `/root/workspace/dsh-mobile`。
+> 目标仓库 `/root/workspace/dsh-pocket`（dsh-pocket fork），源仓库 `/root/workspace/dsh-mobile`。
 > 上位文档：`docs/merge-architecture.md`（分工、拓扑、阶段 P0–P5）。本文只回答“具体改哪个文件、加哪几条 Manifest、写哪些方法”。
 > 结论以文中“**已核实**”标注者为据；标“**待复核**”的条目在 `app/` 源码完整 checkout 后必须再读一遍原文。
 
@@ -15,10 +15,10 @@
 ## 0. 结论摘要
 
 1. **搬 5 个纯 Java 类 + 1 个服务**：`Endpoint`、`CredentialStore`(改名 TokenStore)、`Files`、`FileBrowser`、`Inbox`、`BridgeService`。它们只依赖 `android.*` + `org.json` + `okhttp3`，与 Capacitor 无关（已核实逐 import）。
-2. **只加一个依赖**：`com.squareup.okhttp3:okhttp:4.12.0`。dsh-Go 现在没有 OkHttp（已核实 `app/android/app/build.gradle.kts` 的 `dependencies {}`）。
-3. **一个 MethodChannel `dsh/bridge`**（+ `EventChannel dsh/bridge/events`），命名沿用 dsh-Go 现有 `dsh/phone` 约定（已核实 `PhonePlugin.kt:80-82`）。桥的连接、心跳、重连全部留在原生；Dart 只读状态和开关。
+2. **只加一个依赖**：`com.squareup.okhttp3:okhttp:4.12.0`。dsh-pocket 现在没有 OkHttp（已核实 `app/android/app/build.gradle.kts` 的 `dependencies {}`）。
+3. **一个 MethodChannel `dsh/bridge`**（+ `EventChannel dsh/bridge/events`），命名沿用 dsh-pocket 现有 `dsh/phone` 约定（已核实 `PhonePlugin.kt:80-82`）。桥的连接、心跳、重连全部留在原生；Dart 只读状态和开关。
 4. **v1 只宣告 16 个 op**（15 个非无障碍 + 只读的 `a11y.status`；再把 `shares` 搬上则 17 个）。`a11y.tree/screenshot/tap/swipe/global` 这 5 个动作 op 留到 P3。理由：bridge-server 按 hello 里的 `caps` 决定暴露哪些工具，不宣告就等于关闭，服务端零改动。
-5. **最有价值的一条警告**：dsh-Go 的 `network_security_config.xml` **只允许 127.0.0.1 / localhost 明文**（已核实），而 dsh-mobile 是 `usesCleartextTraffic="true"`。用 `http://192.168.x.x:3081` 这类局域网地址配桥一定连不上，且报错是 `WebSocket 握手失败`，看不出根因。见 §7.1。
+5. **最有价值的一条警告**：dsh-pocket 的 `network_security_config.xml` **只允许 127.0.0.1 / localhost 明文**（已核实），而 dsh-mobile 是 `usesCleartextTraffic="true"`。用 `http://192.168.x.x:3081` 这类局域网地址配桥一定连不上，且报错是 `WebSocket 握手失败`，看不出根因。见 §7.1。
 
 工程量：接到能用的“桥 + 设置页”约 **1200–1500 行**（其中 900 行是原样搬过去的），无障碍另算 **300–800 行**取决于选哪条路线（§6）。
 
@@ -28,17 +28,17 @@
 
 ### 1.1 为什么值得搬
 
-dsh-Go 已经有一套**本机**手机能力：Linux rootfs 里的 agent 通过 abstract unix socket / loopback TCP 连 `phone/PhoneBridge.kt`，由 `phone/McpServer.kt` 提供 `mcp__phone__*` 工具（已核实两个文件）。这条链路的模型是“agent 跑在手机上，操控这台手机”。
+dsh-pocket 已经有一套**本机**手机能力：Linux rootfs 里的 agent 通过 abstract unix socket / loopback TCP 连 `phone/PhoneBridge.kt`，由 `phone/McpServer.kt` 提供 `mcp__phone__*` 工具（已核实两个文件）。这条链路的模型是“agent 跑在手机上，操控这台手机”。
 
 dsh-mobile 的 `BridgeService` 是**反方向**：手机主动连到 `wss://<公网 origin>/bridge/ws`，由服务器上的 bridge-server 把它当成一台远端设备，向服务器上的 agent 暴露 `phone_*` 工具。两套东西不重复，合并后的 App 两条链路可以同时存在：
 
 ```
-                 ┌──────────── 手机 (io.github.ccch1mneyyy.dsh_app) ────────────┐
- 服务器 dsh web ──SSH mux──> Flutter UI   (dsh-Go 原有)
+                 ┌──────────── 手机 (top.frankfurtlin.dshpocket) ────────────┐
+ 服务器 dsh web ──SSH mux──> Flutter UI   (dsh-pocket 原有)
                  │                                                              │
  服务器 bridge-server <──wss /bridge/ws── BridgeService ──> Files/FileBrowser/A11y │ ← 本次移植
                  │                                                              │
- rootfs 内 agent <──abstract socket── PhoneBridge/McpServer ──> phone/a11y/*      │ (dsh-Go 原有)
+ rootfs 内 agent <──abstract socket── PhoneBridge/McpServer ──> phone/a11y/*      │ (dsh-pocket 原有)
                  └──────────────────────────────────────────────────────────────┘
 ```
 
@@ -46,22 +46,22 @@ dsh-mobile 的 `BridgeService` 是**反方向**：手机主动连到 `wss://<公
 
 | 源文件 | 行数 | 不搬的理由 |
 |---|---|---|
-| `MainActivity.java` | 1119 | Capacitor WebView 壳；dsh-Go 是 `FlutterActivity`。只借它的 `startBridge()/seedCookie()/webToken()` 三个方法的**语义**（§5.1、§4.2） |
+| `MainActivity.java` | 1119 | Capacitor WebView 壳；dsh-pocket 是 `FlutterActivity`。只借它的 `startBridge()/seedCookie()/webToken()` 三个方法的**语义**（§5.1、§4.2） |
 | `SetupActivity.java` | 346 | 手填 endpoint 的备用 UI；功能被 Flutter 设置页替代 |
-| `ShareTargetActivity.java` | 82 | dsh-Go 已有 `share/ShareActivity.kt` + `SharePlugin.kt`（已核实 Manifest 里同一职责的 SEND/SEND_MULTIPLE 入口），再注册一个会出两个分享目标 |
+| `ShareTargetActivity.java` | 82 | dsh-pocket 已有 `share/ShareActivity.kt` + `SharePlugin.kt`（已核实 Manifest 里同一职责的 SEND/SEND_MULTIPLE 入口），再注册一个会出两个分享目标 |
 | `mobile-ux` 插件 | — | 窄屏 Web UI 适配，原生 UI 不需要 |
 | bridge-server | — | 保持独立进程、独立 systemd unit，本次不动 |
 
-`Inbox.java` 只在 `shares`（分享收件箱）这个 op 里用；dsh-Go 有自己的分享入库路径，**v1 可以不搬**，把 `shares` 从 CAPS 里去掉（见 §2.3 的可选行）。
+`Inbox.java` 只在 `shares`（分享收件箱）这个 op 里用；dsh-pocket 有自己的分享入库路径，**v1 可以不搬**，把 `shares` 从 CAPS 里去掉（见 §2.3 的可选行）。
 
 ---
 
 ## 2. 文件级映射
 
 源目录（下称 `$SRC`）= `/root/workspace/dsh-mobile/packages/mobile-shell/android/app/src/main/java/top/frankfurtlin/dshmobile/`
-目标目录（下称 `$DST`）= `/root/workspace/dsh-pocket/app/android/app/src/main/java/io/github/ccch1mneyyy/dsh_app/bridge/`
+目标目录（下称 `$DST`）= `/root/workspace/dsh-pocket/app/android/app/src/main/java/top/frankfurtlin/dshpocket/bridge/`
 
-> 包名保持 `io.github.ccch1mneyyy.dsh_app`（merge-architecture §3.5 已决定），只加子包 `.bridge`。
+> 包名保持 `top.frankfurtlin.dshpocket`（merge-architecture §3.5 已决定），只加子包 `.bridge`。
 > **注意**：Kotlin 源在 `src/main/kotlin/`，Java 源放 `src/main/java/`，AGP + kotlin-android 会自动一起编译，**不需要**往 `build.gradle.kts` 里加 `java.srcDirs`。`src/main/java` 目录当前不存在，新建即可。
 
 ### 2.1 原样搬（改动只有 `package` 行和几处引用）
@@ -71,7 +71,7 @@ dsh-mobile 的 `BridgeService` 是**反方向**：手机主动连到 `wss://<公
 | `Endpoint.java` | `bridge/Endpoint.java` | 139 | 只改 `package`。纯 JDK（`java.net.URI`），有 `EndpointTest` 可一起搬成 JVM 单测 |
 | `CredentialStore.java` | `bridge/TokenStore.java` | 175 | 类名改 `TokenStore`；prefs 名 `dsh_mobile_creds` → `dsh_bridge_creds`；Keystore 别名 `dsh_mobile_gateway_token` → `dsh_bridge_gateway_token`。`seal/open` 两个静态方法保留（JVM 可测，且 `AndroidKeyStore` 不允许调用方给 IV，见源码注释） |
 | `Files.java` | `bridge/Files.java` | 140 | 只改 `package`。MediaStore 落盘 + `IS_PENDING`，不弹系统框，正好满足无人值守 |
-| `FileBrowser.java` | `bridge/FileBrowser.java` | 677 | 只改 `package`。仅依赖 `android.*`（`DocumentsContract`/`MediaStore`），无第三方。**待复核**：是否要保留 SAF `tree` 这一扇门（dsh-Go 已有 `MANAGE_EXTERNAL_STORAGE` 的“访问手机文件”模式，两套文件视图并存会让人困惑） |
+| `FileBrowser.java` | `bridge/FileBrowser.java` | 677 | 只改 `package`。仅依赖 `android.*`（`DocumentsContract`/`MediaStore`），无第三方。**待复核**：是否要保留 SAF `tree` 这一扇门（dsh-pocket 已有 `MANAGE_EXTERNAL_STORAGE` 的“访问手机文件”模式，两套文件视图并存会让人困惑） |
 | `Inbox.java` | `bridge/Inbox.java` | 165 | 可选（仅 `shares` 用）。要搬则只改 `package` |
 | `res/xml/a11y_service.xml` | `res/xml/bridge_accessibility_service.xml` | 30 | 见 §2.2 最后一节 |
 
@@ -81,13 +81,13 @@ dsh-mobile 的 `BridgeService` 是**反方向**：手机主动连到 `wss://<公
 
 保留全部协议逻辑（hello/call/res、`BACKOFF_MS={2,4,8,15,30,60}s`、`pingInterval(20s)` + `readTimeout(0)`、两个通知渠道 `dsh_bridge_status`/`dsh_agent_messages`、`STATUS_NOTIFICATION_ID=71`、`FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE` 与“系统拒绝前台服务时降级并写状态”的 try/catch）。改动清单：
 
-1. `package` → `io.github.ccch1mneyyy.dsh_app.bridge`。
-2. `import top.frankfurtlin.dshmobile.R` → `import io.github.ccch1mneyyy.dsh_app.R`（同模块，`R.drawable.ic_stat_dsh` **已存在**于 dsh-Go 的 `res/drawable/ic_stat_dsh.xml`，无需拷贝图标）。
+1. `package` → `top.frankfurtlin.dshpocket.bridge`。
+2. `import top.frankfurtlin.dshmobile.R` → `import top.frankfurtlin.dshpocket.R`（同模块，`R.drawable.ic_stat_dsh` **已存在**于 dsh-pocket 的 `res/drawable/ic_stat_dsh.xml`，无需拷贝图标）。
 3. `Settings.getEndpoint()` / `Settings.a11yEnabled()` → `BridgeConfig.get(this)`（§2.2(b)）。
 4. `CredentialStore(this).load(endpoint.host)` → `TokenStore(this).load(endpoint.host)`。
 5. 静态字段 `public static volatile String status` 不再对外（旧的 `DshMobile.bridgeStatus()` 桥接口随 Web 壳一起消失），改成 `BridgeState.status`（`@Volatile var`），并在 `updateStatus()` 里额外 `BridgeState.emit(text)` 推给 EventChannel。
-6. `FileProvider.getUriForFile(ctx, ctx.getPackageName() + ".fileprovider", f)` → **`.files`**（dsh-Go 的 authority 是 `${applicationId}.files`，见 Manifest）。其 `<external-path name="storage" path="."/>` 已覆盖 `Downloads/DSH`，复用即可，不要再注册第二个 provider。
-7. `startForeground(...)` 保持原样即可：dsh-Go `targetSdk = 28`（已核实），Android 14 的 FGS 类型强校验只在 `targetSdk>=34` 时生效；`FOREGROUND_SERVICE_CONNECTED_DEVICE` 在旧系统上是未知权限，被忽略，加上无害。
+6. `FileProvider.getUriForFile(ctx, ctx.getPackageName() + ".fileprovider", f)` → **`.files`**（dsh-pocket 的 authority 是 `${applicationId}.files`，见 Manifest）。其 `<external-path name="storage" path="."/>` 已覆盖 `Downloads/DSH`，复用即可，不要再注册第二个 provider。
+7. `startForeground(...)` 保持原样即可：dsh-pocket `targetSdk = 28`（已核实），Android 14 的 FGS 类型强校验只在 `targetSdk>=34` 时生效；`FOREGROUND_SERVICE_CONNECTED_DEVICE` 在旧系统上是未知权限，被忽略，加上无害。
 8. **保留中文状态串原文**（`未配置服务器` / `未登录，桥未连接` / `已连接手机桥` / `连接失败，稍后重试 (code)` / `连接已断开，重连中` / `前台服务被系统拒绝（…）`）——它们是排查时唯一的证据来源，也是 DSH Mobile 文档与截图里出现的字样。
 9. `CAPS` 数组按 §2.3 调整。
 
@@ -121,7 +121,7 @@ bridge-server 的 `phones.js` 有 `KNOWN_OPS` 白名单（22 项），但**工�
 | `info` | ✔ | BridgeConfig | `{id,model,caps}` |
 | `shares` | 可选 | Inbox | 不搬就从 CAPS 去掉 |
 | `clipboard.get` / `clipboard.set` | ✔ | — | `ClipData.newPlainText("DSH", text)`，`set` 要回主线程 |
-| `notify` | ✔ | — | 独立渠道 `dsh_agent_messages`，**待复核** dsh-Go `notify/NotificationGate.kt` 会不会丢弃非自己渠道的通知 |
+| `notify` | ✔ | — | 独立渠道 `dsh_agent_messages`，**待复核** dsh-pocket `notify/NotificationGate.kt` 会不会丢弃非自己渠道的通知 |
 | `open` | ✔ | — | `ACTION_VIEW` + `FLAG_ACTIVITY_NEW_TASK` |
 | `files.save` | ✔ | Files | `data`/`url`/`path` 三选一；`url` 下载要带 `Cookie: dsh_gateway_token=` |
 | `files.open` | ✔ | Files + FileProvider | authority 改 `.files` |
@@ -201,15 +201,15 @@ JVM 单测已经满足：`testImplementation("org.json:json:20240303")` 与 `tes
 
 **FileProvider**：**不加**新 provider。现有的是 `androidx.core.content.FileProvider` + `authorities="${applicationId}.files"` + `@xml/dsh_file_paths`（已核实），其 `<external-path name="storage" path="."/>` 能覆盖 `Downloads/DSH`、`Pictures/DSH` 等所有 `Files.save` 落盘位置。`BridgeService.files.open` 里把 authority 从 `.fileprovider` 改成 `.files` 即可。
 
-**深链**（可选，接 `dshmobile://pair?v=1&e=...` 二维码）：在现有 `.links.LinkTrampolineActivity` 的第一个 `<intent-filter>` 里追加一条 `<data android:scheme="dshmobile" android:host="pair" />`，然后在 `app/lib/.../links/LinksPlugin.kt` 里把它交给桥的设置页（**待复核** `LinksPlugin.kt` 的分支写法）。dsh-Go 自己的 `dshgo://` 不受影响。
+**深链**（可选，接 `dshmobile://pair?v=1&e=...` 二维码）：在现有 `.links.LinkTrampolineActivity` 的第一个 `<intent-filter>` 里追加一条 `<data android:scheme="dshmobile" android:host="pair" />`，然后在 `app/lib/.../links/LinksPlugin.kt` 里把它交给桥的设置页（**待复核** `LinksPlugin.kt` 的分支写法）。dsh-pocket 自己的 `dshpocket://` 不受影响。
 
 ### 3.3 资源
 
 | 文件 | 动作 |
 |---|---|
 | `res/drawable/ic_stat_dsh.xml` | **已存在**，直接复用（状态通知的小图标） |
-| `res/values/bridge_strings.xml` | 新增：`bridge_label`(“DSH 手机桥”)、`bridge_a11y_label`(“DSH Go · 远程手机桥”)、`bridge_a11y_desc`、`bridge_a11y_summary`、`bridge_no_endpoint`、`bridge_no_credential`、`bridge_start_failed`、`bridge_store_error`。dsh-Go 把字符串按功能拆文件（`phone_a11y_strings.xml` 等），沿用这个习惯 |
-| `res/values-zh/bridge_strings.xml` | 同上中文（dsh-Go 有 `values-zh`） |
+| `res/values/bridge_strings.xml` | 新增：`bridge_label`(“DSH 手机桥”)、`bridge_a11y_label`(“DSH Pocket · 远程手机桥”)、`bridge_a11y_desc`、`bridge_a11y_summary`、`bridge_no_endpoint`、`bridge_no_credential`、`bridge_start_failed`、`bridge_store_error`。dsh-pocket 把字符串按功能拆文件（`phone_a11y_strings.xml` 等），沿用这个习惯 |
+| `res/values-zh/bridge_strings.xml` | 同上中文（dsh-pocket 有 `values-zh`） |
 | `res/xml/bridge_accessibility_service.xml` | 新增，复制 `a11y_service.xml`（`canPerformGestures` / `canRetrieveWindowContent` / `canTakeScreenshot` 全 true，`flags` 含 `flagRetrieveInteractiveWindows\|flagReportViewIds`，`notificationTimeout=100`） |
 
 > 注意：`BridgeService` 的 `a11y.status` 分支要引用 `BridgeA11yService.ready()`，所以**服务类、服务条目、xml 在 S3 一起加**（三件事同一次提交），否则编译不过。加了不等于启用：CAPS 不宣告 5 个动作 op，用户不打开无障碍开关时 `a11y.status` 返回 `{service:false,allowed:false}`，其余 op 完全不受影响。
@@ -225,7 +225,7 @@ JVM 单测已经满足：`testImplementation("org.json:json:20240303")` 与 `tes
 | endpoint / allow_insecure / device_id / a11y_enabled | `SharedPreferences("dsh_bridge")`，见 `BridgeConfig.kt` | 非机密 |
 | **token**（`dsh_gateway_token` 的值） | `TokenStore`：`SharedPreferences("dsh_bridge_creds")` + **AndroidKeyStore 里 AES-256-GCM 加密**，键 `token`/`host`/`saved_at` | 原 `CredentialStore` 照搬。`load(host)` 必须校验 `savedHost` 与当前 endpoint 的 host 一致才返回——这条是防止“换服务器带旧令牌”的核心，别删 |
 
-token 的本质是 dsh-passwords 网关签发的 HttpOnly cookie，是 **bearer 凭证**：不要写日志、不要放进 `hello`/`info`、不要进备份（`android:allowBackup="false"` 已由 dsh-Go 设好）。
+token 的本质是 dsh-passwords 网关签发的 HttpOnly cookie，是 **bearer 凭证**：不要写日志、不要放进 `hello`/`info`、不要进备份（`android:allowBackup="false"` 已由 dsh-pocket 设好）。
 
 ### 4.2 用户怎么填（三条路，按推荐顺序）
 
@@ -233,7 +233,7 @@ token 的本质是 dsh-passwords 网关签发的 HttpOnly cookie，是 **bearer 
 
 **路线 A（推荐）：App 内 WebView 登录一次，自动取 cookie**
 
-dsh-Go 已有 web island（`islands/IslandsPlugin.kt`、`androidx.webkit:webkit`）。流程：
+dsh-pocket 已有 web island（`islands/IslandsPlugin.kt`、`androidx.webkit:webkit`）。流程：
 
 1. 设置页里输/扫 origin（`https://dsh.example.com`）；
 2. 点「登录并连接」→ 打开 island 指向 `<origin>/gateway/login?next=/`；
@@ -249,7 +249,7 @@ dsh-Go 已有 web island（`islands/IslandsPlugin.kt`、`androidx.webkit:webkit`
 
 **路线 C（可选）：扫配对二维码**
 
-服务器侧 `plugins/mobile-ux` 的 `GET /pwa/pair` 会渲染 `dshmobile://pair?v=1&e=<percent-encoded origin>[&i=1]`（ADR-0008）。dsh-Go 的 `app/lib/ui/remote/pairing_page.dart` 已用 `mobile_scanner`（Manifest 注释已核实）。接法：把 `PairLink.java`（143 行，纯 JDK + JVM 单测）一起搬进 `bridge/`，扫码 → `PairLink.parseScan(raw)` → 若是裸 URL 也接受 → 写 `BridgeConfig.setEndpoint` → 走路线 A。`i=1`（明文 http）**必须**仍然受 `allow_insecure` 开关约束，深链不能单独放宽 TLS 策略。
+服务器侧 `plugins/mobile-ux` 的 `GET /pwa/pair` 会渲染 `dshmobile://pair?v=1&e=<percent-encoded origin>[&i=1]`（ADR-0008）。dsh-pocket 的 `app/lib/ui/remote/pairing_page.dart` 已用 `mobile_scanner`（Manifest 注释已核实）。接法：把 `PairLink.java`（143 行，纯 JDK + JVM 单测）一起搬进 `bridge/`，扫码 → `PairLink.parseScan(raw)` → 若是裸 URL 也接受 → 写 `BridgeConfig.setEndpoint` → 走路线 A。`i=1`（明文 http）**必须**仍然受 `allow_insecure` 开关约束，深链不能单独放宽 TLS 策略。
 
 三条路的共同点：**先写 endpoint，再拿 token；换 origin 一定先 `TokenStore.clear()`**（token 按 host 存，绝不跟着链接走）。
 
@@ -257,7 +257,7 @@ dsh-Go 已有 web island（`islands/IslandsPlugin.kt`、`androidx.webkit:webkit`
 
 - 新页面 `app/lib/ui/phone/remote_bridge_page.dart`（Dart），入口加在 `app/lib/ui/phone/phone_control_screen.dart` 的“手机操控”里一条「远程手机桥」。
 - 页面内容：origin 输入 + 「登录并连接」（路线 A）/「粘贴令牌」（路线 B）/ 扫码。状态区显示 `BridgeState.status` 原文（未配置服务器 / 未登录，桥未连接 / 已连接手机桥 / 连接失败，稍后重试 (code)）+ 开关 + 「打开无障碍设置」（§6）。
-- 不新建设置页体系，避免和 dsh-Go 现有设置导航打架（**待复核** `app/lib/ui/settings*` 的实际结构）。
+- 不新建设置页体系，避免和 dsh-pocket 现有设置导航打架（**待复核** `app/lib/ui/settings*` 的实际结构）。
 
 ---
 
@@ -304,14 +304,14 @@ class BridgePlugin : FlutterPlugin, MethodChannel.MethodCallHandler, EventChanne
 | `app/lib/state/bridge_state.dart` | 一个 `ChangeNotifier`/riverpod provider：`configured` / `hasToken` / `connected` / `statusText` / `lastError`，监听 events |
 | `app/lib/ui/phone/remote_bridge_page.dart` | §4.3 |
 
-**要不要 MethodChannel**：要。理由是“状态可见 + 可开关”这两件事 Dart 必须知道（dsh-mobile 是通过 WebView 里的 `DshMobile.bridgeStatus()` 拿到的，Flutter 里没有等价物）。但**不要**把 WebSocket、重连、心跳搬到 Dart——`FlutterEngine` 与 Activity 生命周期解耦（dsh-Go 用 `FlutterEngineCache` 单引擎、`shouldDestroyEngineWithHost()=false`，已核实），原生服务更抗后台。
+**要不要 MethodChannel**：要。理由是“状态可见 + 可开关”这两件事 Dart 必须知道（dsh-mobile 是通过 WebView 里的 `DshMobile.bridgeStatus()` 拿到的，Flutter 里没有等价物）。但**不要**把 WebSocket、重连、心跳搬到 Dart——`FlutterEngine` 与 Activity 生命周期解耦（dsh-pocket 用 `FlutterEngineCache` 单引擎、`shouldDestroyEngineWithHost()=false`，已核实），原生服务更抗后台。
 
 ### 5.3 注册
 
-`app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/MainActivity.kt` 的 `provideFlutterEngine()` 里，和现有 20 多个 plugin 一起：
+`app/android/app/src/main/kotlin/top/frankfurtlin/dshpocket/MainActivity.kt` 的 `provideFlutterEngine()` 里，和现有 20 多个 plugin 一起：
 
 ```kotlin
-engine.plugins.add(io.github.ccch1mneyyy.dsh_app.bridge.BridgePlugin())
+engine.plugins.add(top.frankfurtlin.dshpocket.bridge.BridgePlugin())
 ```
 
 （位置：`engine.plugins.add(PhonePlugin())` 附近，已核实该函数的写法。）
@@ -322,32 +322,32 @@ engine.plugins.add(io.github.ccch1mneyyy.dsh_app.bridge.BridgePlugin())
 
 ### 6.1 系统层面（必须用户手动开）
 
-无障碍服务不能代码打开，只能：`Settings.ACTION_ACCESSIBILITY_SETTINGS` 跳转 + 文案教用户选哪一个。**直接复用 dsh-Go 现成能力**：
+无障碍服务不能代码打开，只能：`Settings.ACTION_ACCESSIBILITY_SETTINGS` 跳转 + 文案教用户选哪一个。**直接复用 dsh-pocket 现成能力**：
 
 - `PhonePlugin` 已有 `"openAccessibilitySettings"` 方法（`app/android/.../phone/PhonePlugin.kt:288`，内部 `startActivity(control.accessibilitySettingsIntent())`），Dart 侧 `phone_channel.dart` 已封装成 `openAccessibilitySettings()`。桥的设置页直接调它，**不要**再写一个 Intent。
-- Android 13+ 侧载 APK 会命中「受限设置」（Restricted Settings），无障碍开关被灰掉。dsh-Go 有 `phone/RestrictedSettings.kt` + `app/lib/ui/phone/restricted_settings_guide.dart`，桥的引导页复用这个组件。
-- 文案里要写服务名：v1 只有 `DSH Go · 手机操控`（现有 `PhoneA11yService`）；P3 后会多一个 `DSH Go · 远程手机桥`。**两个都必须开**，这点要写在页面上，否则用户开了一个、另一个不工作。
+- Android 13+ 侧载 APK 会命中「受限设置」（Restricted Settings），无障碍开关被灰掉。dsh-pocket 有 `phone/RestrictedSettings.kt` + `app/lib/ui/phone/restricted_settings_guide.dart`，桥的引导页复用这个组件。
+- 文案里要写服务名：v1 只有 `DSH Pocket · 手机操控`（现有 `PhoneA11yService`）；P3 后会多一个 `DSH Pocket · 远程手机桥`。**两个都必须开**，这点要写在页面上，否则用户开了一个、另一个不工作。
 
 ### 6.2 三条路线
 
 | 路线 | 做法 | 代价 | 何时选 |
 |---|---|---|---|
-| **A. 直搬第二个无障碍服务**（推荐先走） | `bridge/BridgeA11yService.java` = 原 `A11yService.java` 323 行 + 新 xml + 服务条目 | 用户在无障碍列表里看到两个 DSH Go 条目；两个服务都会收到窗口事件（Android 支持多服务并存，不报错） | P3 要最快跑通 `a11y.tree/screenshot/tap` 时 |
-| **B. 适配到 dsh-Go 现有 a11y**（最终形态） | 在 `bridge/` 里写一个薄适配器，调 `phone/a11y/` 的既有实现：树 → `UiTree`/`TreeCapture`、截图 → `ScreenShooter`、点滑 → `CoordinateDispatch`/`Actuator`、返回/主页 → `SystemActions` | 省掉一个无障碍服务，事件只收一份；但要读懂约 45 个 Kotlin 文件的 API，且 dsh-Go 的截图有 128KB/800px 预览上限（`phone_channel.dart` 的 `PhonePreviewFrame` 校验），bridge 侧默认预算是 600000 字节，需要另一条全尺寸出口 | P5 打磨，或发现双服务互相干扰时 |
+| **A. 直搬第二个无障碍服务**（推荐先走） | `bridge/BridgeA11yService.java` = 原 `A11yService.java` 323 行 + 新 xml + 服务条目 | 用户在无障碍列表里看到两个 DSH Pocket 条目；两个服务都会收到窗口事件（Android 支持多服务并存，不报错） | P3 要最快跑通 `a11y.tree/screenshot/tap` 时 |
+| **B. 适配到 dsh-pocket 现有 a11y**（最终形态） | 在 `bridge/` 里写一个薄适配器，调 `phone/a11y/` 的既有实现：树 → `UiTree`/`TreeCapture`、截图 → `ScreenShooter`、点滑 → `CoordinateDispatch`/`Actuator`、返回/主页 → `SystemActions` | 省掉一个无障碍服务，事件只收一份；但要读懂约 45 个 Kotlin 文件的 API，且 dsh-pocket 的截图有 128KB/800px 预览上限（`phone_channel.dart` 的 `PhonePreviewFrame` 校验），bridge 侧默认预算是 600000 字节，需要另一条全尺寸出口 | P5 打磨，或发现双服务互相干扰时 |
 | **C. v1 不做** | CAPS 里只留 `a11y.status` | 远端 agent 不能自动点屏幕，但文件/剪贴板/通知/打开 App 全部可用 | 想先把“桥”这条链路的运维风险跑干净 |
 
 推荐节奏：**P3 走 A，P5 评估 B**。A 的唯一硬要求是“改类名 + 改 xml + 改 Manifest”，业务代码零改动，风险最低；B 是重构，不该和首次联调混在一起。
 
 ### 6.3 双服务的两个坑
 
-1. **状态栏/悬浮窗归属**：dsh-Go 的 `PhoneA11yService` 会接管状态栏与确认浮层（`ControlOverlay`/`StatusOwnership`）。搬来的服务只做“读树 + 派发手势”，**不要**让它加浮层，否则两块 UI 抢同一区域。
-2. **屏幕关闭语义**：dsh-Go 在熄屏时 `stopAll("屏幕关闭了")`；搬来的服务没有这个逻辑，桥侧要自己决定：`a11y.*` 调用前检查 `PowerManager.isInteractive`，熄屏直接回 `{ok:false,error:"screen is off"}`，别让远端 agent 对着黑屏点。
+1. **状态栏/悬浮窗归属**：dsh-pocket 的 `PhoneA11yService` 会接管状态栏与确认浮层（`ControlOverlay`/`StatusOwnership`）。搬来的服务只做“读树 + 派发手势”，**不要**让它加浮层，否则两块 UI 抢同一区域。
+2. **屏幕关闭语义**：dsh-pocket 在熄屏时 `stopAll("屏幕关闭了")`；搬来的服务没有这个逻辑，桥侧要自己决定：`a11y.*` 调用前检查 `PowerManager.isInteractive`，熄屏直接回 `{ok:false,error:"screen is off"}`，别让远端 agent 对着黑屏点。
 
 ---
 
 ## 7. 风险与坑
 
-### 7.1 明文 HTTP 会被 dsh-Go 的网络配置拦掉（**最容易被忽略**）
+### 7.1 明文 HTTP 会被 dsh-pocket 的网络配置拦掉（**最容易被忽略**）
 
 `app/android/app/src/main/res/xml/network_security_config.xml`（已核实全文）只允许 `127.0.0.1` / `localhost` 明文，其余一律 HTTPS。dsh-mobile 是 `usesCleartextTraffic="true"`，能连 `http://192.168.1.10:3081`。
 
@@ -378,11 +378,11 @@ bridge-server `maxMessageBytes = 1048576`（已核实 config.js）。dsh-mobile 
 
 ### 7.4 其它
 
-- **双前台服务常驻通知**：dsh-Go 已有 `DshService`（本地内核，`specialUse`）+ 本桥（`connectedDevice`）。两个常驻通知会让用户以为是 bug。要么在设置里给“只在需要时开桥”的开关（默认关），要么把桥并入 `DshService` 的通知组（后者要改 dsh-Go 的通知策略，不建议 v1 做）。
-- **ROM 杀后台**：小米/OPPO 会杀前台服务之外的连接。dsh-Go 已有“无限制/自启动”引导体系（`phone_background_guide.dart`、`PrivilegedKeepJob`），桥的页面复用，不要另写一套。验收必须包含“锁屏 10 分钟后 `phones` 仍为 1”。
+- **双前台服务常驻通知**：dsh-pocket 已有 `DshService`（本地内核，`specialUse`）+ 本桥（`connectedDevice`）。两个常驻通知会让用户以为是 bug。要么在设置里给“只在需要时开桥”的开关（默认关），要么把桥并入 `DshService` 的通知组（后者要改 dsh-pocket 的通知策略，不建议 v1 做）。
+- **ROM 杀后台**：小米/OPPO 会杀前台服务之外的连接。dsh-pocket 已有“无限制/自启动”引导体系（`phone_background_guide.dart`、`PrivilegedKeepJob`），桥的页面复用，不要另写一套。验收必须包含“锁屏 10 分钟后 `phones` 仍为 1”。
 - **两个控制面同时驱动手机**：本机 rootfs 的 agent 和远端 agent 都可能点屏幕。v1 不做 a11y 时不存在此问题；P3 起要在 UI 上明说“远端操控时别同时让本机 agent 操作手机”。
 - **`org.json`**：Android 框架自带；JVM 单测靠 `testImplementation("org.json:json:20240303")`（已有）。别把 `org.json` 加进 `implementation`。
-- **`device_id` 与 rootfs 身份的区分**：bridge-server 里同一 `id` 重连会顶掉旧连接。`BridgeConfig.device_id` 是独立 UUID，不要复用 dsh-Go 已有的任何设备标识。
+- **`device_id` 与 rootfs 身份的区分**：bridge-server 里同一 `id` 重连会顶掉旧连接。`BridgeConfig.device_id` 是独立 UUID，不要复用 dsh-pocket 已有的任何设备标识。
 
 ---
 
@@ -392,10 +392,10 @@ bridge-server `maxMessageBytes = 1048576`（已核实 config.js）。dsh-mobile 
 
 ```sh
 cd /root/workspace/dsh-pocket/app/android
-./gradlew :app:testArm64DebugUnitTest --tests 'io.github.ccch1mneyyy.dsh_app.bridge.*'
+./gradlew :app:testArm64DebugUnitTest --tests 'top.frankfurtlin.dshpocket.bridge.*'
 ```
 
-应覆盖：`EndpointTest`（`javascript:` 拒绝、`[ipv6]:port`、`bridgeUrl()` 的 `http→ws`）、`TokenStore.seal/open`（往返 + 截断报错）、`PairLinkTest`（v=1、`i=1`、裸 origin）。这几个测试从 dsh-mobile 直接搬，**先让它们在 dsh-Go 里通过再动服务**。
+应覆盖：`EndpointTest`（`javascript:` 拒绝、`[ipv6]:port`、`bridgeUrl()` 的 `http→ws`）、`TokenStore.seal/open`（往返 + 截断报错）、`PairLinkTest`（v=1、`i=1`、裸 origin）。这几个测试从 dsh-mobile 直接搬，**先让它们在 dsh-pocket 里通过再动服务**。
 
 ### L2 服务端（桥没连上也能测）
 
@@ -415,7 +415,7 @@ journalctl -u dsh-mobile-bridge.service -n 50 --no-pager | grep -E 'phone connec
 adb install -r app-arm64-debug.apk
 adb logcat -c && adb logcat -s DshBridge:V
 # 设置页填 origin → 登录 → 点连接，然后：
-adb shell dumpsys activity services io.github.ccch1mneyyy.dsh_app | grep -A2 BridgeService
+adb shell dumpsys activity services top.frankfurtlin.dshpocket | grep -A2 BridgeService
 adb shell dumpsys notification --noredact | grep -i "DSH 手机桥"
 ```
 
@@ -476,7 +476,7 @@ P3 后追加：`a11y.tree`（前台是设置页时应 >10 个节点）→ `a11y.
 | 4 | ⚠ `links/LinksPlugin.kt` 的 intent → 分支写法 | 决定 `dshmobile://pair` 深链怎么接（§3.2 最后一条） |
 | 5 | ⚠ `app/lib/ui/settings*` 的实际导航结构 | 决定 `remote_bridge_page.dart` 的入口挂哪 |
 | 6 | ⚠ `phone/a11y/{UiTree,TreeCapture,ScreenShooter,CoordinateDispatch,Actuator,SystemActions}.kt` 的 public API | 决定路线 B（适配器）可行性；影响 S6 规模 |
-| 7 | ⚠ `dsh-Go` 是否已有设备标识（避免和 `BridgeConfig.device_id` 混淆） | 影响 §7.3 的 `replaced` 排查 |
+| 7 | ⚠ `dsh-pocket` 是否已有设备标识（避免和 `BridgeConfig.device_id` 混淆） | 影响 §7.3 的 `replaced` 排查 |
 | 8 | `app/android/app/proguard-rules.pro` 是否需要 OkHttp / `org.json` 的 keep 规则 | release 构建被混淆后 WebSocket 回调类名反射不到 |
 
 ## 附录 B：事实来源（可对照）
@@ -484,4 +484,4 @@ P3 后追加：`a11y.tree`（前台是设置页时应 >10 个节点）→ `a11y.
 - dsh-mobile 源：`/root/workspace/dsh-mobile/packages/mobile-shell/android/app/src/main/java/top/frankfurtlin/dshmobile/{BridgeService,A11yService,Endpoint,CredentialStore,Settings,Files,FileBrowser,Inbox,PairLink,MainActivity}.java`；`.../app/src/main/res/xml/a11y_service.xml`；`.../app/build.gradle`；`.../app/src/main/AndroidManifest.xml`
 - bridge-server：`/root/workspace/dsh-mobile/packages/bridge-server/src/{config,session,phones,http}.js`（`/healthz` 形状、1 MiB 上限、heartbeat 25s、`Origin` 校验、token 校验链）
 - ADR：`/root/workspace/dsh-mobile/docs/adr/0003-agent-phone-bridge.md`（为何独立 bridge + MCP）、`0008-pairing-deep-link.md`（为何不能扫码即登录）
-- dsh-Go：`app/android/app/build.gradle.kts`（targetSdk 28、无 okhttp、已有 org.json 测试依赖）、`app/android/app/src/main/AndroidManifest.xml`（FileProvider 权威 `.files`、`PhoneA11yService`、`DshService`）、`app/android/app/src/main/res/xml/{network_security_config,dsh_file_paths}.xml`、`app/android/app/src/main/kotlin/…/MainActivity.kt`（`provideFlutterEngine` 注册处）、`phone/PhonePlugin.kt`（`dsh/phone` 通道、`openAccessibilitySettings`）、`phone/McpServer.kt` + `phone/PhoneBridge.kt`（本机 MCP 通道，与本次移植互不影响）
+- dsh-pocket：`app/android/app/build.gradle.kts`（targetSdk 28、无 okhttp、已有 org.json 测试依赖）、`app/android/app/src/main/AndroidManifest.xml`（FileProvider 权威 `.files`、`PhoneA11yService`、`DshService`）、`app/android/app/src/main/res/xml/{network_security_config,dsh_file_paths}.xml`、`app/android/app/src/main/kotlin/…/MainActivity.kt`（`provideFlutterEngine` 注册处）、`phone/PhonePlugin.kt`（`dsh/phone` 通道、`openAccessibilitySettings`）、`phone/McpServer.kt` + `phone/PhoneBridge.kt`（本机 MCP 通道，与本次移植互不影响）

@@ -98,7 +98,7 @@ class MarketEntry {
 
   /// The official sidecar's word on the pinned version; null outside the
   /// official index (dshfind) or when the sidecar doesn't list it.
-  final DshGoListing? listing;
+  final DshPocketListing? listing;
 
   /// Lowercased name, titles, descriptions, keywords and author.
   final String haystack;
@@ -107,7 +107,7 @@ class MarketEntry {
 
   /// The official section it is listed under, if any.
   MarketSection? get section => switch (listing) {
-    DshGoListing(tier: MarketTier.official) => MarketSection.official,
+    DshPocketListing(tier: MarketTier.official) => MarketSection.official,
     final listing? when listing.isAdapted => MarketSection.adapted,
     _ => null,
   };
@@ -118,7 +118,7 @@ class MarketEntry {
   /// The sidecar's summary in [locale], else the index's description.
   String? summary([String locale = 'zh']) => listing?.summary?.resolve(locale) ?? plugin.displayDescription(locale);
 
-  static String _haystack(MarketPlugin p, DshGoListing? listing) => [
+  static String _haystack(MarketPlugin p, DshPocketListing? listing) => [
     p.name,
     ...?p.title?.all,
     ...?p.description?.all,
@@ -140,7 +140,7 @@ enum MarketSection { official, adapted }
 class MarketCatalog {
   /// [listings] (the official sidecar) apply to the version the index pins;
   /// one written for another version is ignored.
-  MarketCatalog(this.index, {Map<String, DshGoListing> listings = const {}})
+  MarketCatalog(this.index, {Map<String, DshPocketListing> listings = const {}})
     : entries = [
         for (final plugin in index.plugins)
           MarketEntry(
@@ -255,7 +255,7 @@ Future<MarketCatalog> _officialCatalog(String index, MarketSidecar sidecar) asyn
 /// has its listing for the pinned version (the edge may briefly serve one
 /// file newer than the other).
 Future<MarketCatalog> _readOfficial(String base, MarketFileFetcher get, _OfficialCopy? copy) async {
-  final sidecarFile = get(Uri.parse('${base}dsh-go.json'), etag: copy?.sidecarTag);
+  final sidecarFile = get(Uri.parse('${base}dsh-pocket.json'), etag: copy?.sidecarTag);
   unawaited(sidecarFile.then((_) {}, onError: (Object _) {}));
   final indexFile = await get(Uri.parse('${base}index.json'), etag: copy?.indexTag);
   final index = indexFile.text ?? copy!.index;
@@ -348,7 +348,7 @@ List<MarketEntry> marketSection(MarketCatalog official, MarketSection section, M
   ];
 }
 
-/// The app's own version, for `dshGo.minApp`.
+/// The app's own version, for `dshPocket.minApp`.
 final appVersionProvider = Provider<AppVersion>((ref) => AppVersion.tryParse(AppInfo.version)!);
 
 /// The version [entry] needs when this app is older: it shows but doesn't

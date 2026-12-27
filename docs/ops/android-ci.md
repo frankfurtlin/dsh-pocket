@@ -1,8 +1,7 @@
 > **已废弃（2026-11-24）**：正式包不再由 GitHub Actions 构建，改由 **CNB**
 > 编译（未签名）+ 本机签名发布，见 [`docs/build.md`](../build.md)。
-> 本文保留作为历史记录：仓库已从 `dsh-Go` 改名为 `dsh-pocket`，发布密钥的
-> 证书主体也已从 `CN=dsh-Go` 改为 `CN=DSH Fusion`，文中提到 `CN=dsh-Go`
-> 与 Actions 流程的步骤都不要再照做。
+> 本文保留作为历史记录；2026-12-27 所有产品标识和签名密钥已切换为 DSH Pocket，
+> 当前密钥与发布流程以 `docs/build.md` 为准，文中旧 Actions 步骤不要照做。
 > **2026-12-26 更新**：workflow 现在构建前加载 `.cnb/gradle-mirrors.gradle`
 > 并使用 `.github/scripts/build-apk.sh` 对依赖网络失败重试；见 `docs/build.md` §8。
 
@@ -36,10 +35,10 @@ assembleRelease #2   2793s (46 分钟)
 
 | 仓库 | 用途 | 权限 |
 |---|---|---|
-| `ccch1mneyyy/dsh-Go` | 上游，只读，**不接收 PR** | 只读 |
-| `frankfurtlin/dsh-Go` | 自用维护仓库（fork），CI 与发版都在这里 | 读写 |
+| `frankfurtlin/dsh-pocket` | 上游，只读，**不接收 PR** | 只读 |
+| `frankfurtlin/dsh-pocket` | 自用维护仓库（fork），CI 与发版都在这里 | 读写 |
 
-改动路径：本地改 → 推到 `frankfurtlin/dsh-Go` 的 `main` → 在 Actions 里触发。
+改动路径：本地改 → 推到 `frankfurtlin/dsh-pocket` 的 `main` → 在 Actions 里触发。
 
 ---
 
@@ -69,12 +68,12 @@ app-x64-release.apk     ≈ 73MB   （模拟器）
 | `Restore release keystore` | 从 secrets 还原 keystore 与 `key.properties`；**缺失直接失败** |
 | `Resolve build flags` | 拼 `--release --android-skip-build-dependency-validation [--target-platform …]` |
 | `Build APK` | 产物存在即判成功（见 §6 坑 1） |
-| `Verify release signature` | `apksigner` 打印证书，并核对 `CN=dsh-Go` 与指纹 `E5:30:D8:AD` |
+| `Verify release signature` | `apksigner` 打印证书，并核对 `CN=DSH Pocket CI` 与指纹 `B0:15:B2:36` |
 | `Upload APK` | artifact，保留 14 天 |
 
 ### 拿产物
 
-Actions → 选中的 run → 页面底部 **Artifacts** → `dshgo-release-<sha>`。
+Actions → 选中的 run → 页面底部 **Artifacts** → `dsh-pocket-release-<sha>`。
 
 ---
 
@@ -84,11 +83,11 @@ Actions → 选中的 run → 页面底部 **Artifacts** → `dshgo-release-<sha
 
 | 项 | 值 |
 |---|---|
-| keystore | `/root/.config/dshgo/release.keystore`（`600`） |
-| 别名 | `dshgo` |
+| keystore | `/root/.secrets/dshpocket-ci.jks`（`600`） |
+| 别名 | `dshpocketci` |
 | 算法 | RSA 4096 |
-| 有效期 | 2026-11-20 → 2054-04-07 |
-| 证书 SHA-256 | `E5:30:D8:AD:73:CB:6E:AF:E4:B9:D3:D6:E4:4A:C0:95:AC:FD:2D:11:A5:F6:C2:74:2C:E1:C5:D1:70:31:70:6F` |
+| 有效期 | 2026-12-27 → 2126-12-03 |
+| 证书 SHA-256 | `B0:15:B2:36:CC:0A:23:F3:FA:3A:AB:FF:B6:5E:01:11:37:93:40:64:A1:BA:FE:19:4E:BA:7E:93:47:5B:AA:1F` |
 | 签名方案 | v1 + v2 + v3 全开（`app/build.gradle.kts`） |
 
 ### GitHub Secrets（仓库 Settings → Secrets → Actions）
@@ -111,7 +110,7 @@ Actions → 选中的 run → 页面底部 **Artifacts** → `dshgo-release-<sha
 
 ```sh
 openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 \
-  -in dshgo-release-keystore-<date>.tar.gz.enc -out ks.tar.gz -pass pass:<口令>
+  -in dshpocket-release-keystore-<date>.tar.gz.enc -out ks.tar.gz -pass pass:<口令>
 tar xzf ks.tar.gz
 # release.keystore → app/android/app/
 # key.properties   → app/android/
@@ -174,6 +173,6 @@ org.gradle.vfs.watch=false
 
 - [ ] run 状态 `success`，`Build APK` / `Verify release signature` / `Upload APK` 三步都绿
 - [ ] artifact 里两个包都在，体积在 70MB / 73MB 量级
-- [ ] `apksigner verify --print-certs` 显示 `CN=dsh-Go` 与指纹 `E5:30:D8:AD…`
+- [ ] `apksigner verify --print-certs` 显示 `CN=DSH Pocket CI` 与指纹 `B0:15:B2:36…`
 - [ ] `versionCode` 符合 `docs/release.md` 的构建号公式
 - [ ] 真机覆盖安装成功（同签名才能覆盖）

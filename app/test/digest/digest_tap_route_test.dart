@@ -1,4 +1,4 @@
-// 兴趣推送点进来的去处：Kotlin 的 DigestSync 用 `dshgo://open/digest`
+// 兴趣推送点进来的去处：Kotlin 的 DigestSync 用 `dshpocket://open/digest`
 // （app/android/.../digest/DigestSync.kt TAP_URI）当通知的点击意图。
 // 这一页现在是 home shell 的「消息」tab，不是叠在聊天上的页面：这条链接要把
 // shell 切到那个 tab（压在 shell 上的页面先收回去），而不是 push 一个同名的
@@ -17,12 +17,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-const _uri = 'dshgo://open/digest';
+const _uri = 'dshpocket://open/digest';
 
 /// 兴趣推送的一屏：一条内容（这个链接最后要落在它的页面上）。
 const _item = '深链带过来的这一条';
 
-const _digestChannel = MethodChannel('top.frankfurtlin.dshfusion/digest');
+const _digestChannel = MethodChannel('top.frankfurtlin.dshpocket/digest');
 
 /// The home route of the test app: what tab the shell is on, and a page on top
 /// of it to prove a link to 消息 brings the shell back first.

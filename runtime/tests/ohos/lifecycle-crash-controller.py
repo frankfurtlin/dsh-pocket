@@ -35,9 +35,9 @@ class Counter(http.server.BaseHTTPRequestHandler):
 server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Counter)
 threading.Thread(target=server.serve_forever, daemon=True).start()
 env = {**os.environ, 'DSH_LIFECYCLE_TEST_PREFIX': str(Path(args.prefix).resolve()),
-       'LD_PRELOAD': str(Path(args.linked).resolve()), 'DSH_GO_OHOS_SIM_PLATFORM': 'openharmony',
-       'DSH_GO_OHOS_NATIVE_LIBRARY_DIR': str(Path(args.native_library_dir).resolve()), 'NARB_DISABLE_NATIVE_CACHE': '1',
-       'DSH_GO_OHOS_SIM_ADDONS': json.dumps([str(Path(args.native_library_dir).resolve() / name) for name in ['libdsh_flock.so', 'libdsh_require_builtin.so']])}
+       'LD_PRELOAD': str(Path(args.linked).resolve()), 'DSH_POCKET_OHOS_SIM_PLATFORM': 'openharmony',
+       'DSH_POCKET_OHOS_NATIVE_LIBRARY_DIR': str(Path(args.native_library_dir).resolve()), 'NARB_DISABLE_NATIVE_CACHE': '1',
+       'DSH_POCKET_OHOS_SIM_ADDONS': json.dumps([str(Path(args.native_library_dir).resolve() / name) for name in ['libdsh_flock.so', 'libdsh_require_builtin.so']])}
 command = [args.node, '--jitless', '--import', str(tree / 'ohos/sim/preload.mjs'), str(Path(__file__).with_name('lifecycle-crash-actor.mjs'))]
 processes = []
 transcripts = {}

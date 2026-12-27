@@ -14,7 +14,7 @@ for (const enabled of [false, true]) {
     const marker = Symbol.for('dsh.go.ohos.sim');
     const owner = Symbol.for('dsh.go.ohos.lifecycle');
     const oldMarker = globalThis[marker], oldOwner = globalThis[owner];
-    const producer = f.ctx.tools.dshGoCompanionResults;
+    const producer = f.ctx.tools.dshPocketCompanionResults;
     f.ctx.tools.register({
       name: 'synthetic_result', description: 'Return a fixed test value',
       parameters: { type: 'object', properties: {} },
@@ -22,7 +22,7 @@ for (const enabled of [false, true]) {
       execute: async () => 'synthetic value',
     });
     let checks = 0, journaled;
-    f.ctx.tools.dshGoCompanionResults = {
+    f.ctx.tools.dshPocketCompanionResults = {
       ...producer,
       beforeCommit(...args) {
         checks++;
@@ -65,7 +65,7 @@ for (const enabled of [false, true]) {
       assert.deepEqual(result.meta, event.data.meta);
       assert.equal(journaled !== undefined, enabled);
     } finally {
-      f.ctx.tools.dshGoCompanionResults = producer;
+      f.ctx.tools.dshPocketCompanionResults = producer;
       if (oldMarker === undefined) delete globalThis[marker]; else globalThis[marker] = oldMarker;
       if (oldOwner === undefined) delete globalThis[owner]; else globalThis[owner] = oldOwner;
       await f.dispose();

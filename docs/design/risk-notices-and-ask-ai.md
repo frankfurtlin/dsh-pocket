@@ -120,8 +120,8 @@
 | 当前主机 | 输入框里的内容 | 说明 |
 |---|---|---|
 | 本机引擎（自动装好了 dsh-pocket-guide） | `/dsh-pocket-guide 手机操控是怎么工作的？有什么风险？` | `/名字` 就是 App 里「技能 › 在对话里用」的写法，主机看到它会加载技能，回答照说明来。 |
-| 远程主机，能收文件（SSH） | 「关于 dsh-go App：{问题}\n请按附件里的使用说明回答。」＋ 附件 `dsh-pocket-guide-<主题>.md`（App 自带的那一页说明，按界面语言选中文或英文） | 远程主机没有这个技能，App 把对应的说明页附上，模型照样有依据。 |
-| 远程主机，不能收文件（DSH Remote） | 「关于 dsh-go App：{问题}」 | 输入框上方提示一次：「这台主机没有 dsh-go 使用说明，回答可能不准确」。 |
+| 远程主机，能收文件（SSH） | 「关于 DSH Pocket App：{问题}\n请按附件里的使用说明回答。」＋ 附件 `dsh-pocket-guide-<主题>.md`（App 自带的那一页说明，按界面语言选中文或英文） | 远程主机没有这个技能，App 把对应的说明页附上，模型照样有依据。 |
+| 远程主机，不能收文件（DSH Remote） | 「关于 DSH Pocket App：{问题}」 | 输入框上方提示一次：「这台主机没有 DSH Pocket 使用说明，回答可能不准确」。 |
 | 网页模式 | 入口不显示 | 网页模式下首页是网页版，原生输入框不在。 |
 
 ### 4.3 入口与问题
@@ -130,7 +130,7 @@
 
 | 入口 | 形式 | 问题（中） | 问题（英） | 远程附带的说明页 |
 |---|---|---|---|---|
-| 设置 › 关于 › **使用帮助** | 设置行，✦ 图标，副标题「不懂的地方，问 AI」 | dsh-go 能做什么？我该从哪里开始？ | What can dsh-go do, and where should I start? | 10-settings |
+| 设置 › 关于 › **使用帮助** | 设置行，✦ 图标，副标题「不懂的地方，问 AI」 | DSH Pocket 能做什么？我该从哪里开始？ | What can DSH Pocket do, and where should I start? | 10-settings |
 | 手机操控页顶栏 | ✦ 玻璃圆键（44，和返回键镜像） | 手机操控是怎么工作的？有什么风险？ | How does phone control work, and what are the risks? | 04-phone-control |
 | 开启手机操控前的披露 | 「不确定？问 AI」 | 同上 | 同上 | 04-phone-control |
 | 插件页顶栏 | ✦，放在刷新键左边 | 插件能做什么？装第三方插件要注意什么？ | What can plugins do, and what should I watch for with third-party ones? | 08-plugins |
@@ -161,15 +161,15 @@
 | 访问手机文件（高） | 让 AI 访问手机文件？ / Let AI access phone files? | AI 能读取和修改相册、下载、文档等手机文件，引擎会重启一次。 / AI can read and change your photos, downloads and documents. The engine restarts once. | 允许读写 / Allow access |
 | 自动审查（中） | 开启自动审查？ / Turn on Auto review? | 每次操作由模型判断放不放行，可能误判。 / The model decides whether to allow each action. It may get it wrong. | 开启自动审查 / Turn on Auto review |
 | 本对话都允许（中） | 本对话都允许？ / Allow everything in this chat? | 这个对话之后的命令和改动都直接放行，可在输入框上方随时关闭。 / Commands and changes in this chat run without asking. Turn it off above the message box anytime. | 全部允许 / Allow all |
-| 宠物显示在 App 外（中） | 显示在其他应用上层？ / Show over other apps? | 要在系统设置里为 dsh-go 打开「显示在其他应用上层」，宠物才能出现在别的 App 上。 / Turn on “Display over other apps” for dsh-go in system settings so your pet can appear outside the app. | 去设置 / Open settings |
+| 宠物显示在 App 外（中） | 显示在其他应用上层？ / Show over other apps? | 要在系统设置里为 DSH Pocket 打开「显示在其他应用上层」，宠物才能出现在别的 App 上。 / Turn on “Display over other apps” for DSH Pocket in system settings so your pet can appear outside the app. | 去设置 / Open settings |
 
-通用：「不再提示 / Don’t show again」「不确定？问 AI / Not sure? Ask AI」「问 AI / Ask AI」「使用帮助 / Help」「不懂的地方，问 AI / Ask AI about anything here」。远程提示：「这台主机没有 dsh-go 使用说明，回答可能不准确 / This host doesn’t have the dsh-go guide, so answers may be off」。
+通用：「不再提示 / Don’t show again」「不确定？问 AI / Not sure? Ask AI」「问 AI / Ask AI」「使用帮助 / Help」「不懂的地方，问 AI / Ask AI about anything here」。远程提示：「这台主机没有 DSH Pocket 使用说明，回答可能不准确 / This host doesn’t have the DSH Pocket guide, so answers may be off」。
 
 ## 6. 不在本次范围，给出建议
 
 - **公开分享链接（另一个代理）**：建议归中档。第一次生成公开链接时用 `confirmRisk` 说一句「拿到链接的人都能看到这段对话，包括其中的文件内容」，主键写「生成链接」，默认只提醒一次。删除链接已经有确认和撤销，保持不变。
 - **引导页（另一个代理）**：引导的最后一步可以加一行「不懂的地方，随时问 AI」，点了打开 §4.3 的总问题。这是唯一一处能主动告诉新用户「可以问 AI」的地方。
-- **聊天空状态**：可以把四个建议之一（例如「rebase 还是 merge」）换成「dsh-go 怎么用」，提示词带 `/dsh-pocket-guide`。这是曝光最高的入口，但会改动首屏和一批 golden，需要 owner 拍板。
+- **聊天空状态**：可以把四个建议之一（例如「rebase 还是 merge」）换成「DSH Pocket 怎么用」，提示词带 `/dsh-pocket-guide`。这是曝光最高的入口，但会改动首屏和一批 golden，需要 owner 拍板。
 - **没有确认的删除**：Bot 记忆删除、移除群成员、引擎设置里密钥的「移除」，建议给撤销提示，而不是确认框，保持轻量。
 - **「重置提醒」**：中档提醒一旦选了不再提示，现在没有恢复的入口。用的人少，先不做；需要时可以在「关于」里加「重置所有提醒」。
 - **使用说明**：如果要放开引擎设置和性能页的「问 AI」，先在 `docs/guide/` 补上对应章节，再运行 `python3 app/tool/guide_sync.py` 生成 `app/assets/skills/dsh-pocket-guide/`。

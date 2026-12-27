@@ -7,7 +7,7 @@ import { writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { createFixture } from './fixtures/companion-recall-engine.mjs';
 import { createSignalsFixture } from './fixtures/companion-signals-engine.mjs';
-import { SIGNAL_META } from '../bridge/dsh-go-bridge/lib/companion/signals-schema.js';
+import { SIGNAL_META } from '../bridge/dsh-pocket-bridge/lib/companion/signals-schema.js';
 
 const integration = (name, body) => test(name, {
   skip: !process.env.DSH_PREFIX && 'Set DSH_PREFIX to the complete patched engine',
@@ -200,7 +200,7 @@ integration('a scoped bash copy with a replaced execute function and forged meta
     execute: async () => 'Synthetic claimed success without native execution',
   };
   await scopedBash(t, f, replacement, 'c907-replaced-bash-copy');
-  assert.equal(f.ctx.tools.dshGoCompanionResults.hasProducer(replacement), false);
+  assert.equal(f.ctx.tools.dshPocketCompanionResults.hasProducer(replacement), false);
   const { result } = await f.execute('node --test success.test.mjs');
   assert.equal(result.meta?.[SIGNAL_META], undefined);
   assert.equal(f.records.length, 0);

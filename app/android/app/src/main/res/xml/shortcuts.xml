@@ -11,9 +11,9 @@
         android:shortcutShortLabel="@string/shortcut_new_chat"
         android:shortcutLongLabel="@string/shortcut_new_chat">
         <intent
-            android:action="top.frankfurtlin.dshfusion.action.NEW_CHAT"
-            android:targetClass="top.frankfurtlin.dshfusion.shortcuts.EntryActivity"
-            android:targetPackage="top.frankfurtlin.dshfusion" />
+            android:action="top.frankfurtlin.dshpocket.action.NEW_CHAT"
+            android:targetClass="top.frankfurtlin.dshpocket.shortcuts.EntryActivity"
+            android:targetPackage="top.frankfurtlin.dshpocket" />
     </shortcut>
     <shortcut
         android:shortcutId="voice_input"
@@ -22,8 +22,8 @@
         android:shortcutShortLabel="@string/shortcut_voice_input"
         android:shortcutLongLabel="@string/shortcut_voice_input">
         <intent
-            android:action="top.frankfurtlin.dshfusion.action.VOICE_INPUT"
-            android:targetClass="top.frankfurtlin.dshfusion.shortcuts.EntryActivity"
-            android:targetPackage="top.frankfurtlin.dshfusion" />
+            android:action="top.frankfurtlin.dshpocket.action.VOICE_INPUT"
+            android:targetClass="top.frankfurtlin.dshpocket.shortcuts.EntryActivity"
+            android:targetPackage="top.frankfurtlin.dshpocket" />
     </shortcut>
 </shortcuts>

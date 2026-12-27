@@ -35,9 +35,8 @@ fun buildMinuteVersionCode(): Int {
 }
 
 android {
-    // 内部包名保留历史值：改了 applicationId 等于换一个 App，老用户无法覆盖升级、
-    // 本地数据会丢。对用户可见的品牌始终是「DSH Pocket」。
-    namespace = "top.frankfurtlin.dshfusion"
+    // 2.0.0 起使用独立包名，安装为全新应用；旧安装不会覆盖升级。
+    namespace = "top.frankfurtlin.dshpocket"
     compileSdk = flutter.compileSdkVersion
     // The device tests under src/androidTest are AndroidTestCase tests; these platform libraries
     // carry that API (no longer in android.jar). Device-test classpath only.
@@ -51,7 +50,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "top.frankfurtlin.dshfusion"
+        applicationId = "top.frankfurtlin.dshpocket"
         // java.nio.file (symlinks while unpacking the rootfs) needs API 26.
         minSdk = 26
         // Target 28 like Termux, so the API 29+ exec restriction on app-private

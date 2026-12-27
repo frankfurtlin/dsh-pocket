@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { createServer, request as httpRequest } from 'node:http';
-import { createCompanionRoutes } from '../bridge/dsh-go-bridge/lib/companion/routes.js';
+import { createCompanionRoutes } from '../bridge/dsh-pocket-bridge/lib/companion/routes.js';
 import { createFixture, requestSystemText } from './fixtures/companion-recall-engine.mjs';
 
 const integration = (name, run) => test(name, {
@@ -109,7 +109,7 @@ async function http(t, f, store = f.store) {
   return body => new Promise((resolve, reject) => {
     const data = JSON.stringify(body);
     const req = httpRequest({ host: '127.0.0.1', port: server.address().port,
-      path: '/dsh-go/v1/companion/prompt-context', method: 'POST',
+      path: '/dsh-pocket/v1/companion/prompt-context', method: 'POST',
       headers: { 'content-type': 'application/json', 'content-length': Buffer.byteLength(data) },
     }, res => {
       const chunks = []; res.on('data', value => chunks.push(value));
@@ -207,7 +207,7 @@ integration('same-id replacement Session and new bridge policy never copy old si
   const oldTicket = s.captureMemory(agent);
   await f.bind(agent.id);
   agent.session = f.engine.session.Session.create(agent.id);
-  agent.session.append('agent-preset/selected', { agentPreset: 'dsh-go-companion-full' });
+  agent.session.append('agent-preset/selected', { agentPreset: 'dsh-pocket-companion-full' });
   try {
     assert.equal(f.coordinator.allowsQueryContext(agent), false);
     assert.equal(s.info(agent).memoryMode, 'automatic');

@@ -12,7 +12,7 @@ import 'json.dart';
 import 'session_api.dart';
 
 const companionRecallSelector = 'confirmed-recency-v1';
-const _recallPath = '$dshGoCompanionPath/recall';
+const _recallPath = '$dshPocketCompanionPath/recall';
 const _maxBytes = 16 * 1024;
 const _maxSafe = 9007199254740991;
 final _uuid = RegExp(r'^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$');

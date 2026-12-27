@@ -65,12 +65,12 @@ class _SystemLocales with WidgetsBindingObserver {
 }
 
 /// What the app tells the bridge it can do (protocol §3.1).
-final nativeCapsProvider = Provider<DshGoCaps>(
-  (ref) => DshGoCaps(
+final nativeCapsProvider = Provider<DshPocketCaps>(
+  (ref) => DshPocketCaps(
     // The bridge reads x.y.z; a beta (1.3.0-beta.1) counts as its release.
     app: AppInfo.version.split('+').first.split('-').first,
     locale: ref.watch(nativeLocaleProvider),
-    surfaces: DshGoSurfaces.all,
+    surfaces: DshPocketSurfaces.all,
     components: ref.watch(nativeViewComponentsProvider),
     // v1.2: empty (nothing sent) until a plugin declares a capability.
     features: ref.watch(nativeFeatureStateProvider),
@@ -82,15 +82,15 @@ final nativeClockProvider = Provider<DateTime Function()>((ref) => DateTime.now)
 
 // ── Contributions ────────────────────────────────────────────────────────────
 
-/// The host's dsh-go bridge as the app uses it (tests swap in a fake).
+/// The host's DSH Pocket bridge as the app uses it (tests swap in a fake).
 abstract interface class NativeBridge {
-  Future<DshGoContributions?> contributions(DshGoCaps caps, {DshGoContributions? previous});
+  Future<DshPocketContributions?> contributions(DshPocketCaps caps, {DshPocketContributions? previous});
 
-  Future<DshGoView> view(String pkg, String id, {DshGoScope scope = DshGoScope.none, required DshGoCaps caps});
+  Future<DshPocketView> view(String pkg, String id, {DshPocketScope scope = DshPocketScope.none, required DshPocketCaps caps});
 
-  Future<DshGoInvokeResult> invoke(DshGoInvocation invocation);
+  Future<DshPocketInvokeResult> invoke(DshPocketInvocation invocation);
 
-  DshGoStream openStream({String? locale});
+  DshPocketStream openStream({String? locale});
 
   /// A plugin image (`asset:<path>` in a view) from the bridge's assets
   /// route, with the session's credentials; null when there is no route.
@@ -104,18 +104,18 @@ class ClientNativeBridge implements NativeBridge {
   final DshClient client;
 
   @override
-  Future<DshGoContributions?> contributions(DshGoCaps caps, {DshGoContributions? previous}) =>
-      client.readDshGoContributions(caps: caps, previous: previous);
+  Future<DshPocketContributions?> contributions(DshPocketCaps caps, {DshPocketContributions? previous}) =>
+      client.readDshPocketContributions(caps: caps, previous: previous);
 
   @override
-  Future<DshGoView> view(String pkg, String id, {DshGoScope scope = DshGoScope.none, required DshGoCaps caps}) =>
-      client.readDshGoView(pkg, id, scope: scope, caps: caps);
+  Future<DshPocketView> view(String pkg, String id, {DshPocketScope scope = DshPocketScope.none, required DshPocketCaps caps}) =>
+      client.readDshPocketView(pkg, id, scope: scope, caps: caps);
 
   @override
-  Future<DshGoInvokeResult> invoke(DshGoInvocation invocation) => client.invokeDshGo(invocation);
+  Future<DshPocketInvokeResult> invoke(DshPocketInvocation invocation) => client.invokeDshPocket(invocation);
 
   @override
-  DshGoStream openStream({String? locale}) => client.openDshGoStream(locale: locale);
+  DshPocketStream openStream({String? locale}) => client.openDshPocketStream(locale: locale);
 
   @override
   ImageProvider? asset(String pkg, String path) {
@@ -123,7 +123,7 @@ class ClientNativeBridge implements NativeBridge {
     if (carrier is! DshHttpCarrier) return null;
     final connection = carrier.connection;
     String segments(String s) => s.split('/').map((p) => Uri.encodeComponent(p).replaceAll('%40', '@')).join('/');
-    final url = connection.resolve('/dsh-go/v1/assets/${segments(pkg)}/${segments(path)}');
+    final url = connection.resolve('/dsh-pocket/v1/assets/${segments(pkg)}/${segments(path)}');
     return NetworkImage(
       url.toString(),
       headers: {'cookie': ?connection.cookie?.header, 'host': ?connection.hostHeader},
@@ -135,19 +135,19 @@ class ClientNativeBridge implements NativeBridge {
 /// relay); null otherwise.
 final nativeBridgeProvider = Provider<NativeBridge?>((ref) {
   final client = ref.watch(activeConnectionProvider.select((c) => c.value?.client));
-  if (client == null || !client.canReachDshGo) return null;
+  if (client == null || !client.canReachDshPocket) return null;
   return ClientNativeBridge(client);
 });
 
 /// The last answer per client, for `If-None-Match`.
-final _lastRead = Expando<DshGoContributions>('dshGoContributions');
+final _lastRead = Expando<DshPocketContributions>('dshPocketContributions');
 
 /// Raw contributions of the active host; null without a bridge that serves
 /// them. Read once connected, again when the installed list changes (a plugin
 /// turned on or off), when the stream says `changed`, and on coming back to
 /// the foreground — each time with `If-None-Match`, so an unchanged answer is
 /// a 304 and the same object.
-final nativeRawContributionsProvider = FutureProvider<DshGoContributions?>((ref) async {
+final nativeRawContributionsProvider = FutureProvider<DshPocketContributions?>((ref) async {
   final client = ref.watch(nativeBridgeProvider);
   if (client == null) return null;
   ref.watch(installedPluginsProvider.select((s) => s.value?.map((b) => '${b.name}:${b.enabled}').join(',')));
@@ -171,7 +171,7 @@ final nativeRawContributionsProvider = FutureProvider<DshGoContributions?>((ref)
   }
 });
 
-final _lastCaps = Expando<DshGoCaps>('dshGoCaps');
+final _lastCaps = Expando<DshPocketCaps>('dshPocketCaps');
 
 /// Reads the active host's contributions again (a 304 when nothing
 /// changed): after a reply ends, since the agent may have installed or
@@ -230,14 +230,14 @@ final nativePluginTitleProvider = Provider.family<String, String>((ref, package)
 /// speaking the same locale as the view reads. It closes 60 s after the app
 /// leaves the foreground and catches up when the app comes back; `changed`
 /// reads the contributions again.
-final nativeStreamProvider = Provider<DshGoStream?>((ref) {
+final nativeStreamProvider = Provider<DshPocketStream?>((ref) {
   final bridge = ref.watch(nativeBridgeProvider);
   if (bridge == null) return null;
   final locale = ref.watch(nativeLocaleProvider);
   // v1.2 features go in `hello` only when there are any (a v1.1 hello otherwise).
   final features = ref.watch(nativeFeatureStateProvider);
   final stream = features.isNotEmpty && bridge is ClientNativeBridge
-      ? bridge.client.openDshGoStream(locale: locale, features: features)
+      ? bridge.client.openDshPocketStream(locale: locale, features: features)
       : bridge.openStream(locale: locale);
   // A stream made while the app is already in the background (a host that
   // came late, a locale rebuild) starts its grace now, not at the next change.

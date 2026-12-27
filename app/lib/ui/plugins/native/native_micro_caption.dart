@@ -10,7 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../plugins/native/native_capabilities.dart';
 import '../../../plugins/native/native_state.dart';
 
-final _microProvider = StreamProvider.autoDispose.family<DshGoEvent, (String, String, DshGoScope)>((ref, key) {
+final _microProvider = StreamProvider.autoDispose.family<DshPocketEvent, (String, String, DshPocketScope)>((ref, key) {
   final stream = ref.watch(nativeStreamProvider);
   return stream?.subscribeMicro(pkg: key.$1, id: key.$2, scope: key.$3) ?? const Stream.empty();
 });
@@ -20,7 +20,7 @@ class NativeMicroCaption extends ConsumerStatefulWidget {
 
   final String package;
   final String channel;
-  final DshGoScope scope;
+  final DshPocketScope scope;
 
   @override
   ConsumerState<NativeMicroCaption> createState() => _NativeMicroCaptionState();
@@ -63,7 +63,7 @@ class _NativeMicroCaptionState extends ConsumerState<NativeMicroCaption> {
     }
     final event = ref.watch(_microProvider((widget.package, widget.channel, widget.scope))).value;
     final text = switch (event) {
-      DshGoData(data: {'text': final String text}) when text.trim().isNotEmpty => text,
+      DshPocketData(data: {'text': final String text}) when text.trim().isNotEmpty => text,
       _ => null,
     };
     if (text == null) return const SizedBox.shrink();

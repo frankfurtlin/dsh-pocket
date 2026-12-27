@@ -4,9 +4,9 @@ import { mkdtemp, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { NativeCore } from '../bridge/dsh-go-bridge/lib/native/core.js';
-import { LIMITS } from '../bridge/dsh-go-bridge/lib/native/limits.js';
-import { normalizeScope } from '../bridge/dsh-go-bridge/lib/native/util.js';
+import { NativeCore } from '../bridge/dsh-pocket-bridge/lib/native/core.js';
+import { LIMITS } from '../bridge/dsh-pocket-bridge/lib/native/limits.js';
+import { normalizeScope } from '../bridge/dsh-pocket-bridge/lib/native/util.js';
 
 const prefix = resolve(process.env.DSH_PREFIX);
 const { boot } = await import(pathToFileURL(join(prefix, 'node_modules/@deepseek-ai/dsh-app-boot/lib/index.js')));
@@ -18,13 +18,13 @@ for (const [mode, delayed] of [['disposer', false], ['disposer', true], ['subfib
     t.after(async () => { await ctx?.fiber.dispose(); core?.dispose(); await rm(dir, { recursive: true, force: true }); });
     await writeFile(join(dir, 'package.json'), JSON.stringify({
       name: 'note-lifecycle-fixture', version: '1.0.0', type: 'module',
-      dshGo: { v: 1, contributes: { 'turn.note': [{ id: 'cost' }] } },
+      dshPocket: { v: 1, contributes: { 'turn.note': [{ id: 'cost' }] } },
     }));
     await writeFile(join(dir, 'plugin.mjs'), `
-export const inject = ['dshGo', 'probe'];
+export const inject = ['dshPocket', 'probe'];
 export function apply(ctx) {
   ctx.probe.fiber = ctx.plugin(child => {
-  child.probe.register = () => child.dshGo.turnNote('cost', (scope, emit) => {
+  child.probe.register = () => child.dshPocket.turnNote('cost', (scope, emit) => {
     ctx.probe.emit = emit;
     emit({ t1: { text: 'first' } });
     const cancel = () => { ctx.probe.cancelled++; };
@@ -40,7 +40,7 @@ export function apply(ctx) {
     const probe = { cancelled: 0, cancelGate: delayed ? new Promise(r => { resolveCancel = r; }) : undefined };
     ctx = await boot('dsh', main, [], c => {
       core = new NativeCore(c, LIMITS, 'test');
-      c.provide('dshGo', core.service);
+      c.provide('dshPocket', core.service);
       c.provide('probe', probe);
     });
     await ctx.loader.await();

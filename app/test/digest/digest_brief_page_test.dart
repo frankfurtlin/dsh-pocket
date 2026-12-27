@@ -294,7 +294,7 @@ void main() {
   });
 
   testWidgets('showing a brief tells Android that issue is already seen', (tester) async {
-    const channel = MethodChannel('top.frankfurtlin.dshfusion/digest');
+    const channel = MethodChannel('top.frankfurtlin.dshpocket/digest');
     final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     final marked = <String?>[];
     messenger.setMockMethodCallHandler(channel, (call) async {

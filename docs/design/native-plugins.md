@@ -17,9 +17,9 @@
 | 接缝够不够 | **不够。** 已接线的位置都是「整页」类：设置、插件详情、对话详情页的插件页签、全部功能、Cordis 交互区，靠网页岛或 schema 表单撑着。聊天页本体（顶栏、输入框、消息、工具卡、回合尾）和抽屉，第三方一个位置都没有。插件最常用的偏偏是这些地方：按抽样加权，约 4 成用法落在已接线位置，3 成落在已设计但还没接线的聊天页面板和浮层，另外 3 成没有任何安排，其中消息级的用法按设计永远进不了网页岛（§1） |
 | 能不能专门给原生界面写插件 | **能，做法和 Raycast 一样，但不能运行任意 Flutter 代码。** Flutter 是 AOT 编译的，App 不能在运行时加载 Dart，所以任何路线都绕不开「App 自带一套组件目录」。可行的模型是：插件逻辑跑在 DSH 引擎里（Node），插件把「组件树 + 数据」发给 App，App 用原生组件画出来，用户的操作回传给插件。面板、按钮、状态条、工具卡、图表、列表、表单、宠物皮肤都能做；自定义绘制、自定义动画、换肤、替换官方界面都做不到（§2） |
 | 推荐路线 | **c：服务端驱动的原生组件，格式用自定义 JSON（现有 `dsh-ui` 目录的超集），不用 rfw，也不嵌 JS 引擎。** 另加一条几乎零成本的通道：DSH 工具本来就有 `presentationMeta`（随对话记录持久化、模型看不到），插件工具在里面放一份 `dsh-ui` 视图，App 就画成原生工具卡。这条通道不经桥接，中转主机也能用（§2.4、§3） |
-| 第一期最小可用 | **第 0 期（3–4 人日）**：工具卡走 `presentationMeta`，外加作者文档「已经原生显示的扩展点」。**第一期（15–19 人日）**：桥接插件提供 `dshGo` 服务和插件清单，开通四个插槽：输入框胶囊、消息操作、输入框上方状态条、原生面板。配两个示例插件：用量、快捷指令（§5） |
+| 第一期最小可用 | **第 0 期（3–4 人日）**：工具卡走 `presentationMeta`，外加作者文档「已经原生显示的扩展点」。**第一期（15–19 人日）**：桥接插件提供 `dshPocket` 服务和插件清单，开通四个插槽：输入框胶囊、消息操作、输入框上方状态条、原生面板。配两个示例插件：用量、快捷指令（§5） |
 | 工作量 | 第 0 期加第一期约 3.5–4.5 人周；第二期（工具卡交互、输入控件、回合尾注、通知、宠物包、网页版同步渲染）再加 16–22 人日 |
-| 最大风险 | **生态冷启动**：dsh-go 的用户量撑不起第三方作者专门适配。对策有四条：工具卡零成本；同一份声明在 DSH 网页版也能渲染（第二期）；用技能教用户自己的 agent 写插件；我们自己给两三个热门插件提适配 PR（§7） |
+| 最大风险 | **生态冷启动**：DSH Pocket 的用户量撑不起第三方作者专门适配。对策有四条：工具卡零成本；同一份声明在 DSH 网页版也能渲染（第二期）；用技能教用户自己的 agent 写插件；我们自己给两三个热门插件提适配 PR（§7） |
 
 一句话：现在的接缝只够「把网页插件整页搬进来」，不够「原生插件」。要补的不是更多网页岛，而是一套很小的原生插件协议。
 
@@ -87,7 +87,7 @@
 | **消息操作**（`assistant-actions`） | 朗读、翻译、改写、复制成某种格式。抽样 3 个插件在用 | 不能：消息级 |
 | **输入框按钮 / 胶囊**（`input.left/right/dock`） | 快捷指令、表情包、模板。抽样里用得最多的聊天页位置 | 能，但要先打开「插件」面板，一个面板就是一个完整客户端 |
 | **状态条 / 回合尾注**（`composer.dock`、`turnTail`） | 用量、余额、上下文压力，「一眼看到」型信息 | 状态条能（面板岛）；尾注不能 |
-| **原生面板**（`dsh-go.panel`，适配器只有骨架） | 让愿意适配的插件摆脱网页岛：省内存、秒开、观感统一 | — |
+| **原生面板**（`dsh-pocket.panel`，适配器只有骨架） | 让愿意适配的插件摆脱网页岛：省内存、秒开、观感统一 | — |
 | 次要：顶栏按钮、对话行菜单、通知、宠物包、插件详情页分节 | 各有一两个插件在用 | 顶栏能（面板岛）；其余不能 |
 
 ## 2. 能不能「专门给原生界面写插件」
@@ -125,7 +125,7 @@
 
 | | a. 网页岛 | b. ui.json 扩展 | c. 服务端驱动原生组件（推荐） | d. 内嵌 JS 引擎（QuickJS） |
 |---|---|---|---|---|
-| 插件作者写什么 | 不用写：现有网页插件直接用 | 写不了：ui.json 归用户和用户的 AI，插件不能贡献 | 宿主半侧加几十行：`package.json` 静态声明 + 可选 `ctx.dshGo` 处理事件、推数据；工具卡只加一个 `presentationMeta` | 一个在 App 里运行的 JS 包，调我们定义的桥 API |
+| 插件作者写什么 | 不用写：现有网页插件直接用 | 写不了：ui.json 归用户和用户的 AI，插件不能贡献 | 宿主半侧加几十行：`package.json` 静态声明 + 可选 `ctx.dshPocket` 处理事件、推数据；工具卡只加一个 `presentationMeta` | 一个在 App 里运行的 JS 包，调我们定义的桥 API |
 | 能做出什么 | 整页、面板、浮层；不能进消息级 | 固定按钮、固定文本、主题和隐藏项；没有数据、没有逻辑 | L0–L3；工具卡、消息操作、状态条、面板、宠物皮肤 | 同 c，外加离线、零延迟的本地逻辑 |
 | 性能上限 | 第一个岛约 200 MB（渲染进程约 145 + App 侧约 60），之后每个 5–30 MB；就绪 0.8–3.4 s；同屏 1–3 个 | 零开销 | 普通 widget；列表里无额外开销；面板首开取决于主机往返（本机约几十 ms） | 引擎每个 ABI 约 1–2 MB（估）；每个插件一个上下文，几 MB 到几十 MB |
 | 观感 | 网页，靠覆盖约 27 个配色 token 和字号缩放拉近，不是原生滚动和转场 | 原生 | 原生，并且被目录约束成同一套设计 | 原生（画的仍是 c 的目录） |
@@ -173,34 +173,34 @@
   - 调试、内存上限、超时、生命周期全要自己做。
 - 等到有插件明确需要离线逻辑时再评估。
 
-## 3. 推荐方案：dsh-go 原生插件协议
+## 3. 推荐方案：DSH Pocket 原生插件协议
 
 ### 3.1 结构
 
 ```
 插件包（npm，DSH 插件）
- ├─ package.json "dshGo": 静态声明（清单）——胶囊、消息操作、面板、状态条、宠物包
- ├─ 宿主半侧（Node，可选）：ctx.inject(['dshGo?']) → 视图、数据推送、事件处理
- └─ 工具：output.presentationMeta(args, value) → { "dsh-go/view": View }   ← 不经桥接
+ ├─ package.json "dshPocket": 静态声明（清单）——胶囊、消息操作、面板、状态条、宠物包
+ ├─ 宿主半侧（Node，可选）：ctx.inject(['dshPocket?']) → 视图、数据推送、事件处理
+ └─ 工具：output.presentationMeta(args, value) → { "dsh-pocket/view": View }   ← 不经桥接
                 │                                         │
        dsh-pocket-bridge（宿主，已有）                   对话记录（tool/result.meta）
-  GET /dsh-go/v1/contributions                             │
-  GET /dsh-go/v1/views/<pkg>/<id>                          │
-  WS  /dsh-go/v1/stream（数据补丁）                         │
-  POST /dsh-go/v1/invoke（事件 → 效果）                     │
+  GET /dsh-pocket/v1/contributions                             │
+  GET /dsh-pocket/v1/views/<pkg>/<id>                          │
+  WS  /dsh-pocket/v1/stream（数据补丁）                         │
+  POST /dsh-pocket/v1/invoke（事件 → 效果）                     │
                 └──────────────┬───────────────────────────┘
                      App：组件目录（dsh-ui 渲染器 + 新块）
                           动作白名单 · 署名外框 · 用户覆盖（ui.json）
 ```
 
-- 只装了网页半侧的插件，照旧走网页岛。声明了 `dshGo` 面板的插件，座位规划器选 `native`：接缝规格 §4 的 `dsh-ui-panel` 适配器从骨架变成真实现。
+- 只装了网页半侧的插件，照旧走网页岛。声明了 `dshPocket` 面板的插件，座位规划器选 `native`：接缝规格 §4 的 `dsh-ui-panel` 适配器从骨架变成真实现。
 - 没有插件时界面零变化（沿用接缝规格 §2 原则）。
 
 ### 3.2 作者面（草案）
 
 ```jsonc
 // package.json
-"dshGo": {
+"dshPocket": {
   "v": 1,
   "contributes": {
     "composer.actions": [{ "id": "translate", "label": "译成英文", "icon": "translate" }],
@@ -215,14 +215,14 @@
 ```ts
 // 宿主半侧：只在需要动态内容或处理点按时写
 export function apply(ctx) {
-  ctx.inject(['dshGo?'], (ctx) => {
-    ctx.dshGo.panel('usage', {
+  ctx.inject(['dshPocket?'], (ctx) => {
+    ctx.dshPocket.panel('usage', {
       view: (scope, caps) => ({ type: 'stack', children: [
         { type: 'metric', label: '本对话', value: { $: 'data.session' } },
         { type: 'chart', kind: 'bar', categories: { $: 'data.days' }, series: [{ values: { $: 'data.cost' } }] } ] }),
       data: (scope, emit) => watchCost(scope.sessionId, (d) => emit(d)),   // 返回取消函数
     })
-    ctx.dshGo.on('translate', async (scope) => ({ insert: await translate(scope.clipboard) }))
+    ctx.dshPocket.on('translate', async (scope) => ({ insert: await translate(scope.clipboard) }))
   })
 }
 ```
@@ -231,7 +231,7 @@ export function apply(ctx) {
 // 工具卡：不需要桥接，任何主机可用
 output: {
   schema, render,
-  presentationMeta: (args, value) => ({ 'dsh-go/view': { type: 'stack', title: '东京 · 未来 3 天', children: [/* metric / chart */] } }),
+  presentationMeta: (args, value) => ({ 'dsh-pocket/view': { type: 'stack', title: '东京 · 未来 3 天', children: [/* metric / chart */] } }),
 }
 ```
 
@@ -243,7 +243,7 @@ output: {
 
 | surface | 原生位置 | 内容 | 上限 | 期 |
 |---|---|---|---|---|
-| `tool.card` | 工具行展开区；折叠行的摘要取视图 `title` | `meta["dsh-go/view"]` | 8 KiB（要写进对话记录，必须小）、40 个节点 | 0 |
+| `tool.card` | 工具行展开区；折叠行的摘要取视图 `title` | `meta["dsh-pocket/view"]` | 8 KiB（要写进对话记录，必须小）、40 个节点 | 0 |
 | `composer.actions` | 输入框上方胶囊行，和 ui.json `quickActions` 合并 | 图标 + 文字，点按触发 invoke | 每插件 2 个，总计 8 个；ui.json 的排序和隐藏优先 | 1 |
 | `message.actions` | 助手消息长按菜单，按插件分组 | 同上，`scope` 带 `messageId` | 每插件 2 个 | 1 |
 | `composer.strip` | 输入框上方一行（与活动条互斥，生成中让位） | 图标 + ≤ 24 字，绑定数据 | 同时只显示 1 条，多个插件轮流 | 1 |
@@ -296,9 +296,9 @@ output: {
 |---|---|---|---|
 | 本机引擎 | ✅ | ✅ 桥接随运行时安装 | ✅ 守卫生效后 |
 | SSH 主机 | ✅ | 装了桥接才有：用户确认后经 SSH 拷贝，或从 npm 安装（v1 不发布到 npm，见 §7.1） | ✅ |
-| 中转主机 | ✅（随对话记录走，待实测） | ❌ ds-harness-remote 的白名单不放行 `/dsh-go/*` | ❌ |
+| 中转主机 | ✅（随对话记录走，待实测） | ❌ ds-harness-remote 的白名单不放行 `/dsh-pocket/*` | ❌ |
 
-- 所有 `/dsh-go/*` 路由沿用路由守卫（`routeGuard` 实测，没有凭据一律 401）。
+- 所有 `/dsh-pocket/*` 路由沿用路由守卫（`routeGuard` 实测，没有凭据一律 401）。
 - 流：一台主机一条 WebSocket（`registerUpgrade`，桥接已经包过），按 `{pkg, id, scope}` 多路复用。App 进后台 60 秒后断开，回到前台重连并补拉一次。
 - 清单按 `bootRev` 和插件启停缓存。连上主机拉一次，插件启停时再拉一次。消息级的内容（工具卡、回合尾注）永远不按行发请求。
 
@@ -312,15 +312,15 @@ output: {
 | 隐私 | 默认只发作用域 id。草稿和剪贴板要声明，并且只在点按时附带。图片只认同源地址，没有追踪像素。插件在宿主上本来就能读对话，这一点和网页插件同权，不新增暴露 |
 | 资源耗尽 | 大小、节点、频率都有上限（§3.3）；超限截断；连续违规的插件在本次运行里降级成「在网页版打开」 |
 | 恶意或破损的主机 | 和 `dsh-ui` 同一个解析器，模糊测试覆盖 |
-| 审核 | 不设中心审核：插件是用户自己装在自己主机上的，本来就有宿主全权。插件广场给声明了 `dshGo` 的包标「手机原生」，社区精选由项目维护的 `community.json` 收录 |
+| 审核 | 不设中心审核：插件是用户自己装在自己主机上的，本来就有宿主全权。插件广场给声明了 `dshPocket` 的包标「手机原生」，社区精选由项目维护的 `community.json` 收录 |
 | 用户控制 | 设置 › 插件 › 某插件：逐插槽开关。ui.json `plugins.seats` 可以隐藏或改呈现方式 |
 
 ### 3.8 版本兼容
 
-- `dshGo.v` 是主版本号。App 拉清单时附上能力声明 `caps {protocol, components[], surfaces[]}`，桥接把它透传给 `view(scope, caps)`，插件可以据此降级。
+- `dshPocket.v` 是主版本号。App 拉清单时附上能力声明 `caps {protocol, components[], surfaces[]}`，桥接把它透传给 `view(scope, caps)`，插件可以据此降级。
 - 不认识的组件 → 占位行；不认识的 surface → 忽略；插件声明的 `minApp` 高于当前 App → 这个插件的原生部分不显示，退回网页岛。
 - 问题提示沿用 ui.json 的做法：插件详情页安静显示一行，例如「原生界面 · 2 项有误」，点开看带路径的错误。不弹窗。
-- 工具卡写进对话记录，旧记录要能一直画：`dsh-go/view` 只增不删字段，渲染器对老格式永久兼容。
+- 工具卡写进对话记录，旧记录要能一直画：`dsh-pocket/view` 只增不删字段，渲染器对老格式永久兼容。
 - 和上游的关系：把这套格式整理成 `@dsh-std/ui` 的 Panel surface 提案。官方定稿后换坐标，渲染器不动。
 
 ## 4. 最该补的 5 个插槽
@@ -339,8 +339,8 @@ output: {
 
 | 期 | 内容 | 粗估 | 依赖 | 验收 |
 |---|---|---|---|---|
-| **0** | App 读 `meta["dsh-go/view"]`，用 `dsh_ui` 画在工具行里（宽松解析、8 KiB 上限、折叠行摘要）；作者文档第一篇「不写 App 代码也能原生显示的东西」（命令、设置 schema、工具摘要规则、技能、`dsh-ui` 围栏、工具 meta 视图）；一个示例工具 | 3–4 | 无 | 本机、SSH、中转三种主机上，同一次工具调用都显示原生卡；重进对话后历史卡还在；网页版显示官方通用卡，不报错 |
-| **1** | 桥接：读清单、`ctx.dshGo` 服务、4 条路由、流、invoke 校验（3–4）。`dsh_client`：清单和流的接口（1–2）。App：贡献状态、动作分派与效果白名单、署名外框、逐插件开关（3–4）。插槽：`composer.actions`、`message.actions`、`composer.strip`，以及 `panel` 接进对话详情页签和全部功能（4–5）。新增 6 种块（2–3）。SDK、校验器、文档、2 个示例（3） | 15–19 | 第 0 期；`composer.actions` 依赖 ui.json 胶囊行先接通 | 两个示例插件在本机引擎上原生显示，点按生效；本机冷启动 300 ms 内拿到清单；没有插件时界面零变化；深浅色和字号跟随；胶囊和面板做对称测量测试 |
+| **0** | App 读 `meta["dsh-pocket/view"]`，用 `dsh_ui` 画在工具行里（宽松解析、8 KiB 上限、折叠行摘要）；作者文档第一篇「不写 App 代码也能原生显示的东西」（命令、设置 schema、工具摘要规则、技能、`dsh-ui` 围栏、工具 meta 视图）；一个示例工具 | 3–4 | 无 | 本机、SSH、中转三种主机上，同一次工具调用都显示原生卡；重进对话后历史卡还在；网页版显示官方通用卡，不报错 |
+| **1** | 桥接：读清单、`ctx.dshPocket` 服务、4 条路由、流、invoke 校验（3–4）。`dsh_client`：清单和流的接口（1–2）。App：贡献状态、动作分派与效果白名单、署名外框、逐插件开关（3–4）。插槽：`composer.actions`、`message.actions`、`composer.strip`，以及 `panel` 接进对话详情页签和全部功能（4–5）。新增 6 种块（2–3）。SDK、校验器、文档、2 个示例（3） | 15–19 | 第 0 期；`composer.actions` 依赖 ui.json 胶囊行先接通 | 两个示例插件在本机引擎上原生显示，点按生效；本机冷启动 300 ms 内拿到清单；没有插件时界面零变化；深浅色和字号跟随；胶囊和面板做对称测量测试 |
 | **2** | `tool.card` 上的 invoke 按钮；输入控件、局部状态、公式（与 dsh-ui 二期合做，4–6）；`turn.note`（2）；`header.actions` + `session.menu`（1–2）；`notify`（1–2）；`pets` 宠物包（2–3）；桥接浏览器半侧的 React 渲染器，同一份声明在 DSH 网页版也显示（4–6）；`dsh-pocket-plugin` 技能（1） | 16–22 | 第一期 | 用量插件的回合尾注滚动无掉帧；同一个插件在网页版和 App 两边显示一致 |
 | **3** | 向上游提 Panel surface 提案；dsh-TUI 渲染；中转主机支持（要 ds-harness-remote 放行，或等 std 落地）；`attach` / `play` 效果 | 另估 | 上游 | — |
 
@@ -352,9 +352,9 @@ output: {
 
 | 件 | 内容 |
 |---|---|
-| `@dsh-go/plugin-kit`（npm，TS） | 清单和视图的类型定义；组件构造函数（`metric(...)`、`chart(...)`）；`check` 命令：零依赖，与 App 同源的 JSON Schema，输出和 App 一样的带路径错误，沿用 ui.json `check.mjs` 的做法；`caps` 判断工具函数 |
+| `@dsh-pocket/plugin-kit`（npm，TS） | 清单和视图的类型定义；组件构造函数（`metric(...)`、`chart(...)`）；`check` 命令：零依赖，与 App 同源的 JSON Schema，输出和 App 一样的带路径错误，沿用 ui.json `check.mjs` 的做法；`caps` 判断工具函数 |
 | 文档（中文，另附英文） | ① 快速开始：给已有插件加一个工具卡，5 分钟；② 插槽参考（§3.3 一表）；③ 组件目录：每个组件一张浅色、深色截图 + 上限；④ 动作与效果；⑤ 主机覆盖与降级（§3.6）；⑥ 设计规则：不能自定义什么、为什么；⑦ 兼容与版本；⑧ 自查清单（署名、上限、不收集密钥） |
-| 示例插件（开源，MIT） | `dsh-go-example-usage`：状态条 + 面板 + 推数据；`dsh-go-example-quick`：胶囊 + 消息操作 + invoke；`dsh-go-example-weather`：只有工具卡，第 0 期 |
+| 示例插件（开源，MIT） | `dsh-pocket-example-usage`：状态条 + 面板 + 推数据；`dsh-pocket-example-quick`：胶囊 + 消息操作 + invoke；`dsh-pocket-example-weather`：只有工具卡，第 0 期 |
 | 调试 | App 插件详情页的「原生界面」一行：显示问题列表、最近一次视图大小、invoke 耗时。第二期的网页版渲染器兼作浏览器里的预览 |
 | 技能 `dsh-pocket-plugin` | 和 `dsh-pocket-ui` 同样的分发方式：教用户自己的 agent 写一个本地小插件，例如「在输入框加个按钮，把剪贴板译成英文」。写在 `$DSH_HOME` 下按路径加载，用 `check` 自查。声明式格式加上有界目录，正是 LLM 写得稳的形状 |
 
@@ -362,9 +362,9 @@ output: {
 
 | 风险 | 可能性 | 后果 | 对策 |
 |---|---|---|---|
-| 生态冷启动：没人专门给 dsh-go 写适配 | 高 | 协议空转 | 工具卡零成本（一个函数）；第二期起同一份声明在网页版也显示，变成「写一次两边用」；`dsh-pocket-plugin` 技能让用户的 agent 当作者；我们给 dsh-cost-meter、dsh-visualize 这类热门包提适配 PR（先征得作者同意） |
+| 生态冷启动：没人专门给 DSH Pocket 写适配 | 高 | 协议空转 | 工具卡零成本（一个函数）；第二期起同一份声明在网页版也显示，变成「写一次两边用」；`dsh-pocket-plugin` 技能让用户的 agent 当作者；我们给 dsh-cost-meter、dsh-visualize 这类热门包提适配 PR（先征得作者同意） |
 | 目录不够用，作者要的视觉做不出来 | 中 | 插件仍走网页岛 | 接受。收集需求再加组件；L4 明确不做 |
-| 中转主机只有工具卡 | 确定 | 中转用户看不到面板和按钮 | 文档写明；向 ds-harness-remote 提放行 `/dsh-go/*`，或等 std |
+| 中转主机只有工具卡 | 确定 | 中转用户看不到面板和按钮 | 文档写明；向 ds-harness-remote 提放行 `/dsh-pocket/*`，或等 std |
 | 协议公开后要长期兼容 | 确定 | 维护负担 | v1 保持小：16 种组件、10 个插槽；先给示例插件和受邀作者用，定型后再写进公开文档 |
 | 官方 `@dsh-std/ui` 将来定了不同格式 | 中 | 要迁移 | 主动提案；渲染器和格式解耦，到时只换坐标 |
 | 消息级内容拖慢列表 | 低 | 掉帧 | 工具卡来自记录、尾注来自批量订阅；解析结果按内容缓存（沿用 `dsh-ui` 的 LRU） |

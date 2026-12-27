@@ -1,6 +1,6 @@
 // The share card (晒成果) — a fixed-width poster of a reply, a stretch of a
 // conversation, a file or a plugin, in the app's own type and the person's
-// accent colour, with the dsh-go lockup and a QR code to the project page.
+// accent colour, with the DSH Pocket lockup and a QR code to the project page.
 
 import 'dart:ui' show ImageFilter;
 
@@ -67,7 +67,7 @@ enum ShareTemplate {
 /// │                  ╰─────────────────╯  │
 /// │ The answer, as Markdown, ▢ pictures…  │
 /// │ ───────────────────────────────────── │
-/// │ ◖● dsh-go                     ▣▣▣▣    │  brand + QR; the QR's corner
+/// │ ◖● DSH Pocket                 ▣▣▣▣    │  brand + QR; the QR's corner
 /// │    手机上的 DSH · 扫码获取       ▣▣▣▣    │  as far from both edges
 /// └──────────────────────────────────────┘
 /// ```

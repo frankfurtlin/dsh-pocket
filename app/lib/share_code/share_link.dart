@@ -1,7 +1,7 @@
 // Share links (docs/design/share-codes.md).
 //
-//   dshgo://share/<kind>?p=<code>                app link, code inline
-//   dshgo://share/profile?gist=<id>&c=<sum>      a profile too large to inline
+//   dshpocket://share/<kind>?p=<code>                app link, code inline
+//   dshpocket://share/profile?gist=<id>&c=<sum>      a profile too large to inline
 //   <shareLandingUrl>#p=<code>                    the same on the landing page
 //   <shareLandingUrl>#gist=<id>&c=<sum>
 //
@@ -25,7 +25,7 @@ const _landingUrls = [shareLandingUrl];
 const shareLinkHost = 'share';
 
 /// Longest web link carried inline (comfortable in a QR code); a larger
-/// profile goes to a Gist or a `.dshgo` file.
+/// profile goes to a Gist or a `.dshpocket` file.
 const maxInlineLinkChars = 1800;
 
 /// GitHub Gist ids are hex.
@@ -51,7 +51,7 @@ class ShareLink {
 
   bool get isGist => gistId != null;
 
-  /// `dshgo://share/…`.
+  /// `dshpocket://share/…`.
   Uri get appLink => isGist
       ? Uri(
           scheme: appLinkScheme,

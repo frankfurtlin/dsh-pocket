@@ -35,7 +35,7 @@ int Run(int argc, char** argv) {
   assert(std::string(std::getenv("HOME")) == options.guest_root + "/root");
   assert(std::string(std::getenv("DSH_AGENTS_HOME")) == options.guest_root + "/root/.agents");
   assert(std::string(std::getenv("NODE_COMPILE_CACHE")) == options.cache_dir + "/node-compile-cache");
-  assert(std::string(std::getenv("DSH_GO_OHOS_NATIVE_LIBRARY_DIR")) == options.native_library_dir);
+  assert(std::string(std::getenv("DSH_POCKET_OHOS_NATIVE_LIBRARY_DIR")) == options.native_library_dir);
   entered = true;
   if (scenario == "stop-race") while (!stop_calls) std::this_thread::yield();
   active = true;
@@ -91,7 +91,7 @@ int main(int argc, char** argv) {
   for (const char* name : {"runtime/ohos/preload.mjs", "node_modules/@deepseek-ai/dsh/lib/bin.js",
                          "runtime/ohos/process/index.mjs", "runtime/ohos/process/sandbox.mjs",
                          "runtime/ohos/lifecycle/index.mjs", "runtime/ohos/capabilities/index.mjs",
-                         "runtime/bridge/dsh-go-bridge/lib/index.js", "runtime/ohos/process/child-process.mjs",
+                         "runtime/bridge/dsh-pocket-bridge/lib/index.js", "runtime/ohos/process/child-process.mjs",
                          "runtime/ohos/phone/index.mjs"}) {
     auto path = std::filesystem::path(options.runtime_root) / name;
     std::filesystem::create_directories(path.parent_path()); std::ofstream(path) << "// fixture only\n";
@@ -99,7 +99,7 @@ int main(int argc, char** argv) {
   const std::string previous_home = std::getenv("DSH_HOME") ? std::getenv("DSH_HOME") : "";
   setenv("HOME", "/inherited-user-home", 1);
   setenv("DSH_AGENTS_HOME", "/inherited-agents-home", 1);
-  setenv("DSH_GO_OHOS_NATIVE_LIBRARY_DIR", "/inherited-value-must-be-restored", 1);
+  setenv("DSH_POCKET_OHOS_NATIVE_LIBRARY_DIR", "/inherited-value-must-be-restored", 1);
   if (scenario == "native-relative") options.native_library_dir = "libs";
   if (scenario == "native-root") options.native_library_dir = "/";
   if (scenario == "native-missing-dir") options.native_library_dir += "/missing";
@@ -114,7 +114,7 @@ int main(int argc, char** argv) {
     std::ofstream(base / "outside.so") << "outside fixture";
     std::filesystem::create_symlink(base / "outside.so", flock);
   }
-  if (scenario == "native-env-override") options.env["DSH_GO_OHOS_NATIVE_LIBRARY_DIR"] = "/untrusted";
+  if (scenario == "native-env-override") options.env["DSH_POCKET_OHOS_NATIVE_LIBRARY_DIR"] = "/untrusted";
   if (scenario == "layout-no-guest") options.guest_root.clear();
   if (scenario == "layout-relative-guest") options.guest_root = "runtime/rootfs";
   if (scenario == "layout-root-guest") options.guest_root = "/";
@@ -199,7 +199,7 @@ int main(int argc, char** argv) {
   assert((std::getenv("DSH_HOME") ? std::getenv("DSH_HOME") : "") == previous_home);
   assert(std::string(std::getenv("HOME")) == "/inherited-user-home");
   assert(std::string(std::getenv("DSH_AGENTS_HOME")) == "/inherited-agents-home");
-  assert(std::string(std::getenv("DSH_GO_OHOS_NATIVE_LIBRARY_DIR")) == "/inherited-value-must-be-restored");
+  assert(std::string(std::getenv("DSH_POCKET_OHOS_NATIVE_LIBRARY_DIR")) == "/inherited-value-must-be-restored");
   try { host.Start(options, Run, Stop); assert(false); }
   catch (const dsh::HostError& error) { assert(error.code == "ERR_OHOS_HOST_ALREADY_STARTED"); }
   host.Stop();

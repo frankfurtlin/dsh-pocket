@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Agent/phone bridge: the second accessibility service the bridge drives (bridge/A11yService.java).
-     Kept separate from phone_a11y (dsh-Go's own screen control) on purpose: that one is wired to the
+     Kept separate from phone_a11y (dsh-pocket's own screen control) on purpose: that one is wired to the
      local engine's tool set, this one answers the bridge-server's a11y.* operations. -->
 <resources>
     <string name="bridge_a11y_label">DSH 手机桥 · 无障碍</string>

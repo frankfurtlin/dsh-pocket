@@ -3,7 +3,7 @@
 // ignore_for_file: lines_longer_than_80_chars
 
 /// The self-contained conversation page 「导出为网页」 fills in
-/// (`__DSHGO_TITLE__`, `__DSHGO_DATA__`; see conversation_html.dart).
+/// (`__DSHPOCKET_TITLE__`, `__DSHPOCKET_DATA__`; see conversation_html.dart).
 const replayViewerPage = r'''<!doctype html>
 <html lang="zh-CN">
 <head>
@@ -11,10 +11,10 @@ const replayViewerPage = r'''<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-SQx9DjHcIv7KDXzxussj4x+ZyUAaCegGkYXT1lOZc8A='; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ipgpD/xJG9WdP3J69cSRANdUXwQA2wTNv0gMxvT/7Ac='; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="color-scheme" content="light dark">
-<title>__DSHGO_TITLE__</title>
-<style>/* dsh-go conversation viewer (viewer.js). Shared by the landing page and the
+<title>__DSHPOCKET_TITLE__</title>
+<style>/* DSH Pocket conversation viewer (viewer.js). Shared by the landing page and the
    self-contained page the app exports (app/tool/make_replay_viewer.py inlines
    it). Colours follow the app's default theme (雾蓝), light and dark. */
 
@@ -243,11 +243,11 @@ const replayViewerPage = r'''<!doctype html>
 </head>
 <body class="dv-page">
 <div id="dv-root"></div>
-<script type="application/json" id="dshgo-data">__DSHGO_DATA__</script>
-<script>// dsh-go conversation viewer (docs/design/share-codes.md). One source,
+<script type="application/json" id="dshpocket-data">__DSHPOCKET_DATA__</script>
+<script>// DSH Pocket conversation viewer (docs/design/share-codes.md). One source,
 // three ways a conversation arrives ([boot]):
 //
-//   - a `.dshgo` file picked or dropped on the landing page (site/share/);
+//   - a `.dshpocket` file picked or dropped on the landing page (site/share/);
 //   - the app's 「导出为网页」: this script inlined into one self-contained
 //     page with the file in it (app/tool/make_replay_viewer.py →
 //     app/lib/share_code/replay_viewer.g.dart);
@@ -274,8 +274,8 @@ const replayViewerPage = r'''<!doctype html>
       "allText": "全文",
       "progress": "回放进度",
       "speed": "倍速",
-      "openApp": "用 dsh-go 打开",
-      "download": "下载 dsh-go",
+      "openApp": "用 DSH Pocket 打开",
+      "download": "下载 DSH Pocket",
       "saveChat": "存为对话文件",
       "pause": "暂停",
       "replay": "重新播放",
@@ -304,11 +304,11 @@ const replayViewerPage = r'''<!doctype html>
       "achieved": "已达成",
       "pickFile": "选择文件",
       "viewChat": "查看对话",
-      "pickHint": "选择或拖入 .dshgo 文件",
+      "pickHint": "选择或拖入 .dshpocket 文件",
       "fileTooLarge": "文件太大",
       "drop": "松手打开",
       "opening": "正在打开…",
-      "errorNewer": "需要更新 dsh-go 才能打开",
+      "errorNewer": "需要更新 DSH Pocket 才能打开",
       "errorBrowser": "这个浏览器打不开，换个新版浏览器试试",
       "errorKind": "这不是对话文件",
       "errorGone": "链接已过期或被删除",
@@ -326,7 +326,7 @@ const replayViewerPage = r'''<!doctype html>
       "messages": "{n} 条消息",
       "thoughts": "{n} 段思考",
       "tokenCount": "{count} tokens",
-      "viewerTitle": "查看对话 · dsh-go"
+      "viewerTitle": "查看对话 · DSH Pocket"
     },
     "en": {
       "chat": "Chat",
@@ -335,8 +335,8 @@ const replayViewerPage = r'''<!doctype html>
       "allText": "Full text",
       "progress": "Replay progress",
       "speed": "Speed",
-      "openApp": "Open in dsh-go",
-      "download": "Download dsh-go",
+      "openApp": "Open in DSH Pocket",
+      "download": "Download DSH Pocket",
       "saveChat": "Save chat file",
       "pause": "Pause",
       "replay": "Replay",
@@ -365,11 +365,11 @@ const replayViewerPage = r'''<!doctype html>
       "achieved": "Achieved",
       "pickFile": "Choose file",
       "viewChat": "View chat",
-      "pickHint": "Choose or drop a .dshgo file",
+      "pickHint": "Choose or drop a .dshpocket file",
       "fileTooLarge": "File is too large",
       "drop": "Drop to open",
       "opening": "Opening…",
-      "errorNewer": "Update dsh-go to open this",
+      "errorNewer": "Update DSH Pocket to open this",
       "errorBrowser": "Can’t open this in your browser. Try a newer one.",
       "errorKind": "This isn’t a chat file",
       "errorGone": "This link has expired or was deleted",
@@ -402,7 +402,7 @@ const replayViewerPage = r'''<!doctype html>
         "one": "{count} token",
         "other": "{count} tokens"
       },
-      "viewerTitle": "View chat · dsh-go"
+      "viewerTitle": "View chat · DSH Pocket"
     }
   };
 
@@ -492,13 +492,13 @@ const replayViewerPage = r'''<!doctype html>
     return json;
   }
 
-  /** A `.dshgo` file's text (or a bare code): {code, kind, name, assets}. */
+  /** A `.dshpocket` file's text (or a bare code): {code, kind, name, assets}. */
   function readEnvelope(text) {
     var t = String(text).trim();
     if (t.charAt(0) !== '{') return { code: t, assets: null };
     var json;
     try { json = JSON.parse(t); } catch (e) { throw new Error('format'); }
-    if (!json || typeof json.dshgo !== 'number' || typeof json.code !== 'string') throw new Error('format');
+    if (!json || typeof json.dshpocket !== 'number' || typeof json.code !== 'string') throw new Error('format');
     return {
       code: json.code,
       kind: typeof json.kind === 'string' ? json.kind : null,
@@ -615,7 +615,7 @@ const replayViewerPage = r'''<!doctype html>
     return out;
   }
 
-  /** A conversation from a `.dshgo` file's text (or a bare code). */
+  /** A conversation from a `.dshpocket` file's text (or a bare code). */
   async function openFile(text, opts) {
     var env = readEnvelope(text);
     var json = await decodeCode(env.code, opts);
@@ -628,7 +628,7 @@ const replayViewerPage = r'''<!doctype html>
 
   var MAGIC = [0x44, 0x53, 0x47, 0x31]; // "DSG1"
 
-  /** The `.dshgo` text inside a hosted blob: `DSG1` + 12-byte IV + AES-GCM
+  /** The `.dshpocket` text inside a hosted blob: `DSG1` + 12-byte IV + AES-GCM
    *  ciphertext (tag included) of the gzipped file. */
   async function decryptHosted(buffer, keyText) {
     var bytes = new Uint8Array(buffer);
@@ -1227,7 +1227,7 @@ const replayViewerPage = r'''<!doctype html>
       var save = el('button', 'dv-btn dv-secondary', tr('saveChat'));
       save.type = 'button';
       save.addEventListener('click', function () {
-        var url = URL.createObjectURL(new Blob([opts.fileText], { type: 'application/vnd.dshgo+json' }));
+        var url = URL.createObjectURL(new Blob([opts.fileText], { type: 'application/vnd.dshpocket+json' }));
         var a = el('a');
         a.href = url;
         a.download = fileName(conv.title);
@@ -1747,7 +1747,7 @@ const replayViewerPage = r'''<!doctype html>
 
   function fileName(title) {
     var base = textPrefix(String(title || tr('chat')).replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').trim(), 40) || tr('chat');
-    return base + '.dshgo';
+    return base + '.dshpocket';
   }
 
   function card(host, heading, text, button) {
@@ -1762,12 +1762,12 @@ const replayViewerPage = r'''<!doctype html>
     return c;
   }
 
-  /** 「查看对话」: pick a `.dshgo` file or drop one anywhere on the page. */
+  /** 「查看对话」: pick a `.dshpocket` file or drop one anywhere on the page. */
   function opener(host, opts) {
     opts = opts || {};
     var input = el('input');
     input.type = 'file';
-    input.accept = '.dshgo,application/vnd.dshgo+json,application/json';
+    input.accept = '.dshpocket,application/vnd.dshpocket+json,application/json';
     input.hidden = true;
     var pick = el('button', 'dv-btn dv-primary', tr('pickFile'));
     pick.type = 'button';
@@ -1784,7 +1784,7 @@ const replayViewerPage = r'''<!doctype html>
         var text = await file.text();
         var opened = await openFile(text);
         mount(host, opened.conversation, { assets: opened.assets, fileText: text, download: opts.download });
-        document.title = opened.conversation.title + ' · dsh-go';
+        document.title = opened.conversation.title + ' · DSH Pocket';
         detachDrop();
       } catch (e) {
         error.textContent = errorText(e);
@@ -1819,12 +1819,12 @@ const replayViewerPage = r'''<!doctype html>
    *  a hosted link, or the file opener. */
   async function boot(host) {
     host = host || document.getElementById('dv-root');
-    var data = document.getElementById('dshgo-data');
+    var data = document.getElementById('dshpocket-data');
     var embedded = data ? data.textContent.trim() : '';
     try {
       // The exported page has the file here; the template's own marker is
       // split so filling it in can't touch this line.
-      if (embedded && embedded !== '__DSHGO_' + 'DATA__') {
+      if (embedded && embedded !== '__DSHPOCKET_' + 'DATA__') {
         var opened = await openFile(embedded, { trust: true });
         mount(host, opened.conversation, { assets: opened.assets, fileText: embedded });
         return;
@@ -1836,12 +1836,12 @@ const replayViewerPage = r'''<!doctype html>
         if (!key) throw new Error('key');
         card(host, tr('opening'), null, null);
         var hosted = await openHosted(path[1], key);
-        document.title = hosted.conversation.title + ' · dsh-go';
+        document.title = hosted.conversation.title + ' · DSH Pocket';
         mount(host, hosted.conversation, {
           assets: hosted.assets,
           fileText: hosted.fileText,
           // The app opens the same link (the key stays in the fragment).
-          appLink: 'dshgo://' + location.host + location.pathname + location.hash
+          appLink: 'dshpocket://' + location.host + location.pathname + location.hash
         });
         return;
       }
@@ -1867,7 +1867,7 @@ const replayViewerPage = r'''<!doctype html>
       : tr('errorFormat');
   }
 
-  root.DshgoViewer = {
+  root.DshPocketViewer = {
     decodeCode: decodeCode,
     readEnvelope: readEnvelope,
     readConversation: readConversation,
@@ -1884,7 +1884,7 @@ const replayViewerPage = r'''<!doctype html>
     PACE: PACE
   };
 })(typeof window !== 'undefined' ? window : globalThis);
-DshgoViewer.boot();
+DshPocketViewer.boot();
 </script>
 </body>
 </html>

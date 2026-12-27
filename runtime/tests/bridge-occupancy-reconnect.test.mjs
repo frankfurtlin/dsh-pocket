@@ -6,7 +6,7 @@ import { createServer } from 'node:http';
 import { setTimeout as delay } from 'node:timers/promises';
 import vm from 'node:vm';
 
-const client = readFileSync(new URL('../bridge/dsh-go-bridge/lib/client.js', import.meta.url), 'utf8');
+const client = readFileSync(new URL('../bridge/dsh-pocket-bridge/lib/client.js', import.meta.url), 'utf8');
 
 async function bridgePage(t, { failFirst = true } = {}) {
   const posts = [];
@@ -100,7 +100,7 @@ async function bridgePage(t, { failFirst = true } = {}) {
     effect(fn) { const off = fn(); if (off) cleanups.push(off); },
   });
   return {
-    origin, posts, pending, dispose, api: window.__dshGoBridge,
+    origin, posts, pending, dispose, api: window.__dshPocketBridge,
     get failures() { return failures; },
     get reportRuns() { return reportRuns; },
     get stored() { return stored; },

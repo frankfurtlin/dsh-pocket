@@ -1,4 +1,4 @@
-// `dshgo://open/<page>` opens one of the app's pages and
+// `dshpocket://open/<page>` opens one of the app's pages and
 // does nothing else. The bundled guide (docs/guide, the dsh-pocket-guide skill)
 // links to pages this way, so a reply can say 「在这里打开」. A reply's
 // Markdown link reaches the router through [openReplyPageLink]
@@ -12,7 +12,7 @@
 // OS doesn't have yet says that instead.
 //
 // One exception, the shell's tabs: a link whose id is a level-1 tab switches
-// the shell to it instead of pushing a page ([homeTabLinks]) — `dshgo://open/
+// the shell to it instead of pushing a page ([homeTabLinks]) — `dshpocket://open/
 // digest` is the interest push's click intent, and 兴趣推送 is the 消息 tab now.
 
 import 'dart:async';
@@ -28,7 +28,7 @@ import '../ui/settings/index/settings_pages.dart';
 import '../ui/shell/home_tab_nav.dart' show showHomeTab;
 import 'app_links.dart';
 
-/// The host of page links: `dshgo://open/<page>`.
+/// The host of page links: `dshpocket://open/<page>`.
 const pageLinkHost = 'open';
 
 /// 全部功能 pages a link may open that aren't settings, by their
@@ -41,7 +41,7 @@ const catalogPageLinks = <String>{'cordis', 'agent-team', 'community', 'ds-bot',
 Set<String> get pageLinkIds => {...SettingsIndex.linkIds, ...catalogPageLinks};
 
 /// Links that name a home-shell tab instead of a page pushed over it: the tab
-/// switches. Only the messages tab so far — `dshgo://open/digest` is the click
+/// switches. Only the messages tab so far — `dshpocket://open/digest` is the click
 /// intent of the interest push's notification (android/.../digest/DigestSync.kt
 /// TAP_URI), and 兴趣推送 is the shell's second tab now.
 const homeTabLinks = <String, HomeTab>{'digest': HomeTab.messages};
@@ -49,7 +49,7 @@ const homeTabLinks = <String, HomeTab>{'digest': HomeTab.messages};
 /// The tab [id] shows in place (null: it's a page to push).
 HomeTab? homeTabForLink(String id) => homeTabLinks[id];
 
-/// The page id [uri] names: exactly `dshgo://open/<id>` (a trailing slash is
+/// The page id [uri] names: exactly `dshpocket://open/<id>` (a trailing slash is
 /// fine) with an id from [pageLinkIds]; null otherwise.
 String? pageLinkId(Uri uri) {
   if (uri.scheme.toLowerCase() != appLinkScheme || uri.host.toLowerCase() != pageLinkHost) return null;
@@ -97,7 +97,7 @@ final pageLinkResolverProvider = Provider<PageResolver>((ref) {
       : pageForId(id, sessionId);
 });
 
-/// Routes `dshgo://open/…` to its page, pushed over the home route, or to its
+/// Routes `dshpocket://open/…` to its page, pushed over the home route, or to its
 /// tab ([homeTabLinks]) where the id names one. [session] reads the conversation
 /// open in the chat. Returns the unregister function.
 VoidCallback registerPageLinks(LinkRouter router, {String? Function()? session, PageResolver page = pageForId}) =>
@@ -120,7 +120,7 @@ VoidCallback registerPageLinks(LinkRouter router, {String? Function()? session, 
       return true;
     });
 
-/// A link tapped in a reply: when it is a page link (any `dshgo://open/…`),
+/// A link tapped in a reply: when it is a page link (any `dshpocket://open/…`),
 /// hands it to the router — which opens the page, or shows its toast for one
 /// it doesn't know — and returns true. False for every other link.
 bool openReplyPageLink(BuildContext context, String url) {

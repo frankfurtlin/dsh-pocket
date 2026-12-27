@@ -1,6 +1,6 @@
 # 手机操控的悬浮条（小球 · 胶囊 · 卡片）
 
-DSH 用无障碍服务操作手机时，浮在其他应用上面的控制条，以及贴着屏幕边缘的一圈色带。代码在 `app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/a11y/`：`ControlOverlay.kt`（窗口、确认卡、交还卡、形态之间的编排、拖动、避让键盘和确认卡）、`OverlayCapsule.kt`（胶囊和卡片）、`OverlayBall.kt`（小球）、`OverlayLook.kt`（颜色、图形、标记）、`EdgeBeam.kt`（边缘色带）、`OverlayModel.kt`、`FoldClock.kt`、`OverlayPrefs.kt` 和 `EdgeBeamModel.kt`（纯 Kotlin 的状态、位置与尺寸，JVM 单测覆盖）。
+DSH 用无障碍服务操作手机时，浮在其他应用上面的控制条，以及贴着屏幕边缘的一圈色带。代码在 `app/android/app/src/main/kotlin/top/frankfurtlin/dshpocket/phone/a11y/`：`ControlOverlay.kt`（窗口、确认卡、交还卡、形态之间的编排、拖动、避让键盘和确认卡）、`OverlayCapsule.kt`（胶囊和卡片）、`OverlayBall.kt`（小球）、`OverlayLook.kt`（颜色、图形、标记）、`EdgeBeam.kt`（边缘色带）、`OverlayModel.kt`、`FoldClock.kt`、`OverlayPrefs.kt` 和 `EdgeBeamModel.kt`（纯 Kotlin 的状态、位置与尺寸，JVM 单测覆盖）。
 
 ## 0. 结论
 
@@ -44,7 +44,7 @@ DSH 用无障碍服务操作手机时，浮在其他应用上面的控制条，�
 1. 头部：和胶囊同一行，在卡片最下面；⌃ 转成 ⌄。
 2. 应用 · 免确认（12，三级文字），紧贴在头部那行字上面。
 3. 最近几步：最多 3 条（矮屏 1 条），新的在下（最靠近头部）；挂在标记上方的一条细时间线上。只记动作（点、输入、滚动、按键），不记「正在看屏幕」；和头部同一条不重复。
-4. 已解除限制（有任一项解除时）：浅砖红底，「已解除限制」加粗，下一行是解除了哪几项，右侧「查看 ›」打开 `dshgo://open/phone-unlocks`。
+4. 已解除限制（有任一项解除时）：浅砖红底，「已解除限制」加粗，下一行是解除了哪几项，右侧「查看 ›」打开 `dshpocket://open/phone-unlocks`。
 5. 插话框：点一下才拿键盘（窗口此前不可聚焦）；有字时发送键变成主色圆。键盘出来时整个控件抬到键盘上面（§1 位置）。发送后收回胶囊，那一行显示「已发给 DSH：…」2.5 s。
 6. 收成小球（卡片最上面）：附一行「按住小球 1 秒可直接停止」，教会小球的停止手势。
 

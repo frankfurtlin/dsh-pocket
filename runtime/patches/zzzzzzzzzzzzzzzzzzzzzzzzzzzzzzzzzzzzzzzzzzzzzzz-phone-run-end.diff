@@ -20,7 +20,7 @@
 +            const capturedEpoch = epoch;
 +            agent.ctx.on('session/event', (subject, event) => {
 +                if (subject !== session || event.type !== 'turn/end') return;
-+                emitAgentEvent(agent.ctx, agent, 'dsh-go/phone-run-end', {
++                emitAgentEvent(agent.ctx, agent, 'dsh-pocket/phone-run-end', {
 +                    sessionId, runId: `${capturedEpoch}:${event.data.turn}`,
 +                    completion: event.data.reason?.kind === 'completed' ? 'completed'
 +                        : ['aborted', 'error', 'blocked', 'max-tokens'].includes(event.data.reason?.kind) ? 'other' : 'unknown',
@@ -39,11 +39,11 @@
 -			call: (args, execution) => client.callTool({
 -				name: tool.name,
 -				arguments: args,
--				...opts.dshGoPhoneCaller && execution.phoneCaller !== void 0
+-				...opts.dshPocketPhoneCaller && execution.phoneCaller !== void 0
 +			call: (args, execution) => {
-+				const caller = opts.dshGoPhoneCaller && execution.phoneCaller !== void 0
- 					&& client.getServerCapabilities()?.experimental?.["dsh-go/phone-caller"]?.v === 1
--					? { _meta: { ["dsh-go/phone-caller"]: { v: 1, ...execution.phoneCaller, callId: execution.callId } } } : {}
++				const caller = opts.dshPocketPhoneCaller && execution.phoneCaller !== void 0
+ 					&& client.getServerCapabilities()?.experimental?.["dsh-pocket/phone-caller"]?.v === 1
+-					? { _meta: { ["dsh-pocket/phone-caller"]: { v: 1, ...execution.phoneCaller, callId: execution.callId } } } : {}
 -			}, {
 -				signal: execution.signal,
 -				timeout: opts.toolCallTimeoutMs,
@@ -54,8 +54,8 @@
 +				return client.callTool({
 +					name: tool.name,
 +					arguments: args,
-+					...caller !== void 0 ? { _meta: { ["dsh-go/phone-caller"]: { v: 1, ...caller, callId: execution.callId,
-+						...(client.getServerCapabilities()?.experimental?.["dsh-go/phone-caller"]?.runLifecycle === 1 ? { runLifecycle: 1 } : {}) } } } : {}
++					...caller !== void 0 ? { _meta: { ["dsh-pocket/phone-caller"]: { v: 1, ...caller, callId: execution.callId,
++						...(client.getServerCapabilities()?.experimental?.["dsh-pocket/phone-caller"]?.runLifecycle === 1 ? { runLifecycle: 1 } : {}) } } } : {}
 +				}, {
 +					signal: execution.signal,
 +					timeout: opts.toolCallTimeoutMs,
@@ -75,10 +75,10 @@
  		registrationFailure: "contain",
  		serverName: config.serverName,
  		toolCallTimeoutMs: config.toolCallTimeoutMs,
--		dshGoPhoneCaller: config.transport === "stdio" && config.dshGoPhoneCaller === true
-+		dshGoPhoneCaller: config.transport === "stdio" && config.dshGoPhoneCaller === true,
+-		dshPocketPhoneCaller: config.transport === "stdio" && config.dshPocketPhoneCaller === true
++		dshPocketPhoneCaller: config.transport === "stdio" && config.dshPocketPhoneCaller === true,
 +		onPhoneCall(generation, caller) {
-+			if (generation.getServerCapabilities()?.experimental?.["dsh-go/phone-caller"]?.runLifecycle === 1) {
++			if (generation.getServerCapabilities()?.experimental?.["dsh-pocket/phone-caller"]?.runLifecycle === 1) {
 +				const key = phoneKey(caller);
 +				if (!phoneRuns.has(key) && phoneRuns.size >= 256)
 +					throw new Error(`${label}: too many phone runs awaiting an end; restart the local engine`);
@@ -92,7 +92,7 @@
  	let firstAttemptError;
  	/** A generation may act only while it is the current one on a live plugin. */
  	const isCurrent = (generation) => !disposed && client === generation;
-+	const removePhoneEnd = opts.dshGoPhoneCaller ? ctx.on("dsh-go/phone-run-end", async ({ sessionId, runId, completion }) => {
++	const removePhoneEnd = opts.dshPocketPhoneCaller ? ctx.on("dsh-pocket/phone-run-end", async ({ sessionId, runId, completion }) => {
 +		const key = phoneKey({ sessionId, runId });
 +		const generation = phoneRuns.get(key);
 +		if (generation === void 0) return;
@@ -102,7 +102,7 @@
 +			return;
 +		}
 +		try {
-+			await generation.request({ method: "dsh-go/phone-run-end", params: { v: 1, sessionId, runId, completion } },
++			await generation.request({ method: "dsh-pocket/phone-run-end", params: { v: 1, sessionId, runId, completion } },
 +				specTypeSchemas.EmptyResultSchema, { timeout: config.toolCallTimeoutMs });
 +		} catch {
 +			// No caller AbortSignal: cancelled turns still need to retire native work.
@@ -134,7 +134,7 @@
 +        /** Managed phone lifecycle, derived from the captured Agent epoch and real session turn/end.
 +         * @mode emit
 +         */
-+        'dsh-go/phone-run-end'(this: Scoped<Agent>, payload: {
++        'dsh-pocket/phone-run-end'(this: Scoped<Agent>, payload: {
 +            agent: Agent; sessionId: string; runId: string; completion: 'completed' | 'other' | 'unknown';
 +        }): Promise<void> | void;
          /**
@@ -145,7 +145,7 @@
 @@ -23,6 +23,8 @@
      toolCallTimeoutMs: number;
      /** Explicitly enabled only for the managed local phone server. */
-     dshGoPhoneCaller?: boolean;
+     dshPocketPhoneCaller?: boolean;
 +    /** Internal observer of the actual metadata-bearing dispatch, never model arguments. */
 +    onPhoneCall?: (client: Client, caller: Readonly<{ sessionId: string; runId: string }>) => void;
  }

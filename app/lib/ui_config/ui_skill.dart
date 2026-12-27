@@ -42,7 +42,7 @@ const uiSkillManagedMarker = '# dsh-pocket:managed';
 /// Markers that make a skill folder "managed" (safe to overwrite): the current
 /// one plus the one earlier releases wrote, so installs from before the rename
 /// keep getting updated instead of counting as user-owned.
-const uiSkillManagedMarkers = [uiSkillManagedMarker, '# dsh-go:managed'];
+const uiSkillManagedMarkers = [uiSkillManagedMarker, '# dsh-pocket:managed'];
 
 final _safePath = RegExp(r'^[A-Za-z0-9_-][A-Za-z0-9._-]*(/[A-Za-z0-9_-][A-Za-z0-9._-]*)*$');
 
@@ -123,17 +123,17 @@ String uiSkillShellScript(UiSkillBundle bundle) {
   out.writeln('mkdir -p "\$d"${dirs.map((d) => ' "\$d/$d"').join()}');
   var n = 0;
   for (final MapEntry(key: path, value: text) in bundle.writeOrder) {
-    var tag = 'DSHGO_EOF_$n';
+    var tag = 'DSHPOCKET_EOF_$n';
     while (text.split('\n').contains(tag)) {
       tag = '${tag}_';
     }
     n++;
     final body = text.endsWith('\n') ? text : '$text\n';
     out
-      ..writeln("cat > \"\$d/$path.dsh-go-tmp\" <<'$tag'")
+      ..writeln("cat > \"\$d/$path.dsh-pocket-tmp\" <<'$tag'")
       ..write(body)
       ..writeln(tag)
-      ..writeln('mv "\$d/$path.dsh-go-tmp" "\$d/$path"');
+      ..writeln('mv "\$d/$path.dsh-pocket-tmp" "\$d/$path"');
   }
   out.writeln("echo 'DSHAPP skill=installed'");
   return out.toString();

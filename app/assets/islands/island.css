@@ -1,28 +1,28 @@
-/* dsh-go web island: the official DSH Web client with everything hidden but
+/* dsh-pocket web island: the official DSH Web client with everything hidden but
  * one slot (docs/design/plugin-seams.md §6.1). island.js marks the nodes; this
- * sheet only reacts to its data-dsh-go-island marks and never to hashed class
+ * sheet only reacts to its data-dsh-pocket-island marks and never to hashed class
  * names, so a DSH upgrade can make an island fail its ready gate but never
  * show the wrong page.
  *
- *   html[data-dsh-go-island]          island mode is on
- *   [data-dsh-go-island~=frame]       the box pinned to the viewport
- *   [data-dsh-go-island~=path]        wrappers between the frame and the slot
- *   [data-dsh-go-island~=off]         siblings of the path: out of the layout
- *   [data-dsh-go-island~=chain]       ancestors of the frame: no containing
+ *   html[data-dsh-pocket-island]          island mode is on
+ *   [data-dsh-pocket-island~=frame]       the box pinned to the viewport
+ *   [data-dsh-pocket-island~=path]        wrappers between the frame and the slot
+ *   [data-dsh-pocket-island~=off]         siblings of the path: out of the layout
+ *   [data-dsh-pocket-island~=chain]       ancestors of the frame: no containing
  *                                     block for a fixed box (transforms off)
- *   [data-dsh-go-island~=shown]       the slot outlet (display: contents)
- *   [data-dsh-go-island~=layer]       menus / popovers the island's own
+ *   [data-dsh-pocket-island~=shown]       the slot outlet (display: contents)
+ *   [data-dsh-pocket-island~=layer]       menus / popovers the island's own
  *                                     content opened (portals on <body>)
  */
 
-html[data-dsh-go-island],
-html[data-dsh-go-island] body {
+html[data-dsh-pocket-island],
+html[data-dsh-pocket-island] body {
   background: transparent !important;
   overflow: hidden !important;
   overscroll-behavior: none !important;
 }
 
-html[data-dsh-go-island] body {
+html[data-dsh-pocket-island] body {
   --dsh-boot-bg: transparent;
 }
 
@@ -32,14 +32,14 @@ html[data-dsh-go-island] body {
  * own `visibility: visible` and would show through an inherited hide. Inside
  * the frame, the slot and the layers nothing is touched, so their own
  * hidden parts (tooltips, collapsed rows) stay hidden. */
-html[data-dsh-go-island] body *:not(
-    [data-dsh-go-island~="frame"], [data-dsh-go-island~="frame"] *,
-    [data-dsh-go-island~="shown"], [data-dsh-go-island~="shown"] *,
-    [data-dsh-go-island~="layer"], [data-dsh-go-island~="layer"] *) {
+html[data-dsh-pocket-island] body *:not(
+    [data-dsh-pocket-island~="frame"], [data-dsh-pocket-island~="frame"] *,
+    [data-dsh-pocket-island~="shown"], [data-dsh-pocket-island~="shown"] *,
+    [data-dsh-pocket-island~="layer"], [data-dsh-pocket-island~="layer"] *) {
   visibility: hidden !important;
 }
 
-html[data-dsh-go-island] [data-dsh-go-island~="chain"] {
+html[data-dsh-pocket-island] [data-dsh-pocket-island~="chain"] {
   transform: none !important;
   filter: none !important;
   backdrop-filter: none !important;
@@ -48,11 +48,11 @@ html[data-dsh-go-island] [data-dsh-go-island~="chain"] {
   will-change: auto !important;
 }
 
-html[data-dsh-go-island] [data-dsh-go-island~="frame"] {
+html[data-dsh-pocket-island] [data-dsh-pocket-island~="frame"] {
   visibility: visible !important;
   position: fixed !important;
-  top: var(--dsh-go-island-top, 0px) !important;
-  bottom: var(--dsh-go-island-bottom, 0px) !important;
+  top: var(--dsh-pocket-island-top, 0px) !important;
+  bottom: var(--dsh-pocket-island-bottom, 0px) !important;
   left: 0 !important;
   right: 0 !important;
   width: auto !important;
@@ -76,24 +76,24 @@ html[data-dsh-go-island] [data-dsh-go-island~="frame"] {
   overscroll-behavior: contain !important;
   -webkit-overflow-scrolling: touch;
   box-sizing: border-box !important;
-  padding: var(--dsh-go-island-pad-y, 0px) var(--dsh-go-island-pad-x, 0px) !important;
+  padding: var(--dsh-pocket-island-pad-y, 0px) var(--dsh-pocket-island-pad-x, 0px) !important;
   z-index: 1 !important;
 }
 
-html[data-dsh-go-island] [data-dsh-go-island~="frame"][data-dsh-go-island~="block"] {
+html[data-dsh-pocket-island] [data-dsh-pocket-island~="frame"][data-dsh-pocket-island~="block"] {
   display: block !important;
 }
 
 /* A panel island grows to its content first (size messages), so the
  * scrollbar only shows once the panel is full. */
-html[data-dsh-go-island][data-dsh-go-island-form="panel"] [data-dsh-go-island~="frame"] {
+html[data-dsh-pocket-island][data-dsh-pocket-island-form="panel"] [data-dsh-pocket-island~="frame"] {
   scrollbar-width: none !important;
 }
 
 /* Wrappers between the frame and the slot hold one visible child each (the
  * rest is out of the layout): plain blocks, so a grid or a centred column
  * around the slot doesn't push it sideways. */
-html[data-dsh-go-island] [data-dsh-go-island~="path"] {
+html[data-dsh-pocket-island] [data-dsh-pocket-island~="path"] {
   display: block !important;
   margin: 0 !important;
   padding: 0 !important;
@@ -109,17 +109,17 @@ html[data-dsh-go-island] [data-dsh-go-island~="path"] {
   transform: none !important;
 }
 
-html[data-dsh-go-island] [data-dsh-go-island~="off"] {
+html[data-dsh-pocket-island] [data-dsh-pocket-island~="off"] {
   display: none !important;
 }
 
-html[data-dsh-go-island] [data-dsh-go-island~="shown"],
-html[data-dsh-go-island] [data-dsh-go-island~="layer"] {
+html[data-dsh-pocket-island] [data-dsh-pocket-island~="shown"],
+html[data-dsh-pocket-island] [data-dsh-pocket-island~="layer"] {
   visibility: visible !important;
 }
 
 /* An overlay island leaves the official frame where it is: only its own
  * entries show, and the WebView passes touches outside them through. */
-html[data-dsh-go-island][data-dsh-go-island-form="overlay"] [data-dsh-go-island~="shown"] {
+html[data-dsh-pocket-island][data-dsh-pocket-island-form="overlay"] [data-dsh-pocket-island~="shown"] {
   pointer-events: auto;
 }

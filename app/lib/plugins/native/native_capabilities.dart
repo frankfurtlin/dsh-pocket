@@ -59,7 +59,7 @@ class NativeCapabilityEffect {
     if (type is! String ||
         op is! String ||
         instance is! String ||
-        !dshGoValidId(instance) ||
+        !dshPocketValidId(instance) ||
         lease is! String ||
         lease.isEmpty ||
         lease.length > 256) {
@@ -77,7 +77,7 @@ class NativeCapabilityEffect {
     if (type == 'audio' && op == 'play') {
       fields.addAll(const {'src', 'key'});
       final src = value['src'];
-      if (src is! String || !src.startsWith('media:') || !dshGoValidId(src.substring(6))) return null;
+      if (src is! String || !src.startsWith('media:') || !dshPocketValidId(src.substring(6))) return null;
       resource = src.substring(6);
       if (value.containsKey('key')) {
         final k = value['key'];
@@ -87,7 +87,7 @@ class NativeCapabilityEffect {
     } else if (type == 'overlay') {
       fields.add('id');
       final id = value['id'];
-      if (id is! String || !dshGoValidId(id)) return null;
+      if (id is! String || !dshPocketValidId(id)) return null;
       resource = id;
     }
     if (value.keys.any((k) => !fields.contains(k))) return null;
@@ -98,14 +98,14 @@ class NativeCapabilityEffect {
 /// Reads a clip into the app's private cache: `<cache>/native-media/<owner>/clip`.
 typedef NativeMediaDownload = Future<(File, String)> Function(String pkg, NativeCapabilityEffect effect, String owner);
 
-/// [NativeMediaDownload] over the Host's bridge ([DshGoApi.readDshGoMedia]).
+/// [NativeMediaDownload] over the Host's bridge ([DshPocketApi.readDshPocketMedia]).
 Future<(File, String)> downloadNativeMedia(
   DshClient client,
   String pkg,
   NativeCapabilityEffect effect,
   String owner,
 ) async {
-  final media = await client.readDshGoMedia(pkg, effect.resource!, lease: effect.lease, key: effect.key);
+  final media = await client.readDshPocketMedia(pkg, effect.resource!, lease: effect.lease, key: effect.key);
   final root = Directory('${(await getTemporaryDirectory()).path}/native-media');
   final directory = Directory('${root.path}/$owner');
   await directory.create(recursive: true);
@@ -143,7 +143,7 @@ class _Owner {
   final String pkg;
   final String instance;
   final String lease;
-  final DshGoScope scope;
+  final DshPocketScope scope;
   final String conn;
 
   /// Roles running now, roles ever started, roles that have ended.
@@ -162,7 +162,7 @@ class _Owner {
   int audioGeneration = 0;
   bool granted = false, denied = false, speaking = false;
   File? file;
-  StreamSubscription<DshGoEvent>? captions;
+  StreamSubscription<DshPocketEvent>? captions;
   Timer? eventTimer;
 
   Map<String, Object?> get args => {'owner': token, 'generation': generation, 'lease': lease};
@@ -184,13 +184,13 @@ class NativeCapabilityRuntime {
     this._foreground = true,
   }) {
     _links = stream.links.listen((link) {
-      if (link != DshGoLink.open) unawaited(revoke());
+      if (link != DshPocketLink.open) unawaited(revoke());
     });
     _events = platform.events.listen(_event, onError: (Object _) => unawaited(revoke()));
   }
 
   final NativeMediaPlatform platform;
-  final DshGoStream stream;
+  final DshPocketStream stream;
   final NativeMediaDownload download;
   final NativePlugin? Function(String pkg) plugin;
   final String? Function(String pkg)? pluginTitle;
@@ -200,7 +200,7 @@ class NativeCapabilityRuntime {
   final String hostIdentity, hostTitle;
   final String? Function() session;
   final void Function()? onNativeFailure;
-  late final StreamSubscription<DshGoLink> _links;
+  late final StreamSubscription<DshPocketLink> _links;
   late final StreamSubscription<Object?> _events;
   _Owner? _owner;
   int _generation = 0;
@@ -235,7 +235,7 @@ class NativeCapabilityRuntime {
   Future<bool> execute(
     NativeCapabilityEffect effect, {
     required String pkg,
-    required DshGoScope scope,
+    required DshPocketScope scope,
     required String? connection,
     required DateTime tappedAt,
     required DateTime now,
@@ -375,7 +375,7 @@ class NativeCapabilityRuntime {
             if (channel != null && declaration.micro.contains(channel) && stream.negotiatedFeatures.contains('micro')) {
               o.captions = stream.subscribeMicro(pkg: pkg, id: channel, scope: scope).listen((event) {
                 if (!_current(o) || !o.roles.contains('overlay')) return;
-                if (event case DshGoData(data: {'text': final String text})) {
+                if (event case DshPocketData(data: {'text': final String text})) {
                   unawaited(
                     platform
                         .call('updateOverlay', {...o.args, 'text': text})
@@ -616,7 +616,7 @@ final nativeCapabilityDiscoveryProvider = FutureProvider.autoDispose<void>((ref)
   // Establish both dependencies before awaiting: a host switch can dispose this
   // discovery while either platform probe is still pending.
   final mediaProbe = media ? ref.watch(nativePlatformFeaturesProvider.future) : Future.value(<String>{});
-  final fileProbe = declarations.contains('files') && bridge is ClientNativeBridge && bridge.client.canReachDshGo
+  final fileProbe = declarations.contains('files') && bridge is ClientNativeBridge && bridge.client.canReachDshPocket
       ? ref.watch(nativeFileSupportedProvider.future)
       : Future.value(false);
   final (mediaFeatures, fileSupported) = await (mediaProbe, fileProbe).wait;

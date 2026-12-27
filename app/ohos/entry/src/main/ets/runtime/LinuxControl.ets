@@ -156,7 +156,7 @@ export class LinuxControl {
       usingCache: false, usingProxy: false, connectTimeout: 1000, readTimeout: readTimeout, maxLimit: 65536
     };
     if (body !== null) options.extraData = body;
-    const response = await this.request(session.origin + '/dsh-go/v1/linux', options);
+    const response = await this.request(session.origin + '/dsh-pocket/v1/linux', options);
     if (session !== this.session) throw failure('ohos_linux_stale');
     if (response.responseCode === 401) session.cookie = null;
     if (typeof response.result !== 'string') throw failure('ohos_linux_protocol');

@@ -3143,7 +3143,7 @@ abstract class L10n {
   /// No description provided for @androidShellAuthorizeHint.
   ///
   /// In zh, this message translates to:
-  /// **'先安装并启动 Shizuku，再点此按钮允许 dsh-Go。打开本页或刷新不会申请授权。'**
+  /// **'先安装并启动 Shizuku，再点此按钮允许 dsh-pocket。打开本页或刷新不会申请授权。'**
   String get androidShellAuthorizeHint;
 
   /// No description provided for @androidShellStatus.

@@ -8,7 +8,7 @@ import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { createFixture } from './companion-recall-engine.mjs';
-import { createCompanionSignals } from '../../bridge/dsh-go-bridge/lib/companion/signals.js';
+import { createCompanionSignals } from '../../bridge/dsh-pocket-bridge/lib/companion/signals.js';
 
 export async function createSignalsFixture(options = {}) {
   // Under `node --test` this process carries NODE_TEST_CONTEXT, and a nested
@@ -52,7 +52,7 @@ export async function createSignalsFixture(options = {}) {
     await writeFile(join(f.home, 'success.test.mjs'), "import test from 'node:test'; test('PRIVATE_OUTPUT_SENTINEL',()=>{});\n");
     await writeFile(join(f.home, 'failed.test.mjs'), "import test from 'node:test'; test('PRIVATE_FAILURE_SENTINEL',()=>{throw new Error('PRIVATE_ERROR_BODY')});\n");
     await writeFile(join(f.home, 'slow.test.mjs'), "import test from 'node:test'; test('slow',async()=>{await new Promise(r=>setTimeout(r,2000))});\n");
-    const records = [], stop = f.ctx.tools.dshGoCompanionResults.subscribe((record) => records.push(record));
+    const records = [], stop = f.ctx.tools.dshPocketCompanionResults.subscribe((record) => records.push(record));
     let turn = 0;
     async function execute(command, { signal = new AbortController().signal, name = 'bash', args, callId = randomUUID(), ...extra } = {}) {
       const position = { turn: ++turn, step: 1 };

@@ -57,7 +57,7 @@ PREFIX = 'apps/pocket'
 # 之后可以删掉这条，把 LEGACY_PREFIX 置空。
 LEGACY_PREFIX = 'pocket'
 REPO = 'frankfurtlin/dsh-pocket'
-SIGNER = 'CN=DSH Fusion'
+SIGNER = 'CN=DSH Pocket'
 TZ = timezone(timedelta(hours=8))
 
 
@@ -152,6 +152,8 @@ def verify_apk(path: str, name: str, build: str) -> None:
 
     env = {**os.environ, 'PATH': f'{java}:{os.environ.get("PATH", "")}'}
     badging = subprocess.run([aapt, 'dump', 'badging', path], capture_output=True, text=True, env=env).stdout
+    if "package: name='top.frankfurtlin.dshpocket'" not in badging:
+        raise Fail(f'APK 不是新包 top.frankfurtlin.dshpocket：\n{badging.splitlines()[:1]}')
     if f"versionName='{name}'" not in badging:
         raise Fail(f'APK 的 versionName 不是 {name}：\n{badging.splitlines()[:1]}')
     if f"versionCode='{build}'" not in badging:
@@ -318,7 +320,7 @@ def main() -> int:
         handle.write(notes + '\n\n')
         handle.write('## Install\n\n```bash\n')
         handle.write(f'curl -LO https://static.frankfurtlin.top/{PREFIX}/apk/{asset}\n')
-        handle.write('```\n\nAndroid 8.0+, arm64. In-place upgrade keeps settings.\n')
+        handle.write('```\n\nAndroid 8.0+, arm64. New package: install fresh and reconfigure hosts/permissions; the old app data is not imported.\n')
 
     client, bucket, eo = cos_client()
     url = f'{eo}/{PREFIX}/apk/{asset}'

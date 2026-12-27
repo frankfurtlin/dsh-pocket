@@ -3,10 +3,10 @@
 //   node runtime/tests/route-guard.mjs <base-url> <launch-token> [--guard patched|bridge|none] [--expect-unguarded]
 //
 // Checks every registered exact/prefix/upgrade route: no credentials -> rejected by the guard
-// (x-dsh-go-guard: reject), browser cookie -> reaches its handler, cross-site Origin /
+// (x-dsh-pocket-guard: reject), browser cookie -> reaches its handler, cross-site Origin /
 // Sec-Fetch-Site and a rebound Host -> rejected even with the cookie. Then the flows the official
 // client, our WebView and the app's Dart client use (index, static assets, plugin bundles,
-// /api/remote.mux) and, when present, the dsh-go-bridge API. --guard bridge expects the bridge's
+// /api/remote.mux) and, when present, the dsh-pocket-bridge API. --guard bridge expects the bridge's
 // fallback guard (unpatched webserver) instead of the patch, --guard none a bridge with
 // guardRoutes: false on an unpatched webserver (routeGuard must read false); --expect-unguarded inverts the
 // no-credential check to demonstrate the hole on an unpatched build. Node built-ins only.
@@ -65,7 +65,7 @@ function upgrade(path, headers = {}) {
     });
     const done = (status, hdrs, socket) => {
       socket?.destroy();
-      resolve({ status, guard: hdrs?.["x-dsh-go-guard"] === "reject" });
+      resolve({ status, guard: hdrs?.["x-dsh-pocket-guard"] === "reject" });
     };
     req.on("upgrade", (res, socket) => done(res.statusCode, res.headers, socket));
     req.on("response", (res) => { res.resume(); done(res.statusCode, res.headers, res.socket); });
@@ -75,8 +75,8 @@ function upgrade(path, headers = {}) {
   });
 }
 
-const guarded = (r) => r.headers["x-dsh-go-guard"] === "reject";
-const probePath = (kind, path) => (kind === "prefix" ? `${path}/dsh-go-probe` : path);
+const guarded = (r) => r.headers["x-dsh-pocket-guard"] === "reject";
+const probePath = (kind, path) => (kind === "prefix" ? `${path}/dsh-pocket-probe` : path);
 
 console.log("== login (what the WebView and the Dart client do)");
 const login = await request("GET", `/?token=${encodeURIComponent(token)}`);
@@ -155,21 +155,21 @@ check(api.status === 200 && api.body.includes("server-response"), `POST /api/set
 const mux = await upgrade("/api/remote.mux", C);
 check(mux.status === 101, `WebSocket /api/remote.mux with cookie (Dart client) -> ${mux.status}`);
 
-if (table.prefix.includes("/dsh-go")) {
-  console.log("== dsh-go-bridge");
-  const capabilitiesAnon = await request("GET", "/dsh-go/v1/capabilities");
+if (table.prefix.includes("/dsh-pocket")) {
+  console.log("== dsh-pocket-bridge");
+  const capabilitiesAnon = await request("GET", "/dsh-pocket/v1/capabilities");
   check(capabilitiesAnon.status === 401, `capabilities without cookie -> ${capabilitiesAnon.status}`);
-  const capabilities = await request("GET", "/dsh-go/v1/capabilities", { headers: C });
+  const capabilities = await request("GET", "/dsh-pocket/v1/capabilities", { headers: C });
   let negotiated = {};
   try { negotiated = JSON.parse(capabilities.body); } catch {}
   check(capabilities.status === 200 && negotiated.v === 1 && typeof negotiated.bridge === "string"
     && Array.isArray(negotiated.capabilities) && negotiated.capabilities.includes("native-ui"),
     `capabilities with cookie -> ${capabilities.status}, v=${negotiated.v}`);
-  const capabilitiesRefused = await request("GET", "/dsh-go/v1/capabilities", { headers: { ...C, origin: "http://evil.example" } });
+  const capabilitiesRefused = await request("GET", "/dsh-pocket/v1/capabilities", { headers: { ...C, origin: "http://evil.example" } });
   check(capabilitiesRefused.status === 403, `capabilities with cross-site Origin -> ${capabilitiesRefused.status}`);
-  const anon = await request("GET", "/dsh-go/v1/inventory");
+  const anon = await request("GET", "/dsh-pocket/v1/inventory");
   check(anon.status === 401, `inventory without cookie -> ${anon.status}`);
-  const inv = await request("GET", "/dsh-go/v1/inventory", { headers: C });
+  const inv = await request("GET", "/dsh-pocket/v1/inventory", { headers: C });
   let body = {};
   try { body = JSON.parse(inv.body); } catch {}
   check(inv.status === 200 && body.v === 1 && Array.isArray(body.packages), `inventory with cookie -> ${inv.status}, v=${body.v}, ${body.packages?.length ?? 0} packages`);
@@ -177,7 +177,7 @@ if (table.prefix.includes("/dsh-go")) {
   const guardOn = expectGuard !== "none";
   check(body.routeGuard === guardOn && body.routeGuardMode === (guardOn ? expectGuard : "off"),
     `inventory routeGuard=${body.routeGuard} (measured), mode=${body.routeGuardMode}`);
-  check(body.packages?.some((p) => p.name === "dsh-go-bridge" && p.hasClient), "bridge lists its own browser half");
+  check(body.packages?.some((p) => p.name === "dsh-pocket-bridge" && p.hasClient), "bridge lists its own browser half");
   check(body.slots === null && body.bootRev === undefined, "no page has reported yet -> slots null, no bootRev (app probes)");
   const report = {
     bootRev: body.currentRev,
@@ -187,7 +187,7 @@ if (table.prefix.includes("/dsh-go")) {
       "settings.section": [
         { package: "dsh-pet", cell: "dsh-pet-config", order: 50.4, label: "桌宠配置", priority: 0, active: true },
         { package: null, cell: "mystery", order: 0, priority: 0, active: true },
-        { package: "dsh-go-bridge", cell: "mask", order: 0, priority: -1000000007, active: true },
+        { package: "dsh-pocket-bridge", cell: "mask", order: 0, priority: -1000000007, active: true },
       ],
       "sidebar.right.pane.tab": [
         { package: "dsh-pet", cell: "dsh-pet:panel", order: 0, label: "桌宠", active: true,
@@ -195,19 +195,19 @@ if (table.prefix.includes("/dsh-go")) {
       ],
     },
   };
-  const post = await request("POST", "/dsh-go/v1/occupancy", {
+  const post = await request("POST", "/dsh-pocket/v1/occupancy", {
     headers: { ...C, "content-type": "application/json", origin: base.origin }, body: JSON.stringify(report),
   });
   check(post.status === 204, `occupancy report -> ${post.status}`);
-  const bad = await request("POST", "/dsh-go/v1/occupancy", { headers: { ...C, "content-type": "text/plain" }, body: "{}" });
+  const bad = await request("POST", "/dsh-pocket/v1/occupancy", { headers: { ...C, "content-type": "text/plain" }, body: "{}" });
   check(bad.status === 415, `occupancy with text/plain -> ${bad.status}`);
-  const evil = await request("POST", "/dsh-go/v1/occupancy", {
+  const evil = await request("POST", "/dsh-pocket/v1/occupancy", {
     headers: { ...C, "content-type": "application/json", origin: "http://evil.example" }, body: JSON.stringify(report),
   });
   check(evil.status === 403, `occupancy from a cross-site page -> ${evil.status}`);
   const worse = { ...report, unresolved: 9, slots: { "settings.section": [{ package: "other", cell: "x", order: 0 }] } };
-  await request("POST", "/dsh-go/v1/occupancy", { headers: { ...C, "content-type": "application/json" }, body: JSON.stringify(worse) });
-  const after = JSON.parse((await request("GET", "/dsh-go/v1/inventory", { headers: C })).body);
+  await request("POST", "/dsh-pocket/v1/occupancy", { headers: { ...C, "content-type": "application/json" }, body: JSON.stringify(worse) });
+  const after = JSON.parse((await request("GET", "/dsh-pocket/v1/inventory", { headers: C })).body);
   const list = after.slots?.["settings.section"] ?? [];
   check(list.length === 1 && list[0].package === "dsh-pet" && list[0].official === false && list[0].order === 50,
     `wire occupants: ${JSON.stringify(list)}`);

@@ -1,4 +1,4 @@
-// `check`: what the dsh-go app and the bridge will say about a plugin, before
+// `check`: what the DSH Pocket app and the bridge will say about a plugin, before
 // you install it. Manifest problems come from the bridge's own parser
 // (lib/bridge/, copied from runtime/bridge), view problems from a line-by-line
 // twin of the app's parser (lib/view-check.js), with the app's words.
@@ -18,7 +18,7 @@ import { BUDGETS, bindingsIn, checkView, labeled } from './view-check.js'
 
 export { checkView, BUDGETS }
 
-const VIEW_KEY = 'dsh-go/view'
+const VIEW_KEY = 'dsh-pocket/view'
 const ICONS = new Set(JSON.parse(readFileSync(new URL('../schema/view.schema.json', import.meta.url), 'utf8')).$defs.icon.anyOf[0].enum)
 
 // ── words (the check's own; issue texts come from the app / bridge) ─────────
@@ -27,7 +27,7 @@ const WORDS = {
   zh: {
     error: '错误', warn: '提示', note: '提示', fatal: '错误',
     plugin: (name, version) => `${name}${version ? ` ${version}` : ''}`,
-    noDshGo: '没有 dshGo 清单：只有工具卡（presentationMeta）这类零成本扩展',
+    noDshPocket: '没有 dshPocket 清单：只有工具卡（presentationMeta）这类零成本扩展',
     manifest: { ok: '原生界面能显示', invalid: '清单无效，原生部分不显示', unsupported: '协议版本不被支持，原生部分不显示', 'needs-app': 'App 版本太低，原生部分不显示', degraded: '已降级' },
     counts: (c) => [
       c['composer.actions'] && `胶囊 ${c['composer.actions']}`,
@@ -51,8 +51,8 @@ const WORDS = {
     loaded: (n) => `已加载宿主半侧：${n} 项可用`,
     loadedTools: '已加载',
     loadFailed: (m) => `宿主半侧加载失败：${m}`,
-    optionalInject: "写成了 ctx.inject(['dshGo?'])：cordis 没有可选依赖语法，这个回调永远不执行，改成 ['dshGo']",
-    topInject: '插件顶层的 inject 里有 dshGo：没有桥接的主机上整个插件起不来，改用 ctx.inject([\'dshGo\'], …)',
+    optionalInject: "写成了 ctx.inject(['dshPocket?'])：cordis 没有可选依赖语法，这个回调永远不执行，改成 ['dshPocket']",
+    topInject: '插件顶层的 inject 里有 dshPocket：没有桥接的主机上整个插件起不来，改用 ctx.inject([\'dshPocket\'], …)',
     viewFailed: (id, m) => `面板 ${id} 的视图函数出错：${m}`,
     stripText: (id, n) => `状态条 ${id} 的文字超过 24 字（${n} 字），会被截断`,
     stripEmit: (id, m) => `状态条 ${id}：${m}`,
@@ -68,7 +68,7 @@ const WORDS = {
   en: {
     error: 'error', warn: 'note', note: 'note', fatal: 'error',
     plugin: (name, version) => `${name}${version ? ` ${version}` : ''}`,
-    noDshGo: 'No dshGo manifest: only zero-cost extensions such as tool cards (presentationMeta)',
+    noDshPocket: 'No dshPocket manifest: only zero-cost extensions such as tool cards (presentationMeta)',
     manifest: { ok: 'Native UI shows', invalid: 'Invalid manifest; the native part is not shown', unsupported: 'Protocol version not supported; the native part is not shown', 'needs-app': 'App too old; the native part is not shown', degraded: 'Degraded' },
     counts: (c) => [
       c['composer.actions'] && `${c['composer.actions']} capsule(s)`,
@@ -92,8 +92,8 @@ const WORDS = {
     loaded: (n) => `Host half loaded: ${n} item(s) ready`,
     loadedTools: 'Loaded',
     loadFailed: (m) => `Host half failed to load: ${m}`,
-    optionalInject: "ctx.inject(['dshGo?']) never runs: cordis has no optional syntax; write ['dshGo']",
-    topInject: "dshGo is in the plugin's top-level inject: the plugin will not start on hosts without the bridge; use ctx.inject(['dshGo'], …)",
+    optionalInject: "ctx.inject(['dshPocket?']) never runs: cordis has no optional syntax; write ['dshPocket']",
+    topInject: "dshPocket is in the plugin's top-level inject: the plugin will not start on hosts without the bridge; use ctx.inject(['dshPocket'], …)",
     viewFailed: (id, m) => `View function of panel ${id} failed: ${m}`,
     stripText: (id, n) => `Strip ${id} text is over 24 characters (${n}); it will be cut`,
     stripEmit: (id, m) => `Strip ${id}: ${m}`,
@@ -118,14 +118,14 @@ const LOCALES = ['zh-CN', 'en-US']
 /** App-side icon problems (the app draws unknown names as its default glyph). */
 function iconIssues(pkgJson, w) {
   const out = []
-  const m = pkgJson.dshGo
+  const m = pkgJson.dshPocket
   if (typeof m !== 'object' || m === null) return out
   const check = (icon, path) => {
     if (typeof icon === 'string' && ICON.test(icon) && !ICONS.has(icon)) out.push({ path, code: 'unknown-icon', severity: 'warn', message: w.unknownIcon })
   }
-  check(m.icon, '/dshGo/icon')
+  check(m.icon, '/dshPocket/icon')
   for (const [surface, list] of Object.entries(m.contributes ?? {})) {
-    if (Array.isArray(list)) list.forEach((item, i) => check(item?.icon, `/dshGo/contributes/${surface}/${i}/icon`))
+    if (Array.isArray(list)) list.forEach((item, i) => check(item?.icon, `/dshPocket/contributes/${surface}/${i}/icon`))
   }
   return out
 }
@@ -162,7 +162,7 @@ export function checkManifest(pkgJson, options = {}) {
   issues.push(...iconIssues(pkgJson, w))
   const row = first.plugin
   const counts = Object.fromEntries(Object.entries(row.contributes).map(([k, v]) => [k, v.length]))
-  const rawPanels = pkgJson.dshGo?.contributes?.panels
+  const rawPanels = pkgJson.dshPocket?.contributes?.panels
   const panels = Array.isArray(rawPanels) ? rawPanels : []
   return { state: row.state, title: row.title, counts, contributes: row.contributes, issues, panels }
 }
@@ -238,7 +238,7 @@ async function loadHostHalf(pkgJson, dir, w) {
   const saved = process.env.DSH_HOME
   const { mkdtempSync, rmSync } = await import('node:fs')
   const { tmpdir } = await import('node:os')
-  const home = mkdtempSync(join(tmpdir(), 'dsh-go-check-'))
+  const home = mkdtempSync(join(tmpdir(), 'dsh-pocket-check-'))
   process.env.DSH_HOME = home
   try {
     return await loadIn(pkgJson, dir, w)
@@ -268,7 +268,7 @@ async function loadIn(pkgJson, dir, w) {
   // As the newest app sees it: every v1.2 capability on offer.
   const { FEATURES } = await import('./bridge/capabilities.js')
   const host = createTestHost({ dir, pkg: pkgJson, services, caps: { features: [...FEATURES] } })
-  if (Array.isArray(mod.inject) ? mod.inject.includes('dshGo') : mod.inject && typeof mod.inject === 'object' && 'dshGo' in mod.inject) {
+  if (Array.isArray(mod.inject) ? mod.inject.includes('dshPocket') : mod.inject && typeof mod.inject === 'object' && 'dshPocket' in mod.inject) {
     notes.push({ path: '/runtime/inject', code: 'load', severity: 'error', message: w.topInject })
   }
   try {
@@ -328,7 +328,7 @@ async function loadIn(pkgJson, dir, w) {
 // ── plugin ────────────────────────────────────────────────────────────────
 
 /**
- * Check a plugin directory: package basics, the dshGo manifest (every locale),
+ * Check a plugin directory: package basics, the dshPocket manifest (every locale),
  * static view files, and with `load: true` the host half's registrations and views.
  */
 export async function checkPlugin(dirOrFile, options = {}) {
@@ -378,7 +378,7 @@ export async function checkPlugin(dirOrFile, options = {}) {
 
 // ── single view ───────────────────────────────────────────────────────────
 
-/** Check a view file (or a tool result meta `{ "dsh-go/view": … }`). */
+/** Check a view file (or a tool result meta `{ "dsh-pocket/view": … }`). */
 export function checkViewText(text, options = {}) {
   const w = words(options.lang)
   let json
@@ -441,7 +441,7 @@ export function formatReport(report, lang) {
   if (report.kind === 'plugin') {
     out.push(w.plugin(report.name ?? report.target, report.version))
     for (const i of report.package) line(i)
-    if (report.manifest === null) out.push(`  ${w.noDshGo}`)
+    if (report.manifest === null) out.push(`  ${w.noDshPocket}`)
     else if (report.manifest) {
       const m = report.manifest
       const counts = w.counts(m.counts)

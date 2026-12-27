@@ -1,4 +1,4 @@
-// The DSH Pocket sidecar of the official plugin index, `dsh-go.json`
+// The DSH Pocket sidecar of the official plugin index, `dsh-pocket.json`
 // (docs/design/plugin-market.md §3): what format 1 has no room for — the
 // tier, the zh/en title and summary, screenshots, the DSH Pocket protocol
 // declaration, the risk the market's checks found, the npm integrity and the
@@ -33,8 +33,8 @@ const marketRiskFlagLevels = <String, MarketRisk>{
 const maxMarketScreenshots = 4;
 
 /// One plugin in the sidecar, for the version the official index pins.
-class DshGoListing {
-  const DshGoListing({
+class DshPocketListing {
+  const DshPocketListing({
     required this.name,
     required this.version,
     required this.tier,
@@ -96,7 +96,7 @@ class MarketSidecar {
   static const empty = MarketSidecar();
 
   final DateTime? generatedAt;
-  final Map<String, DshGoListing> plugins;
+  final Map<String, DshPocketListing> plugins;
 
   /// Entries dropped while reading (empty for a valid file).
   final List<MarketIndexIssue> issues;
@@ -104,7 +104,7 @@ class MarketSidecar {
 
 final _integrity = RegExp(r'^sha(?:256|384|512)-[A-Za-z0-9+/]+={0,2}$');
 
-/// Reads a decoded `dsh-go.json`. Throws [MarketIndexException] only when it
+/// Reads a decoded `dsh-pocket.json`. Throws [MarketIndexException] only when it
 /// isn't a schema-1 sidecar at all; a bad entry is skipped and recorded.
 MarketSidecar parseMarketSidecar(Object? json) {
   if (json is! Map) throw const MarketIndexException(r'$', 'must be an object');
@@ -112,7 +112,7 @@ MarketSidecar parseMarketSidecar(Object? json) {
   final raw = json['plugins'];
   if (raw is! Map) throw const MarketIndexException(r'$.plugins', 'must be an object');
   final issues = <MarketIndexIssue>[];
-  final plugins = <String, DshGoListing>{};
+  final plugins = <String, DshPocketListing>{};
   for (final MapEntry(:key, :value) in raw.entries) {
     final path = '\$.plugins.$key';
     final listing = key is String ? _listing(key, value) : null;
@@ -136,7 +136,7 @@ MarketSidecar parseMarketSidecarText(String text) {
   return parseMarketSidecar(json);
 }
 
-DshGoListing? _listing(String name, Object? value) {
+DshPocketListing? _listing(String name, Object? value) {
   if (value is! Map) return null;
   final version = value['version'];
   if (version is! String || !isExactSemver(version)) return null;
@@ -153,13 +153,13 @@ DshGoListing? _listing(String name, Object? value) {
   final rawFlags = risk['flags'];
   if (rawFlags is! List || rawFlags.any((flag) => flag is! String || flag.isEmpty)) return null;
   final flags = _strings(rawFlags);
-  final dshGo = value['dshGo'] is Map ? value['dshGo'] as Map : const {};
-  final minAppText = dshGo['minApp'];
+  final dshPocket = value['dshPocket'] is Map ? value['dshPocket'] as Map : const {};
+  final minAppText = dshPocket['minApp'];
   final minApp = minAppText is String ? AppVersion.tryParse(minAppText) : null;
   // An unreadable minimum would let any app install it.
   if (minAppText != null && minApp == null) return null;
   final integrity = value['integrity'];
-  return DshGoListing(
+  return DshPocketListing(
     name: name,
     version: version,
     tier: tier,
@@ -169,9 +169,9 @@ DshGoListing? _listing(String name, Object? value) {
       for (final text in _strings(value['screenshots']))
         if (Uri.tryParse(text) case final uri? when uri.scheme == 'https' && uri.host.isNotEmpty) uri,
     ].take(maxMarketScreenshots).toList(growable: false),
-    adapted: dshGo['adapted'] == true,
+    adapted: dshPocket['adapted'] == true,
     minApp: minApp,
-    features: _strings(dshGo['features']),
+    features: _strings(dshPocket['features']),
     risk: [
       declared,
       for (final flag in flags) ?marketRiskFlagLevels[flag],

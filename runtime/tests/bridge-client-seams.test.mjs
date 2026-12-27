@@ -5,7 +5,7 @@ import vm from 'node:vm';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-const client = readFileSync(new URL('../bridge/dsh-go-bridge/lib/client.js', import.meta.url), 'utf8');
+const client = readFileSync(new URL('../bridge/dsh-pocket-bridge/lib/client.js', import.meta.url), 'utf8');
 const root = new URL('../../', import.meta.url);
 const clone = (value) => JSON.parse(JSON.stringify(value));
 
@@ -29,7 +29,7 @@ function bridgePage() {
     });
   };
   const slots = {
-    ctx: { fiber: { entry: { options: { name: 'dsh-go-bridge/client' } } } },
+    ctx: { fiber: { entry: { options: { name: 'dsh-pocket-bridge/client' } } } },
     entries: (key) => [...(records.get(key) || [])].sort((a, b) => (a.options.priority || 0) - (b.options.priority || 0)),
     entriesOfSlot(key) {
       const seen = new Set();
@@ -83,7 +83,7 @@ function bridgePage() {
     return service.register({ name: slot, [field]: cell, priority }, () => owner);
   }
   return {
-    api: window.__dshGoBridge, add, posts, slots,
+    api: window.__dshPocketBridge, add, posts, slots,
     visible: (key = 'shell.overlay') => slots.entriesOfSlot(key).map((e) => e.component()).filter(Boolean),
     dispose: () => { for (const off of cleanups.reverse()) off(); },
   };
@@ -105,7 +105,7 @@ test('filter isolates package + cell, including official and unresolved occupant
   await p.api.report();
   assert.deepEqual(p.posts.at(-1).slots['shell.overlay'], before);
   assert.ok(before.every((o) => o.active));
-  assert.ok(!JSON.stringify(p.posts).includes('dsh-go-bridge"'));
+  assert.ok(!JSON.stringify(p.posts).includes('dsh-pocket-bridge"'));
   p.dispose();
 });
 

@@ -3,4 +3,4 @@
 @@ -955 +955,2 @@
 -			case "steer":
 +			case "steer":
-+				this.ctx.get("sessionPersistence")?.dshGoDeletion?.assertAdmit(agent.id);
++				this.ctx.get("sessionPersistence")?.dshPocketDeletion?.assertAdmit(agent.id);

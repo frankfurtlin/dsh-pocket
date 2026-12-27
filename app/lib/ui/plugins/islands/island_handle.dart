@@ -171,18 +171,18 @@ class IslandHandle extends ChangeNotifier {
   /// context for a confirmation and a route).
   Stream<IslandMessage> get requests => _requests.stream;
 
-  /// The launch URL plus what dsh-go-bridge picks up at boot: island mode
+  /// The launch URL plus what dsh-pocket-bridge picks up at boot: island mode
   /// for a list slot whose official entries it masks, or the right-pane tab
   /// to open (never both: masking that slot would empty official tabs too).
   Uri get _loadUrl {
     final cell = spec.cell ?? '';
     if (spec.slot == rightPaneTabSlot) {
       if (cell.isEmpty || book.officialRightbar.contains(cell)) return url;
-      return url.replace(fragment: 'dsh-go-tab=${Uri.encodeComponent(cell)}');
+      return url.replace(fragment: 'dsh-pocket-tab=${Uri.encodeComponent(cell)}');
     }
     if (!spec.maskOfficial) return url;
     final slots = recipe?.slotsFor(spec.slot) ?? [spec.slot];
-    return url.replace(fragment: 'dsh-go-island=${slots.map(Uri.encodeComponent).join(',')}');
+    return url.replace(fragment: 'dsh-pocket-island=${slots.map(Uri.encodeComponent).join(',')}');
   }
 
   static const rightPaneTabSlot = 'sidebar.right.pane.tab';
@@ -214,7 +214,7 @@ class IslandHandle extends ChangeNotifier {
           ),
         ),
         // Before the first load: Android only injects channels on load.
-        controller.addJavaScriptChannel('DshGoIsland', onMessageReceived: (m) => _onMessage(m.message)),
+        controller.addJavaScriptChannel('DshPocketIsland', onMessageReceived: (m) => _onMessage(m.message)),
       ].map((f) => f.catchError((Object _) {})),
     );
     _webViewId = _identifierOf(controller);
@@ -259,13 +259,13 @@ class IslandHandle extends ChangeNotifier {
       final config = await initConfig();
       await controller.runJavaScript(await _assets.openBridge);
       await controller.runJavaScript(await _assets.runtime);
-      await controller.runJavaScript('window.__dshGoIsland && window.__dshGoIsland.init(${jsonEncode(config)});');
+      await controller.runJavaScript('window.__dshPocketIsland && window.__dshPocketIsland.init(${jsonEncode(config)});');
     } catch (_) {
       // A page without a DOM (an error page): the load error handles it.
     }
   }
 
-  /// `__dshGoIsland.init`'s argument.
+  /// `__dshPocketIsland.init`'s argument.
   Future<Map<String, Object?>> initConfig() async => {
     'slot': spec.slot,
     'slots': ?recipe?.slots,
@@ -374,7 +374,7 @@ class IslandHandle extends ChangeNotifier {
     final id = _webViewId;
     if (id != null && sent.dark != theme.dark) await _platform.setDark(id, theme.dark);
     if (id != null && sent.textZoom != theme.textZoom) await _platform.setTextZoom(id, theme.textZoom);
-    await _run('window.__dshGoIsland && window.__dshGoIsland.setTheme(${jsonEncode(theme.toJson())});');
+    await _run('window.__dshPocketIsland && window.__dshPocketIsland.setTheme(${jsonEncode(theme.toJson())});');
   }
 
   /// Room the frame keeps clear at the top and bottom (logical px).
@@ -382,7 +382,7 @@ class IslandHandle extends ChangeNotifier {
     if (insets == _insets) return;
     _insets = insets;
     await _run(
-      'window.__dshGoIsland && window.__dshGoIsland.setInsets(${jsonEncode({'top': insets.top, 'bottom': insets.bottom})});',
+      'window.__dshPocketIsland && window.__dshPocketIsland.setInsets(${jsonEncode({'top': insets.top, 'bottom': insets.bottom})});',
     );
   }
 
@@ -397,7 +397,7 @@ class IslandHandle extends ChangeNotifier {
   Future<Object?> inspect() async {
     try {
       final raw = await controller.runJavaScriptReturningResult(
-        'JSON.stringify(window.__dshGoIsland ? window.__dshGoIsland.inspect() : null)',
+        'JSON.stringify(window.__dshPocketIsland ? window.__dshPocketIsland.inspect() : null)',
       );
       final text = raw is String ? raw : '$raw';
       final decoded = jsonDecode(text);

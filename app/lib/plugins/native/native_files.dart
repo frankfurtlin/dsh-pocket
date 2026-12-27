@@ -10,7 +10,7 @@ import 'native_state.dart';
 
 abstract interface class NativeFileTransport {
   Future<void> upload(String request, String stream, NativeSelectedFile file, Uint8List bytes);
-  Future<DshGoInvokeResult> complete(String request, String stream, String status);
+  Future<DshPocketInvokeResult> complete(String request, String stream, String status);
 }
 
 class ClientNativeFileTransport implements NativeFileTransport {
@@ -18,10 +18,10 @@ class ClientNativeFileTransport implements NativeFileTransport {
   final DshClient client;
   @override
   Future<void> upload(String request, String stream, NativeSelectedFile file, Uint8List bytes) =>
-      client.uploadDshGoPickedFile(request, bytes, stream: stream, name: file.name, mediaType: file.mediaType);
+      client.uploadDshPocketPickedFile(request, bytes, stream: stream, name: file.name, mediaType: file.mediaType);
   @override
-  Future<DshGoInvokeResult> complete(String request, String stream, String status) =>
-      client.completeDshGoFileSelection(request, stream: stream, status: status);
+  Future<DshPocketInvokeResult> complete(String request, String stream, String status) =>
+      client.completeDshPocketFileSelection(request, stream: stream, status: status);
 }
 
 /// App-wide, including a previous host whose chooser is still returning.
@@ -150,7 +150,7 @@ class NativeFileCoordinator {
     if (cancelNative != null) await cancelNative();
   }
 
-  Future<DshGoInvokeResult?> execute(
+  Future<DshPocketInvokeResult?> execute(
     PickFileEffect effect, {
     required String pkg,
     required String stream,
@@ -269,7 +269,7 @@ class NativeFileCoordinator {
 final nativeFileCoordinatorProvider = Provider<NativeFileCoordinator?>((ref) {
   final bridge = ref.watch(nativeBridgeProvider);
   final stream = ref.watch(nativeStreamProvider);
-  if (bridge is! ClientNativeBridge || stream == null || !bridge.client.canReachDshGo) return null;
+  if (bridge is! ClientNativeBridge || stream == null || !bridge.client.canReachDshPocket) return null;
   final runtime = NativeFileCoordinator(
     platform: ref.watch(nativeFilePlatformProvider),
     transport: ClientNativeFileTransport(bridge.client),
@@ -277,7 +277,7 @@ final nativeFileCoordinatorProvider = Provider<NativeFileCoordinator?>((ref) {
     holdSystemSelection: stream.holdSystemSelection,
   );
   final link = stream.links.listen((state) {
-    if (state != DshGoLink.open) unawaited(runtime.cancel());
+    if (state != DshPocketLink.open) unawaited(runtime.cancel());
   });
   ref.listen(nativeContributionsProvider, (_, next) {
     final pkg = runtime.package;

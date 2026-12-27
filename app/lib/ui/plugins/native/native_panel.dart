@@ -3,7 +3,7 @@
 // always under the plugin's name (§3.7 署名外框). Taps on its controls go back to
 // the plugin and their data effects land here.
 
-import 'package:dsh_client/dsh_client.dart' show DshGoScope;
+import 'package:dsh_client/dsh_client.dart' show DshPocketScope;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -30,7 +30,7 @@ class NativePanelView extends ConsumerWidget {
   final NativePanel panel;
   final String? sessionId;
 
-  NativeSurfaceKey get surfaceKey => nativePanelKey(panel, DshGoScope(sessionId: sessionId));
+  NativeSurfaceKey get surfaceKey => nativePanelKey(panel, DshPocketScope(sessionId: sessionId));
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

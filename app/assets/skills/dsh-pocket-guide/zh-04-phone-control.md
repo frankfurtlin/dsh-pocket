@@ -5,12 +5,12 @@
 ## iPhone / iOS
 
 <!-- nav: commonSettings,hubSettingsPhoneControl -->
-`设置 › 手机操控` · [打开](dshgo://open/phone)
+`设置 › 手机操控` · [打开](dshpocket://open/phone)
 
 iPhone 使用本机开发者连接，默认路线是 CoreDevice；不是 Android 无障碍，也没有 Android 的不打扰后台屏。
 
 1. 在系统里开启开发者模式，保持 iPhone 解锁；再确认用于本机开发者服务的 VPN 确实显示「已连接」（本项目称 LocalDevVPN，连接工具的名称可能不同）。
-2. 在本机连接里导入 Remote Pairing 配对文件。旧版已有文件时点迁移，再由你选择记住在这台手机上或只用一次。没有文件时，需要先用电脑通过 USB 生成；普通 USB 信任记录和 Apple ID 不能代替它。参见[配对文件说明](https://github.com/ccch1mneyyy/dsh-Go/blob/ab2d179/tooling/ios/phone-control/PAIRING-WINDOWS.md)。
+2. 在本机连接里导入 Remote Pairing 配对文件。旧版已有文件时点迁移，再由你选择记住在这台手机上或只用一次。没有文件时，需要先用电脑通过 USB 生成；普通 USB 信任记录和 Apple ID 不能代替它。参见[配对文件说明](https://github.com/frankfurtlin/dsh-pocket/blob/ab2d179/tooling/ios/phone-control/PAIRING-WINDOWS.md)。
 3. 打开开发者连接，点检查。保存凭据不等于连接成功。若「正在处理」一直不结束，点**取消**，先检查 LocalDevVPN 是否接通，再重新检查；不要连续重复检查或下载镜像。只有确实缺镜像时才点准备；已挂载镜像仍缺某项服务时，反复下载不保证能补齐。
 4. 宠物画中画是可选项，默认关闭，不用先选宠物。手机任务离开前台时会申请系统持续运行；前台普通对话不会因此一直显示系统运行卡片，后台时间仍由 iOS 决定。需要额外的画中画辅助时，再自行选宠物并开启。
 
@@ -31,7 +31,7 @@ iOS 开启「完成后返回 DSH Pocket」后，任务结束会尝试用本次�
 ## 开启
 
 <!-- nav: commonSettings,hubSettingsPhoneControl -->
-`设置 › 手机操控` · [打开](dshgo://open/phone)
+`设置 › 手机操控` · [打开](dshpocket://open/phone)
 
 1. 打开页面顶部的开关。第一次会说明读取哪些内容、发给谁，点**同意并开启**。开关时，运行中的引擎会重启，正在生成的回复会中断。
 2. 在**准备**里，**无障碍服务**一行点**去开启**，在系统无障碍设置里打开「DSH 手机操控」。侧载安装的 App 打不开时，点**无障碍开关点不动？**，按品牌查看「允许受限制的设置」的做法。
@@ -152,7 +152,7 @@ iOS 开启「完成后返回 DSH Pocket」后，任务结束会尝试用本次�
 ## 解除限制
 
 <!-- nav: commonSettings,hubSettingsPhoneControl,phoneUnlockTitle -->
-`设置 › 手机操控 › 解除限制` · [打开](dshgo://open/phone-unlocks)
+`设置 › 手机操控 › 解除限制` · [打开](dshpocket://open/phone-unlocks)
 
 三项默认都关闭，可以分别开启：
 

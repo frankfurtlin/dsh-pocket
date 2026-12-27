@@ -1,7 +1,7 @@
 {
   "name": "dsh-pocket-bridge",
   "version": "0.4.0",
-  "description": "DSH Pocket host bridge: plugin inventory for the DSH Pocket app, the native plugin protocol v1 (dshGo service, contributions, views, stream, invoke; v1.2 capabilities: media, micro, capability events), and a route guard on hosts whose webserver is not patched.",
+  "description": "DSH Pocket host bridge: plugin inventory for the DSH Pocket app, the native plugin protocol v1 (dshPocket service, contributions, views, stream, invoke; v1.2 capabilities: media, micro, capability events), and a route guard on hosts whose webserver is not patched.",
   "type": "module",
   "main": "lib/index.js",
   "exports": {

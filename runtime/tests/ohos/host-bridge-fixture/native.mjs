@@ -1,13 +1,13 @@
 // Private functional fixture for the real Host bridge. Never part of runtime payload.
 import z from '__SCHEMA_MODULE__';
 import { createHash } from 'node:crypto';
-export const name = 'dsh-go-fixture-host-bridge';
+export const name = 'dsh-pocket-fixture-host-bridge';
 export const Config = z.object({ label: z.string().default('initial-label') });
 export function apply(ctx, config) {
   const state = { label: config.label, callbacks: 0, files: [], pendingCancelled: 0, bumps: 0 };
   const emitters = new Set();
-  ctx.inject(['dshGo'], ctx => {
-    ctx.dshGo.panel('proof', {
+  ctx.inject(['dshPocket'], ctx => {
+    ctx.dshPocket.panel('proof', {
       view: { type: 'stack', children: [{ type: 'text', text: config.label }, { type: 'metric', label: 'Bumps', value: { $: 'data.bumps' } }] },
       data: (_scope, emit) => { emitters.add(emit); emit({ bumps: state.bumps, label: config.label }); return () => emitters.delete(emit); },
       actions: {
@@ -18,7 +18,7 @@ export function apply(ctx, config) {
         selected: (_scope, event) => {
           state.callbacks++;
           state.files = event.value.files.map(file => {
-            const bytes = ctx.dshGo.readPickedFile(file.handle);
+            const bytes = ctx.dshPocket.readPickedFile(file.handle);
             return { name: file.name, bytes: bytes.byteLength, sha256: createHash('sha256').update(bytes).digest('hex') };
           });
           return { patch: { callbacks: state.callbacks, files: state.files, status: event.value.status } };
@@ -26,7 +26,7 @@ export function apply(ctx, config) {
         state: () => ({ copy: JSON.stringify(state) }),
       },
     });
-    ctx.dshGo.media('tone', () => {
+    ctx.dshPocket.media('tone', () => {
       const bytes = Buffer.alloc(48);
       bytes.write('RIFF', 0); bytes.writeUInt32LE(40, 4); bytes.write('WAVEfmt ', 8);
       bytes.writeUInt32LE(16, 16); bytes.writeUInt16LE(1, 20); bytes.writeUInt16LE(1, 22);

@@ -6,19 +6,19 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-const LIB = new URL("../bridge/dsh-go-bridge/lib/native/", import.meta.url);
+const LIB = new URL("../bridge/dsh-pocket-bridge/lib/native/", import.meta.url);
 const { checkManifest, parseManifest, renderPlugin } = await import(new URL("manifest.js", LIB));
 const util = await import(new URL("util.js", LIB));
 const { NativeCore } = await import(new URL("core.js", LIB));
 const { LIMITS, SURFACES } = await import(new URL("limits.js", LIB));
 
-const tmp = mkdtempSync(join(tmpdir(), "dsh-go-native-seams-"));
+const tmp = mkdtempSync(join(tmpdir(), "dsh-pocket-native-seams-"));
 process.on("exit", () => rmSync(tmp, { recursive: true, force: true }));
 
-function pkgDir(name, dshGo) {
+function pkgDir(name, dshPocket) {
   const dir = join(tmp, name);
   mkdirSync(dir, { recursive: true });
-  const pkg = { name, version: "1.0.0", dshGo };
+  const pkg = { name, version: "1.0.0", dshPocket };
   writeFileSync(join(dir, "package.json"), JSON.stringify(pkg));
   writeFileSync(join(dir, "index.js"), "export function apply() {}\n");
   return { dir, pkg };
@@ -54,7 +54,7 @@ test("composer.tools: a panel is a shorthand for opening it, and takes its limit
   assert.equal(tools.length, 2, "two a plugin");
   assert.deepEqual(tools[0].effect, [{ type: "open", page: "panel:p" }]);
   assert.equal(tools[1].label, "一二三四五六七八", "eight characters");
-  assert.ok(codes(r.issues).includes("too-many@/dshGo/contributes/composer.tools/2"));
+  assert.ok(codes(r.issues).includes("too-many@/dshPocket/contributes/composer.tools/2"));
 });
 
 test("composer.tools: panel and effect exclude each other; the panel must exist", () => {
@@ -62,9 +62,9 @@ test("composer.tools: panel and effect exclude each other; the panel must exist"
     panels: [{ id: "p", title: "P" }],
     "composer.tools": [{ id: "a", label: "A", panel: "p", effect: { type: "toast", text: "x" } }],
   });
-  assert.ok(codes(both.issues).includes("invalid-field@/dshGo/contributes/composer.tools/0/panel"));
+  assert.ok(codes(both.issues).includes("invalid-field@/dshPocket/contributes/composer.tools/0/panel"));
   const missing = check("tools-missing", { "composer.tools": [{ id: "a", label: "A", panel: "nope" }] });
-  assert.ok(codes(missing.issues).includes("invalid-field@/dshGo/contributes/composer.tools/0/panel"));
+  assert.ok(codes(missing.issues).includes("invalid-field@/dshPocket/contributes/composer.tools/0/panel"));
 });
 
 test("session.actions: a label of twelve, ready only with a way to run", () => {
@@ -72,7 +72,7 @@ test("session.actions: a label of twelve, ready only with a way to run", () => {
   assert.equal(assumed.plugin.contributes["session.actions"][0].label, "一二三四五六七八九十一二");
   const strict = check("actions-strict", { "session.actions": [{ id: "x", label: "导出" }] }, { handlers: [] });
   assert.equal(strict.plugin.contributes["session.actions"][0].ready, false);
-  assert.ok(codes(strict.issues).includes("no-handler@/dshGo/contributes/session.actions/0"));
+  assert.ok(codes(strict.issues).includes("no-handler@/dshPocket/contributes/session.actions/0"));
 });
 
 test("turn.note: declared takes a registration to be ready", () => {
@@ -101,7 +101,7 @@ test("presentation: sheet is kept, anything else is an error and stays a page", 
   });
   assert.equal(r.plugin.contributes.panels[0].presentation, "sheet");
   assert.equal(r.plugin.contributes.panels[1].presentation, undefined);
-  assert.ok(codes(r.issues).includes("invalid-field@/dshGo/contributes/panels/1/presentation"));
+  assert.ok(codes(r.issues).includes("invalid-field@/dshPocket/contributes/panels/1/presentation"));
 });
 
 test("a plugin using none of them gets the row it always did; one using them gets only those", () => {
@@ -196,7 +196,7 @@ test("nothing opens a panel that was rejected", () => {
   assert.equal(c["composer.actions"][0].effect, undefined);
   assert.equal(c["composer.strip"][0].panel, undefined);
   for (const at of ["composer.tools/0", "composer.actions/0", "composer.strip/0"]) {
-    assert.ok(codes(r.issues).includes(`invalid-field@/dshGo/contributes/${at}`), at);
+    assert.ok(codes(r.issues).includes(`invalid-field@/dshPocket/contributes/${at}`), at);
   }
 });
 
@@ -243,8 +243,8 @@ test("requires, micro and reports go by the entry that was accepted, not an earl
   assert.equal(row["session.actions"][0].ready, true);
   assert.equal(row.panels[0].micro, "m");
   const found = codes(parsed.issues);
-  assert.ok(found.includes("invalid-field@/dshGo/contributes/composer.tools/3/requires"), found.join());
-  assert.ok(found.includes("invalid-field@/dshGo/contributes/composer.actions/1"), found.join());
+  assert.ok(found.includes("invalid-field@/dshPocket/contributes/composer.tools/3/requires"), found.join());
+  assert.ok(found.includes("invalid-field@/dshPocket/contributes/composer.actions/1"), found.join());
 });
 
 test("issue paths point at the entry in the manifest, past the rejected ones", () => {
@@ -261,11 +261,11 @@ test("issue paths point at the entry in the manifest, past the rejected ones", (
   writeFileSync(join(dir, "view.json"), "not json");
   const found = codes(checkManifest(pkg, dir, { handlers: [] }).issues);
   for (const at of [
-    "no-handler@/dshGo/contributes/composer.actions/1",
-    "too-long@/dshGo/contributes/composer.actions/1/label",
-    "no-handler@/dshGo/contributes/composer.strip/1",
-    "no-handler@/dshGo/contributes/turn.note/1",
-    "no-handler@/dshGo/contributes/panels/1",
-    "view-file@/dshGo/contributes/panels/2/view",
+    "no-handler@/dshPocket/contributes/composer.actions/1",
+    "too-long@/dshPocket/contributes/composer.actions/1/label",
+    "no-handler@/dshPocket/contributes/composer.strip/1",
+    "no-handler@/dshPocket/contributes/turn.note/1",
+    "no-handler@/dshPocket/contributes/panels/1",
+    "view-file@/dshPocket/contributes/panels/2/view",
   ]) assert.ok(found.includes(at), `${at} in ${found.join()}`);
 });

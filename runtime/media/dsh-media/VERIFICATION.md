@@ -64,4 +64,4 @@ npm pack 已完成本地内容检查与解包 import。2026-10-31 发布前及�
 
 通过真实 bare-specifier 导入 `. / ./config / ./package.json` 三个 exports；安装包的 `cordis.patch.yml` 指向正式新 scope、entry ID 仍为 `dsh-media`。未改动 rc.4 CLI 在独立 `DSH_HOME` 中运行 `--dump-config`，使用安装包原 patch 成功组合出 `dsh-media`。这是实际 npm 安装、导出加载与 profile patch 组合验证，不声称实际 mounted activation、App 安装或新增媒体生成验证。
 
-市场真实 npm 扫描与 24 项测试、全部 5 包构建通过；Pages 和 Worker 双文件线上均为 HTTP 200，Worker `X-Market-Stale:false`，官方格式 1 parser 与实际 Worker validator 均通过，媒体正式条目为 official / 0.2.1，SRI 与 npm 一致。独立验证 `/p/%40ccch1mneyyy%2Fdsh-media` 分享页为 200，包含中文标题、0.2.1 与正确的 `dshgo://` deep link。App 内入口为设置 → 插件 → 插件市场 → 官方；未安装时，设置 → 图像与视频也提供当前主机安装按钮。这确认线上发现路径与现有 UI 接线，没有执行手机上的真实点击安装。
+市场真实 npm 扫描与 24 项测试、全部 5 包构建通过；Pages 和 Worker 双文件线上均为 HTTP 200，Worker `X-Market-Stale:false`，官方格式 1 parser 与实际 Worker validator 均通过，媒体正式条目为 official / 0.2.1，SRI 与 npm 一致。独立验证 `/p/%40ccch1mneyyy%2Fdsh-media` 分享页为 200，包含中文标题、0.2.1 与正确的 `dshpocket://` deep link。App 内入口为设置 → 插件 → 插件市场 → 官方；未安装时，设置 → 图像与视频也提供当前主机安装按钮。这确认线上发现路径与现有 UI 接线，没有执行手机上的真实点击安装。

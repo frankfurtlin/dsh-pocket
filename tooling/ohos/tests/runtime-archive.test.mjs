@@ -20,7 +20,7 @@ const baseFiles = {
   'runtime/ohos/lifecycle/index.mjs': 'export const lifecycle = true;',
   'runtime/ohos/phone/index.mjs': 'export const phone = true;',
   'runtime/ohos/capabilities/index.mjs': 'export const capabilities = true;',
-  'runtime/bridge/dsh-go-bridge/lib/index.js': 'export function apply() {}',
+  'runtime/bridge/dsh-pocket-bridge/lib/index.js': 'export function apply() {}',
   'runtime/ohos/process/child-process.mjs': 'export const childProcess = true;',
   'runtime/ohos/.manifest.json': '{"dotfile":true}',
   'runtime/ohos/中文 空格/client.node.js': '导入 🐳 .node.js 是 JavaScript',

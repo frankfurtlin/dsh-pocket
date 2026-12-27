@@ -22,12 +22,12 @@
 +			do { await lifecycle.gate(this.session.id, signal); } while (!lifecycle.admit(this.session.id, signal));
 +		}
  		const claimed = this.inbox.claim(target, position.turn);
- 		const recall = await dshGoRecall.prepare(this.loopCtx, this, position, claimed, signal);
+ 		const recall = await dshPocketRecall.prepare(this.loopCtx, this, position, claimed, signal);
  		const selection = this.model.current();
 @@ -1833,8 +1843,14 @@
  					fused.throwIfAborted();
  					const persisted = coldRead.events;
- 					dshGoRecall.guardSession(this.runtime.ctx, { sessionId: id, operation: "resume", recallHistory: dshGoRecall.hasHistory(persisted) });
+ 					dshPocketRecall.guardSession(this.runtime.ctx, { sessionId: id, operation: "resume", recallHistory: dshPocketRecall.hasHistory(persisted) });
 -					const closers = interruptedTurnClosers(persisted);
 +					const lifecycle = ohosLifecycle();
 +					const originalClosers = interruptedTurnClosers(persisted);

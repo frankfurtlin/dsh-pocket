@@ -35,10 +35,10 @@ def inventory(metadata):
             if package['name'] == 'idevice':
                 source = pin['repository'] + '@' + pin['commit'] + ' + local RSD XCTest patch'
             elif package['name'] == 'dsh-phone-self-runner':
-                source = 'dsh-Go repository: tooling/ios/phone-self-runner'
+                source = 'dsh-pocket repository: tooling/ios/phone-self-runner'
             else:
                 raise ValueError('Unexpected local path dependency')
-        if not (source.startswith('registry+') or source.startswith('git+') or source.startswith('https://github.com/jkcoxson/idevice@') or source.startswith('dsh-Go repository:')):
+        if not (source.startswith('registry+') or source.startswith('git+') or source.startswith('https://github.com/jkcoxson/idevice@') or source.startswith('dsh-pocket repository:')):
             raise ValueError('Unexpected dependency source')
         result.append({'name': package['name'], 'version': package['version'],
                        'license': package.get('license'), 'source': source})
@@ -125,7 +125,7 @@ def generate(metadata):
     identities = [(p['name'], p['version']) for p in packages]
     if len(set(identities)) != len(identities):
         raise ValueError('Duplicate package name/version')
-    output = bytearray(b'DSH Go phone native third-party notices\n'
+    output = bytearray(b'DSH Pocket phone native third-party notices\n'
                        b'Generated from locked Cargo metadata. Source texts below are copied verbatim.\n'
                        b'Curated upstream or standard-license supplements identify their provenance.\n'
                        b'No build-machine paths, pairing records or credentials are included.\n')

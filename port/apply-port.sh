@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Applies the phone-bridge port (dsh-mobile -> dsh-Go fork) onto the app/android tree.
+# Applies the phone-bridge port (dsh-mobile -> dsh-pocket fork) onto the app/android tree.
 #
 #   port/apply-port.sh            # idempotent: re-running changes nothing
 #
@@ -23,7 +23,7 @@ GRADLE="$ROOT/app/android/app/build.gradle.kts"
 MANIFEST="$MAIN/AndroidManifest.xml"
 ACTIVITY="$MAIN/kotlin/io/github/ccch1mneyyy/dsh_app/MainActivity.kt"
 
-FORK_APP_ID="${FORK_APP_ID:-top.frankfurtlin.dshfusion}"
+FORK_APP_ID="${FORK_APP_ID:-top.frankfurtlin.dshpocket}"
 
 mkdir -p "$JAVA_DIR" "$KT_DIR"
 cp "$STAGE"/*.java "$JAVA_DIR"/

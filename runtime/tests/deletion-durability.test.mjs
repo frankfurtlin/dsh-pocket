@@ -39,8 +39,8 @@ async function fixture(t) {
 
 const hooks = () => ({ validate: async () => {}, dispose: async () => {}, inspectTasks: async () => false, cleanup: async () => {} });
 function interceptSync(t, f, failures) {
-  const slot = join(f.root, '.dsh-go-lifecycle', createHash('sha256').update(f.id).digest('hex'));
-  const required = [slot, join(f.root, '.dsh-go-lifecycle'), f.root, dirname(f.root)];
+  const slot = join(f.root, '.dsh-pocket-lifecycle', createHash('sha256').update(f.id).digest('hex'));
+  const required = [slot, join(f.root, '.dsh-pocket-lifecycle'), f.root, dirname(f.root)];
   const marker = join(slot, 'deleted.json');
   const originalOpen = fs.open, originalRm = fs.rm;
   const trace = [];
@@ -76,12 +76,12 @@ test('retry after linked-marker sync EIO reestablishes directory durability befo
   const observation = interceptSync(t, f, failures);
   const fault = Object.assign(Error('controlled marker directory sync EIO'), { code: 'EIO' });
   failures.push({ path: observation.slot, error: fault });
-  await assert.rejects(f.storage.dshGoDeletion.delete(f.id, hooks()), error => error === fault);
-  assert.equal(f.storage.dshGoDeletion.pending.has(f.id), false);
-  assert.equal(f.storage.dshGoDeletion.deleted(f.id), true);
+  await assert.rejects(f.storage.dshPocketDeletion.delete(f.id, hooks()), error => error === fault);
+  assert.equal(f.storage.dshPocketDeletion.pending.has(f.id), false);
+  assert.equal(f.storage.dshPocketDeletion.deleted(f.id), true);
   assert.deepEqual(await readFile(f.source), f.original);
   observation.trace.length = 0;
-  await f.storage.dshGoDeletion.delete(f.id, hooks());
+  await f.storage.dshPocketDeletion.delete(f.id, hooks());
   const removeIndex = observation.trace.findIndex(([kind]) => kind === 'remove-source');
   assert(removeIndex >= 0, 'retry actually cleans the real source artifact');
   assert.deepEqual(observation.trace.slice(0, removeIndex), observation.required.map(path => ['sync', path]));
@@ -93,28 +93,28 @@ test('retry sync failure is propagated before log deletion and a later retry can
   const first = Object.assign(Error('controlled first sync EIO'), { code: 'EIO' });
   const second = Object.assign(Error('controlled retry ancestor sync EIO'), { code: 'EIO' });
   failures.push({ path: observation.slot, error: first });
-  await assert.rejects(f.storage.dshGoDeletion.delete(f.id, hooks()), error => error === first);
+  await assert.rejects(f.storage.dshPocketDeletion.delete(f.id, hooks()), error => error === first);
   failures.push({ path: observation.required[1], error: second });
   observation.trace.length = 0;
-  await assert.rejects(f.storage.dshGoDeletion.delete(f.id, hooks()), error => error === second);
-  assert.equal(f.storage.dshGoDeletion.pending.has(f.id), false);
+  await assert.rejects(f.storage.dshPocketDeletion.delete(f.id, hooks()), error => error === second);
+  assert.equal(f.storage.dshPocketDeletion.pending.has(f.id), false);
   assert.deepEqual(await readFile(f.source), f.original);
   assert(!observation.trace.some(([kind]) => kind === 'remove-source'));
-  await f.storage.dshGoDeletion.delete(f.id, hooks());
-  assert.equal(f.storage.dshGoDeletion.pending.has(f.id), false);
-  assert.equal(f.storage.dshGoDeletion.deleted(f.id), true);
+  await f.storage.dshPocketDeletion.delete(f.id, hooks());
+  assert.equal(f.storage.dshPocketDeletion.pending.has(f.id), false);
+  assert.equal(f.storage.dshPocketDeletion.deleted(f.id), true);
 });
 
 test('deleted released-v3 history stays fenced after the rc1 storage plugin reopens the same root', async t => {
   const f = await fixture(t);
-  await f.storage.dshGoDeletion.delete(f.id, hooks());
+  await f.storage.dshPocketDeletion.delete(f.id, hooks());
   assert.equal(await f.storage.stat(f.id), undefined);
   await assert.rejects(f.storage.open(f.id, 'write'), { name: 'SessionPersistenceNotFoundError' });
   await f.ctx.fiber.dispose();
   const reopened = new Context();
   t.after(() => reopened.fiber.dispose());
   await apply(reopened, { root: f.root, compression: 'none', listConcurrency: 1 });
-  assert.equal(reopened.sessionPersistence.dshGoDeletion.deleted(f.id), true);
+  assert.equal(reopened.sessionPersistence.dshPocketDeletion.deleted(f.id), true);
   assert.equal(await reopened.sessionPersistence.stat(f.id), undefined);
   await assert.rejects(reopened.sessionPersistence.open(f.id, 'write'), { name: 'SessionPersistenceNotFoundError' });
   await assert.rejects(reopened.sessionPersistence.create(Session.create(f.id).header), { name: 'SessionPersistenceNotFoundError' });
@@ -137,15 +137,15 @@ test('real schedule v1-to-v2 storage retains deletion blocking for targets and i
   const domain = await facility.open(scheduleDomain);
   const service = Object.create(ScheduleService.prototype);
   service.getDomain = async () => domain;
-  assert.equal(await service.dshGoCanDelete(), true);
-  assert.equal(await service.dshGoInspectDeletion('old-target'), true);
+  assert.equal(await service.dshPocketCanDelete(), true);
+  assert.equal(await service.dshPocketInspectDeletion('old-target'), true);
   assert.equal(JSON.parse(await readFile(path, 'utf8')).unit.version, 1, 'opening old storage alone does not rewrite it');
   const task = domain.table('tasks').get(record.id);
   assert.deepEqual(task.target, { kind: 'session', sessionId: 'old-target' });
   await domain.table('tasks').put(record.id, { ...task, target: { kind: 'new_once', sessionId: 'reserved-target', create: {} }, involvedSessionIds: ['old-target', 'actor', 'reserved-target'] });
   assert.equal(JSON.parse(await readFile(path, 'utf8')).unit.version, 2);
-  for (const id of ['old-target', 'actor', 'reserved-target']) assert.equal(await service.dshGoInspectDeletion(id), true, id);
-  assert.equal(await service.dshGoInspectDeletion('unrelated'), false);
+  for (const id of ['old-target', 'actor', 'reserved-target']) assert.equal(await service.dshPocketInspectDeletion(id), true, id);
+  assert.equal(await service.dshPocketInspectDeletion('unrelated'), false);
   await domain.table('tasks').delete(record.id);
-  assert.equal(await service.dshGoInspectDeletion('actor'), false);
+  assert.equal(await service.dshPocketInspectDeletion('actor'), false);
 });

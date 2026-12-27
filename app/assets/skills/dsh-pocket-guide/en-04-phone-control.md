@@ -5,12 +5,12 @@ Let DSH read the screen, tap and type to get things done on your phone. Pause or
 ## iPhone / iOS
 
 <!-- nav: commonSettings,hubSettingsPhoneControl -->
-`Settings › Phone control` · [Open](dshgo://open/phone)
+`Settings › Phone control` · [Open](dshpocket://open/phone)
 
 iPhone uses its own developer connection, with CoreDevice as the default route. It does not use Android accessibility or Android's separate background display.
 
 1. Enable Developer Mode and keep the iPhone unlocked. Confirm that the VPN used for local developer services really shows **Connected** (called LocalDevVPN in this project; your connection app may have a different name).
-2. Import a Remote Pairing file under the local connection settings. If an older build left a file, migrate it and choose whether to remember it on this phone or use it once. Without a file, first generate one over USB using a computer; a normal USB trust record or Apple ID is not a substitute. See the [pairing guide](https://github.com/ccch1mneyyy/dsh-Go/blob/ab2d179/tooling/ios/phone-control/PAIRING-WINDOWS.md).
+2. Import a Remote Pairing file under the local connection settings. If an older build left a file, migrate it and choose whether to remember it on this phone or use it once. Without a file, first generate one over USB using a computer; a normal USB trust record or Apple ID is not a substitute. See the [pairing guide](https://github.com/frankfurtlin/dsh-pocket/blob/ab2d179/tooling/ios/phone-control/PAIRING-WINDOWS.md).
 3. Enable the developer connection and check it. Saving a record does not prove a connection. If **Working…** does not finish, tap **Cancel**, confirm that LocalDevVPN is connected, then check again; repeated checks or image downloads won't fix a disconnected VPN. Prepare a developer image only when needed; downloading again cannot guarantee missing services on an already mounted image.
 4. Pet PiP is optional and off by default; selecting a pet is not a prerequisite. When a phone task leaves the foreground, it requests system continued execution. An ordinary foreground chat does not keep a system progress card on screen; background time is still managed by iOS. Enable a pet separately only if you want the additional PiP source.
 
@@ -31,7 +31,7 @@ With Return to DSH Pocket after completion enabled on iOS, task completion attem
 ## Turn it on
 
 <!-- nav: commonSettings,hubSettingsPhoneControl -->
-`Settings › Phone control` · [Open](dshgo://open/phone)
+`Settings › Phone control` · [Open](dshpocket://open/phone)
 
 1. Turn on the switch at the top. The first time, you'll see what's read and where it goes; tap **Agree**. Turning it on or off restarts a running engine, interrupting any reply in progress.
 2. Under **Setup**, tap **Turn on** next to **Accessibility service**, and turn on "DSH Phone Control" in Android's accessibility settings. If the switch won't turn on for a sideloaded app, tap **Accessibility switch disabled?** for brand-specific steps to allow restricted settings.
@@ -152,7 +152,7 @@ Set each app to **Hands off**, **Every step** or **As usual**. Payment, banking 
 ## Lift limits
 
 <!-- nav: commonSettings,hubSettingsPhoneControl,phoneUnlockTitle -->
-`Settings › Phone control › Lift limits` · [Open](dshgo://open/phone-unlocks)
+`Settings › Phone control › Lift limits` · [Open](dshpocket://open/phone-unlocks)
 
 All three are off by default, and each turns on separately:
 

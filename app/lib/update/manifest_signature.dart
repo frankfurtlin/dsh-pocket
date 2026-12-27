@@ -18,7 +18,7 @@ import 'package:cryptography/cryptography.dart';
 
 /// 32 字节 raw Ed25519 公钥（base64）。与 `tools/pocket/manifest_sign.py`
 /// 的 `PUBLIC_KEY_B64` 是同一把；换密钥要同时改两处并重新发版。
-const updateManifestPublicKey = 'mbPz2/mRA9Cc+MknoWQvpyFed1ZQdAzNN1TAbh+Txx8=';
+const updateManifestPublicKey = '3kW2VhI1im+QqCP3UCUDG45EeqOoQW9O79FrhjRwbtU=';
 
 abstract final class UpdateManifestSignature {
   /// 清单是否带着有效签名。缺签名、格式坏、内容被改过都算 false。

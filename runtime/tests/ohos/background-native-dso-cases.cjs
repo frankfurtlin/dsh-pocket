@@ -31,7 +31,7 @@
   host.lifecycleUpdate('retire',owner,0,0);assert.equal(coordinator.admit('round'),false);
   assert.equal(host.lifecycleUpdate('activate',owner,grant,30000),0);
   const {Worker}=require('node:worker_threads');
-  const worker=new Worker(`const {parentPort}=require('node:worker_threads');try{const r=process._linkedBinding('dsh_ohos_publication');r.getHostLifecycleSnapshot();parentPort.postMessage('BAD');}catch(e){parentPort.postMessage(e.code||e.message);}`,{eval:true,env:{...process.env,DSH_GO_OHOS_NATIVE_LIBRARY_DIR:'/forged'}});
+  const worker=new Worker(`const {parentPort}=require('node:worker_threads');try{const r=process._linkedBinding('dsh_ohos_publication');r.getHostLifecycleSnapshot();parentPort.postMessage('BAD');}catch(e){parentPort.postMessage(e.code||e.message);}`,{eval:true,env:{...process.env,DSH_POCKET_OHOS_NATIVE_LIBRARY_DIR:'/forged'}});
   const denied=await new Promise((resolve,reject)=>{worker.once('message',resolve);worker.once('error',reject);});
   assert.notEqual(denied,'BAD');await worker.terminate();
   await coordinator.close();
