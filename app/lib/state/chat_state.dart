@@ -903,9 +903,17 @@ class ChatController extends Notifier<ChatState> {
     final run = Future<void>.microtask(() => _backfillSnapshot(event, events.sublist(0, split), _syncScope));
     _backfillLoad = run;
     unawaited(
-      run.whenComplete(() {
-        if (identical(_backfillLoad, run)) _backfillLoad = null;
-      }),
+      run
+          .then<void>(
+            (_) {},
+            onError: (Object error, StackTrace stack) {
+              appErrorLog.record(AppErrorSource.session, error, stack);
+            },
+          )
+          .whenComplete(() {
+            if (identical(_backfillLoad, run)) _backfillLoad = null;
+            if (identical(_backfillOwner, event)) _backfillOwner = null;
+          }),
     );
     return changed;
   }

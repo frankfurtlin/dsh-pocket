@@ -99,7 +99,7 @@ HomeShell = [ChatScreen] + [SessionsDrawer 左] + [QuickPanel 右] + [SystemEntr
 2. `lib/app.dart`：唯一 MaterialApp；主题/语言/动效/启动层；主题按 accent/语言/blur/instant/fluid 缓存重建（`_themesFor` 的缓存键要同步扩）。
 3. `lib/ui/shell/root_gate.dart`：落地页判定（`initialOnboardingStep()` 是单一判据）：引导 / 首页 / Web 兜底；负责自动起引擎与诊断发布。
 4. `lib/ui/shell/home_shell.dart` + `sessions_drawer.dart` + `quick_panel.dart` + `adaptive/`：原生外壳（聊天 + 左抽屉 + 右快捷面板 + ≥840dp 自适应）；右快捷面板只在对话 tab 可左滑打开，消息和设置页不响应。打开对话时面板默认且只显示该会话的精简信息（标题与用量 → `current_chat_features.dart` 的六张当前对话卡片 → 插件操作行）：顶部没有「信息 / 插件」切换，没有工作区/模型/主机行、分组标题和底部快捷按钮；点功能卡片先收面板再打开该会话对应的功能；卡片与「全部功能」共用 `feature_cards.dart` / `feature_open.dart`，其中四张卡（导出、计划目标、子代理、引用）只在「全部功能」保留。手机拉出的会话抽屉不画底部身份栏（四个入口由底部 tab / 设置 / 右侧快捷入口承担）；只有宽屏常驻侧栏保留主机/全部功能/消息/设置作为无底部 tab 时的一级导航，多选时换成选择操作栏。
-5. 二级页统一用 `ui/shell/page_frame.dart` 的 `AppPage`（浮动返回/大标题/滚动淡出）。消息与设置两个 tab 是根页面，传 `rootTab: true`（设置页由 HomeShell 传 `asTab: true`），不留 56dp 的顶栏空行，内容从状态栏下直接开始；滚动淡出与进入时标题仍在，推入的设置页仍留返回键位。会话详情的页签由 `conversation_tabs.dart` 的 `ConversationTabs.build` 提供（侧栏不再自建插件页签）。
+5. 二级页统一用 `ui/shell/page_frame.dart` 的 `AppPage`（浮动返回/大标题/滚动淡出）。消息与设置两个 tab 是根页面，传 `rootTab: true`（设置页由 HomeShell 传 `SettingsScreen(rootTab: true)`），不留 56dp 的顶栏空行，内容从状态栏下直接开始；滚动淡出与进入时标题仍在，推入的设置页仍留返回键位。会话详情的页签由 `conversation_tabs.dart` 的 `ConversationTabs.build` 提供（侧栏不再自建插件页签）。
 
 ### 2.2 ui/ 目录（40 个子目录，按职责分组）
 
@@ -130,8 +130,8 @@ HomeShell = [ChatScreen] + [SessionsDrawer 左] + [QuickPanel 右] + [SystemEntr
 |---|---|---|
 | 主机列表/SSH/ActiveHost/relay 账号 | `state/hosts_state.dart` | 写 prefs + 安全存储；`ActiveHostController` 唯一改当前主机 |
 | 三路连接装配 | `state/connection_state.dart` | `_connectionForHost()` 是唯一装配点（本机/SSH/relay）；`activeConnectionProvider` 给全 App 用 |
-| 单会话聊天 | `state/chat_state.dart` | `autoDispose.family(sessionId)`；mux 事件折叠、发送/停止、审批、inbox；打开时自动补页到上一句用户提问，大快照首屏先画尾部再补全 |
-| 会话列表 | `state/sessions_state.dart` | hostEvents 驱动刷新；手机抽屉每次划开强制重读（`reload()` 绕过 20s 节流，先等首读收尾）；被新 build / 更新的刷新取代的读会清掉 read-list 的更新中标记；新鲜快照只有来源仍是当前 client/身份时才跳过重读（来源失效记 `session_list_stale`，重连换 client 会重读）；抽屉只读但在飞读为空记 `drawer_readonly`；删除是占位+确认流 |
+| 单会话聊天 | `state/chat_state.dart` | `autoDispose.family(sessionId)`；mux 事件折叠、发送/停止、审批、inbox；打开时自动补页到上一句用户提问，大快照首屏先画尾部再补全（§5.1） |
+| 会话列表 | `state/sessions_state.dart` | hostEvents 驱动刷新；手机抽屉每次划开强制重读；来源、刷新标记与抽屉只读诊断见 §5.7；删除是占位+确认流 |
 | 设置与密钥 | `state/settings_state.dart` | 普通偏好 prefs；API key/provider key 只走 secure storage |
 | 插件 | `state/plugins_state.dart` + `state/plugins/` | 安装队列、失败归一、市场索引、更新后需重启引擎 |
 | 更新 | `state/update_state.dart` + `update/` | 检查/下载/校验/安装/特权安装 |
@@ -419,6 +419,21 @@ DSH npm 前缀（runtime/locks）→ rtbuild 按 series 应用目标平台的补
 - iOS Xcode 用 `Runner.xcworkspace`、Swift Package Manager；带本机引擎的构建必须先运行
   `tooling/ios/prepare-engine.sh`。`EngineChannel` 在 App 内启动 NodeMobile 和本机 `dsh web`，
   通过实际端口与 token 建立本机连接；不能把 Android 的固定端口或 APK 安装器带过来。
+
+### 5.7 会话列表刷新与只读状态
+
+- `SessionsController` 的 build 先画内存列表或磁盘快照；新鲜快照只有在
+  `ReadListCache.current(...)` 仍认当前 client / identity 时才跳过全量 `session/list`，
+  否则重读并记一条 `session_list_stale`。列表平时由 hostEvents 增量更新。
+- 手机抽屉每次划开调用 `reload()`：绕过 20 秒后台刷新节流；若首读仍在飞，先等它
+  结束再补一发全量读，避免两发首读并发。宽屏常驻侧栏没有抽屉动作，靠事件、回到
+  前台和空闲刷新。
+- 全量读的「更新中」标记由 `ReadListCache` 的 refresh revision 持有；当前读结束才
+  写回成功 / 失败，被更新的 build 或刷新取代的读会立即收尾自己的标记（旧 revision
+  的 `finishRefresh` 不会动到新读），所以不会永久停在「更新中 · 上次结果」。
+- 抽屉只读（来源失效 / 工作区未就绪 / 偏好未加载）且没有在飞的列表读时，诊断记
+  `drawer_readonly`，字段给出 source / filter / workspace / prefs / failed，便于判断
+  卡在哪个前置条件。
 
 ## 6. 关键约束速查
 

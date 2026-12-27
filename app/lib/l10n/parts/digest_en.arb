@@ -65,5 +65,6 @@
   "digestAllDates": "All dates",
   "digestAllMessages": "All messages",
   "digestDateEmptyTitle": "No messages on this day",
-  "digestDateEmptyDetail": "Pick another day, or choose All dates to see every message."
+  "digestDateEmptyDetail": "Pick another day, or choose All dates to see every message.",
+  "digestNewChatFromSummary": "New chat with summary"
 }

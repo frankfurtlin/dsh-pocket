@@ -333,10 +333,7 @@ class SessionsController extends AsyncNotifier<List<SessionSummary>> {
     // 退到「更新中 · 上次结果」；这里若照旧 skip，就永远等不到新列表。
     final sourceCurrent = cache.current(visible, identity, conn.client);
     if (!sourceCurrent) {
-      PerfTrace.note('session_list_stale', 0, {
-        'rows': visible.length,
-        'ageS': ?_cachedAgeSeconds,
-      });
+      PerfTrace.note('session_list_stale', 0, {'rows': visible.length, 'ageS': ?_cachedAgeSeconds});
     }
     if (sourceCurrent && skipColdRead(rows: _all.length, ageSeconds: _cachedAgeSeconds)) {
       PerfTrace.note('session_list_skipped', 0, {
@@ -717,12 +714,7 @@ class SessionsController extends AsyncNotifier<List<SessionSummary>> {
 
   /// 用户主动要的新鲜数据（下拉刷新、点刷新、切主机回来、每次划开抽屉）：
   /// 不受节流限制；正在进行的首读会先收尾，再补一次最新的全量读。
-  Future<void> reload() async {
-    final r = ref;
-    final conn = r.read(readListLiveConnectionProvider);
-    if (conn == null) return;
-    return _refresh(afterBuild: true, force: true);
-  }
+  Future<void> reload() => _refresh(afterBuild: true, force: true);
 
   /// [refresh]; without [afterBuild] only the list being read lands (a host
   /// event that changed no conversation).
@@ -731,14 +723,17 @@ class SessionsController extends AsyncNotifier<List<SessionSummary>> {
     final conn = r.read(readListLiveConnectionProvider);
     if (conn == null) return;
     if (state.isLoading && _buildRead != null) {
+      var buildFailed = false;
       try {
         await _buildRead;
       } catch (_) {
         // build owns the AsyncError. Background refreshes (including the
         // HostReady timer) retain the existing non-throwing refresh contract.
-        return;
+        buildFailed = true;
       }
-      if (!afterBuild || !r.mounted) return;
+      if (!r.mounted) return;
+      if (buildFailed && !force) return;
+      if (!afterBuild) return;
       // Refreshes asked for meanwhile share the one read. A change that
       // landed while the list was loading is newer than that read, so it
       // must not be dropped by the 20 s background-refresh throttle.

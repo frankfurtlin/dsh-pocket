@@ -148,9 +148,12 @@ jobs:
           python3 -m pip install --quiet cos-python-sdk-v5
           python3 tools/pocket/publish_ci.py
 
-      - name: Verify release signature
+      - name: Verify CI signing certificate
         if: always()
         shell: bash
+        # GitHub Actions still uses the repository's historical CI keystore
+        # (CN=dsh-Go). Distribution builds are signed separately after the CNB
+        # build with the CN=DSH Fusion release key.
         run: |
           SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
           BT=$(ls -d "$SDK"/build-tools/* 2>/dev/null | sort -V | tail -1)
@@ -165,7 +168,7 @@ jobs:
               out=$(keytool -printcert -jarfile "$f" 2>&1 || true)
             fi
             echo "$out" | sed -n '1,8p'
-            echo "$out" | grep -q "CN=dsh-Go" || { echo "::error::$f 未使用 dsh-Go 发布证书签名"; fail=1; }
+            echo "$out" | grep -q "CN=dsh-Go" || { echo "::error::$f 未使用 GitHub CI 的历史签名证书"; fail=1; }
             # apksigner prints the digest as bare lowercase hex, never with
             # colons — matching "E5:30:D8:AD" here failed every correctly
             # signed APK. Compare the full SHA-256 instead.

@@ -93,5 +93,6 @@
   "digestAllDates": "全部日期",
   "digestAllMessages": "全部消息",
   "digestDateEmptyTitle": "这一天没有消息",
-  "digestDateEmptyDetail": "换一天，或点「全部日期」查看全部消息。"
+  "digestDateEmptyDetail": "换一天，或点「全部日期」查看全部消息。",
+  "digestNewChatFromSummary": "用摘要开新对话"
 }

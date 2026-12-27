@@ -19,7 +19,9 @@ while :; do
   rc=${PIPESTATUS[0]}
   set -e
 
-  apks=$(ls build/app/outputs/flutter-apk/*.apk 2>/dev/null | wc -l)
+  # `find` (not `ls`) and `|| true`: with `set -e` + `pipefail`, a missing
+  # outputs directory would otherwise exit 2 here, before the retry check.
+  apks=$(find build/app/outputs/flutter-apk -maxdepth 1 -name '*.apk' 2>/dev/null | wc -l || true)
 
   # Flutter 3.5x writes per-ABI APKs and can return non-zero after producing
   # them. Treat a produced APK as success, as before.

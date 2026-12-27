@@ -47,7 +47,8 @@ class DigestTile extends StatefulWidget {
 
   final DigestItem item;
 
-  /// 'P0' 突发 / 'P1' 重要；null 表示不标。一天里只有极少数条目有值。
+  /// 'P0' 突发 / 'P1' 重要；null 表示不标。普通源一天里只有极少数条目有值，
+  /// GitHub Trending 热榜是例外（由页面每天全部传入 'P1'）。
   final String? tag;
 
   final bool read;

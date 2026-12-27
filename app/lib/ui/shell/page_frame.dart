@@ -71,9 +71,8 @@ class AppPage extends StatefulWidget {
   /// refresh passes an `AlwaysScrollableScrollPhysics` so it still drags.
   final ScrollPhysics? physics;
 
-  /// The scroll view's cache extent; null keeps Flutter's default. Message
-  /// enlarges it for one build so the first unread row is laid out before the
-  /// initial jump, then resets it.
+  /// The scroll view's cache extent; null keeps Flutter's default. Messages
+  /// enlarges it while locating its first unread row, then resets it.
   final ScrollCacheExtent? cacheExtent;
 
   /// The page's scroll position, when the page needs it (the digest feed loads

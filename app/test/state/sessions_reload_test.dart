@@ -31,6 +31,7 @@ class _FakeClient extends DshClient {
   final List<SessionSummary> rows;
   final events = StreamController<HostEvent>.broadcast(sync: true);
   Completer<void>? gate;
+  bool failNext = false;
   int listCalls = 0;
 
   @override
@@ -46,6 +47,10 @@ class _FakeClient extends DshClient {
     if (gate != null) {
       this.gate = null;
       await gate.future;
+    }
+    if (failNext) {
+      failNext = false;
+      throw StateError('list failed');
     }
     return List<SessionSummary>.of(rows);
   }
@@ -115,6 +120,41 @@ void main() {
     expect(refresh?.pending, isNot(true), reason: '被取代的 reload 结束后不能还显示更新中');
   });
 
+  test('首读失败时 reload 仍会再要一份新鲜列表', () async {
+    SharedPreferences.setMockInitialValues({});
+    final client = _FakeClient([_summary('old')]);
+    final directory = Directory.systemTemp.createTempSync('dsh-sessions-reload-failed-');
+    addTearDown(() => directory.deleteSync(recursive: true));
+    final container = ProviderContainer(
+      overrides: [
+        activeHostProvider.overrideWith(_Host.new),
+        readListLiveConnectionProvider.overrideWith((ref) => ref.watch(_testLiveProvider)),
+        readListIdentityProvider.overrideWithValue(_testIdentity),
+        sessionRowSnapshotProvider.overrideWithValue(SessionRowSnapshot(directory: () async => directory)),
+      ],
+    );
+    addTearDown(container.dispose);
+    addTearDown(client.events.close);
+    container.read(_testLiveProvider.notifier).set(HostConnection(client: client, kind: HostKind.ssh, hostId: 'h'));
+
+    final gate = Completer<void>();
+    client.gate = gate;
+    client.failNext = true;
+    final first = expectLater(container.read(sessionsProvider.future), throwsA(isA<StateError>()));
+    for (var i = 0; i < 100 && client.listCalls == 0; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
+    expect(client.listCalls, 1, reason: '首读已经发到主机，还在等返回');
+
+    final reload = container.read(sessionsProvider.notifier).reload();
+    gate.complete();
+    await first;
+    await reload;
+
+    expect(client.listCalls, 2, reason: '用户重读不能被首读的失败吞掉');
+    expect(container.read(sessionsProvider).value?.map((s) => s.sessionId), ['old']);
+  });
+
   test('换了 client 以后，新鲜快照不能把列表留在上一来源的只读态', () async {
     SharedPreferences.setMockInitialValues({});
     final clientA = _FakeClient([_summary('a')]);
@@ -132,17 +172,13 @@ void main() {
     addTearDown(container.dispose);
     addTearDown(clientA.events.close);
     addTearDown(clientB.events.close);
-    container.read(_testLiveProvider.notifier).set(
-      HostConnection(client: clientA, kind: HostKind.ssh, hostId: 'h'),
-    );
+    container.read(_testLiveProvider.notifier).set(HostConnection(client: clientA, kind: HostKind.ssh, hostId: 'h'));
 
     await container.read(sessionsProvider.future);
     expect(clientA.listCalls, 1);
 
     // 同一 Host 上重新连了一条新的 client；内存里还有新鲜快照。
-    container.read(_testLiveProvider.notifier).set(
-      HostConnection(client: clientB, kind: HostKind.ssh, hostId: 'h'),
-    );
+    container.read(_testLiveProvider.notifier).set(HostConnection(client: clientB, kind: HostKind.ssh, hostId: 'h'));
     await container.read(sessionsProvider.future);
 
     expect(clientB.listCalls, 1, reason: '新 client 不是快照来源，必须重新读列表，不能直接沿用旧 origin');

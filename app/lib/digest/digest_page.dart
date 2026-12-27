@@ -34,6 +34,10 @@ class _DigestPageState extends State<DigestPage> {
   static const _pageSize = 20;
   static const _prefetch = 600;
 
+  /// 首屏里可能全已读；定位未读时自动往后翻的批次数上限，避免为了找一条
+  /// 未读把很长的 feed 全拉回来。
+  static const _unreadLookaheadPages = 10;
+
   /// The currently listed messages (all dates, or the selected day).
   final List<DigestItem> _items = [];
 
@@ -59,18 +63,22 @@ class _DigestPageState extends State<DigestPage> {
   String? _briefAllReadId;
 
   /// 进入页面后只做一次「定位到第一条未读消息」；正在定位的消息 id 会临时挂上
-  /// [_unreadAnchor]，让巨大的 cacheExtent 先把它建出来。
+  /// [_unreadAnchor]，让临时放大的 cacheExtent 先把它建出来。
   bool _unreadJumpDone = false;
-  bool _unreadJumpInFlight = false;
   String? _unreadJumpId;
-  bool _unreadJumpInBrief = false;
   final _unreadAnchor = GlobalKey();
+
+  /// Only while locating the unread row: a generous window lets a far-off row
+  /// exist for `ensureVisible`; the next build drops back to the default.
+  static const _unreadJumpCacheExtent = ScrollCacheExtent.pixels(100000);
 
   String? _nextCursor;
   bool _hasMore = true;
   bool _loading = true;
   bool _refreshing = false;
   bool _loadingMore = false;
+  Future<void>? _moreLoad;
+  int? _moreEpoch;
   String? _error;
   String? _moreError;
   int _timelineEpoch = 0;
@@ -180,7 +188,7 @@ class _DigestPageState extends State<DigestPage> {
     unawaited(DigestApi.markSeen());
     setState(() => _loading = false);
     _scheduleFill();
-    _scheduleUnreadJump();
+    unawaited(_scheduleUnreadJump());
   }
 
   Future<void> _loadSnapshotFallback() async {
@@ -306,11 +314,29 @@ class _DigestPageState extends State<DigestPage> {
     }
   }
 
-  Future<void> _loadMore() async {
-    final cursor = _nextCursor;
+  /// One page load at a time per date; the scroll prefetch and the unread
+  /// search share an in-flight request instead of racing each other.
+  Future<void> _loadMore() {
     final epoch = _timelineEpoch;
+    final pending = _moreLoad;
+    if (pending != null && _moreEpoch == epoch) return pending;
+    late final Future<void> wrapped;
+    wrapped = _loadMorePage(epoch).whenComplete(() {
+      if (identical(_moreLoad, wrapped)) {
+        _moreLoad = null;
+        _moreEpoch = null;
+      }
+    });
+    _moreLoad = wrapped;
+    _moreEpoch = epoch;
+    return wrapped;
+  }
+
+  Future<void> _loadMorePage(int epoch) async {
+    final cursor = _nextCursor;
     final date = _dateQuery;
     if (cursor == null || _loadingMore || !_hasMore || _loading) return;
+    if (epoch != _timelineEpoch) return;
     setState(() {
       _loadingMore = true;
       _moreError = null;
@@ -353,51 +379,44 @@ class _DigestPageState extends State<DigestPage> {
   }
 
   /// Once per page entry: after the first page and read state are in, bring
-  /// the first unread visible row into view — in the expanded briefing (new
-  /// breaking, then its cards) if it has one, otherwise in the timeline. Rows
-  /// already on screen are left where they are.
-  void _scheduleUnreadJump() {
-    if (_unreadJumpDone || _unreadJumpInFlight || _unreadJumpId != null) return;
-    DigestItem? target;
-    var inBrief = false;
-    final summary = _summary;
-    if (summary != null && _briefExpanded) {
-      if (_breaking.isNotEmpty) {
-        target = _breaking.first;
-        inBrief = true;
-      } else {
-        for (final item in summary.items) {
-          if (!_isRead(item)) {
-            target = item;
-            inBrief = true;
-            break;
-          }
-        }
-      }
+  /// the first unread row into view. If the first page is all read, read a few
+  /// more pages until an unread row or the end. Rows already on screen are
+  /// left where they are.
+  Future<void> _scheduleUnreadJump() async {
+    if (_unreadJumpDone || _unreadJumpId != null) return;
+    final epoch = _timelineEpoch;
+    var target = _firstUnread(_rows());
+    for (var pages = 0; target == null && pages < _unreadLookaheadPages && _hasMore && _nextCursor != null; pages++) {
+      final beforeCursor = _nextCursor;
+      final beforeItems = _items.length;
+      await _loadMore();
+      if (!mounted || epoch != _timelineEpoch) return;
+      // A page that loads nothing and doesn't advance the cursor is a failure or
+      // an exhausted list; stop rather than wait through the same page again.
+      if (_nextCursor == beforeCursor && _items.length == beforeItems) break;
+      target = _firstUnread(_rows());
     }
-    if (target == null) {
-      for (final item in _items) {
-        if (!_isRead(item)) {
-          target = item;
-          break;
-        }
-      }
-    }
+    if (!mounted || epoch != _timelineEpoch || _unreadJumpDone || _unreadJumpId != null) return;
     if (target == null) {
       _unreadJumpDone = true;
       return;
     }
     final id = target.id;
-    setState(() {
-      _unreadJumpId = id;
-      _unreadJumpInBrief = inBrief;
-    });
+    setState(() => _unreadJumpId = id);
     WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(_jumpToUnread(id)));
   }
 
+  /// The jump target is whatever `_rows()` would render first as unread, so the
+  /// page order has one owner.
+  DigestItem? _firstUnread(List<_FeedRow> rows) {
+    for (final row in rows) {
+      if (row is _ItemRow && !row.read) return row.item;
+    }
+    return null;
+  }
+
   Future<void> _jumpToUnread(String id) async {
-    if (!mounted || _unreadJumpId != id || _unreadJumpInFlight) return;
-    _unreadJumpInFlight = true;
+    if (!mounted || _unreadJumpId != id) return;
     try {
       final target = _unreadAnchor.currentContext;
       if (target == null) return;
@@ -416,11 +435,9 @@ class _DigestPageState extends State<DigestPage> {
       if (mounted) {
         setState(() {
           _unreadJumpId = null;
-          _unreadJumpInBrief = false;
           _unreadJumpDone = true;
         });
       }
-      _unreadJumpInFlight = false;
     }
   }
 
@@ -651,8 +668,10 @@ class _DigestPageState extends State<DigestPage> {
     return [for (final key in order) groups[key]!];
   }
 
-  /// 每天只在“例外”上挂标签：至多 1 条突发、2 条重要，且不能全组都是标签
-  /// （全组都标等于没标）。会随已加载条目重算，标签始终落在当前可见的最高分上。
+  /// 每天只在“例外”上挂标签：至多 1 条突发、2 条普通重要，且不能全组都是标签
+  /// （全组都标等于没标）。GitHub 热榜是用户指定的重点消息：不占那两个普通名额，
+  /// 每天每个热榜项目都挂「重要」。会随已加载条目重算，标签始终落在当前可见的
+  /// 最高分上。
   Map<String, String> _tagsFor(List<DigestItem> day) {
     final tags = <String, String>{};
     if (day.isEmpty) return tags;
@@ -665,7 +684,15 @@ class _DigestPageState extends State<DigestPage> {
     for (final item in p0) {
       tags[item.id] = 'P0';
     }
-    final p1 = ranked.where((item) => item.tier == 'P1' && !tags.containsKey(item.id)).take(2).toList();
+    final pinned = ranked.where(_isPinnedP1).toList();
+    for (final item in pinned) {
+      tags[item.id] = 'P1';
+    }
+    final pinnedIds = {for (final item in pinned) item.id};
+    final p1 = ranked
+        .where((item) => item.tier == 'P1' && !pinnedIds.contains(item.id) && !tags.containsKey(item.id))
+        .take(2)
+        .toList();
     for (final item in p1) {
       tags[item.id] = 'P1';
     }
@@ -677,6 +704,9 @@ class _DigestPageState extends State<DigestPage> {
     }
     return tags;
   }
+
+  bool _isPinnedP1(DigestItem item) =>
+      item.tier == 'P1' && (item.source == 'GitHub Trending' || item.id.startsWith('gh-trending:'));
 
   String _dayLabel(BuildContext context, DateTime? date) {
     if (date == null) return context.l10n.digestUnknownDate;
@@ -743,15 +773,9 @@ class _DigestPageState extends State<DigestPage> {
   @override
   Widget build(BuildContext context) {
     final rows = _rows();
-    final allMessagesIndex = _unreadJumpId == null
+    final targetIndex = _unreadJumpId == null
         ? -1
-        : rows.indexWhere((row) => row is _SectionRow && row.section == _Section.allMessages);
-    final targetIndex = allMessagesIndex < 0
-        ? -1
-        : rows.indexWhere(
-            (row) => row is _ItemRow && row.item.id == _unreadJumpId,
-            _unreadJumpInBrief ? 0 : allMessagesIndex + 1,
-          );
+        : rows.indexWhere((row) => row is _ItemRow && row.item.id == _unreadJumpId);
     final physics = AppMotion.scrollPhysics(context) ?? const AlwaysScrollableScrollPhysics();
     return RefreshIndicator(
       onRefresh: _refreshAll,
@@ -760,7 +784,7 @@ class _DigestPageState extends State<DigestPage> {
         title: '',
         showLargeTitle: false,
         rootTab: true,
-        cacheExtent: _unreadJumpId == null ? null : const ScrollCacheExtent.pixels(100000),
+        cacheExtent: _unreadJumpId == null ? null : _unreadJumpCacheExtent,
         physics: physics,
         controller: _scroll,
         slivers: [

@@ -24,11 +24,11 @@ String _localDay(String iso) {
       '${day.day.toString().padLeft(2, '0')}';
 }
 
-Map<String, Object?> _item(int i, {String tier = 'P2'}) => {
+Map<String, Object?> _item(int i, {String tier = 'P2', String source = 'X'}) => {
   'id': 'i$i',
   'title': '标题 $i',
   'summary': '原文摘要 $i',
-  'source': 'X',
+  'source': source,
   'url': 'https://example.com/$i',
   'publishedAt': _at,
   'tags': const ['AI'],
@@ -178,6 +178,28 @@ void main() {
     expect(find.text(zh.digestTierP1), findsNWidgets(2));
   });
 
+  testWidgets('GitHub Trending 热榜全部标重要，不占每天两条普通重要的名额', (tester) async {
+    final items = [
+      for (var i = 0; i < 4; i++) _item(i, tier: 'P1', source: 'GitHub Trending'),
+      _item(4, tier: 'P1'),
+      _item(5, tier: 'P1'),
+    ];
+    DigestApi.jsonFetcher = (url) async {
+      if (url == _feedUrl) return jsonEncode({'generatedAt': _at, 'items': items});
+      if (url.contains('/timeline')) return _timeline(items);
+      throw StateError('unexpected $url');
+    };
+    await pump(tester);
+    final tiles = tester.widgetList<DigestTile>(find.byType(DigestTile)).toList();
+    final trending = tiles.where((tile) => tile.item.source == 'GitHub Trending').toList();
+    expect(trending, isNotEmpty);
+    expect(trending.every((tile) => tile.tag == 'P1'), isTrue, reason: '每条 GitHub 热榜都显示重要');
+    final ordinaryP1 = tester
+        .widgetList<DigestTile>(find.byType(DigestTile))
+        .where((tile) => tile.item.source != 'GitHub Trending' && tile.tag == 'P1');
+    expect(ordinaryP1.length, lessThanOrEqualTo(2), reason: '其它源仍最多两条重要');
+  });
+
   testWidgets('search button opens the search page', (tester) async {
     DigestApi.jsonFetcher = (url) async {
       if (url == _feedUrl) {
@@ -215,6 +237,32 @@ void main() {
       find.descendant(of: find.byType(DigestPage), matching: find.byType(Scrollable)).first,
     );
     expect(scrollable.position.pixels, greaterThan(0));
+  });
+
+  testWidgets('第一页都读过时自动补页，再定位第一篇未读', (tester) async {
+    final items = [for (var i = 0; i < 40; i++) _item(i)];
+    SharedPreferences.setMockInitialValues({for (var i = 0; i < 20; i++) '${DigestReadStore.itemPrefix}i$i': true});
+    DigestReadStore.forgetPending();
+    final requests = <String?>[];
+    DigestApi.jsonFetcher = (url) async {
+      if (url == _feedUrl) return jsonEncode({'generatedAt': _at, 'items': []});
+      if (url.contains('/timeline')) {
+        final cursor = Uri.parse(url).queryParameters['cursor'];
+        requests.add(cursor);
+        if (cursor == null) {
+          return _timeline(items.sublist(0, 20), next: 'cursor-1', more: true);
+        }
+        return _timeline(items.sublist(20));
+      }
+      throw StateError('unexpected $url');
+    };
+    await pump(tester);
+
+    expect(requests, [null, 'cursor-1'], reason: '首屏没有未读时自动补下一批');
+    expect(find.text('标题 20'), findsOneWidget, reason: '补到第二页后定位第一篇未读');
+    final top = tester.getTopLeft(find.text('标题 20')).dy;
+    expect(top, greaterThan(0));
+    expect(top, lessThan(300));
   });
 
   testWidgets('第一篇未读已在首屏时不滚动，全部已读时留在顶部', (tester) async {

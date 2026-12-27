@@ -22,17 +22,43 @@
 
 import 'dart:async';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../diagnostics/pocket_log.dart';
 import '../l10n/l10n.dart';
+import '../state/compose_inbox.dart';
+import '../state/home_tab_state.dart';
+import '../state/sessions_state.dart' show currentSessionProvider;
 import '../ui/common/empty_view.dart';
 import '../ui/shell/page_frame.dart' show AppPage, GlassIconButton;
 import '../ui/theme/app_icons.dart';
 import '../ui/theme/theme.dart';
 import '../ui/web/web_view_page.dart';
 import 'digest_api.dart';
+
+/// 从一条推送开新对话时放进输入框的草稿：标题、摘要（AI 摘要优先，
+/// 没有就退回原文摘要）和原文链接。只填不发送，用户读过后自己决定。
+String digestNewChatDraft(DigestItem item) {
+  final lines = <String>[item.title.trim()];
+  final ai = item.aiSummary;
+  final summary = item.summary.trim();
+  final tldr = ai?.tldr.trim() ?? '';
+  if (ai != null && !ai.isEmpty) {
+    if (tldr.isNotEmpty) lines.addAll(['', tldr]);
+    if (ai.points.isNotEmpty) {
+      lines.addAll(['', '要点：', for (final point in ai.points) '- ${point.trim()}']);
+    }
+    final why = ai.why.trim();
+    if (why.isNotEmpty) lines.addAll(['', '为什么重要：$why']);
+  } else if (summary.isNotEmpty) {
+    lines.addAll(['', summary]);
+  }
+  final url = item.url.trim();
+  if (url.isNotEmpty) lines.addAll(['', '原文链接：$url']);
+  return lines.join('\n').trim();
+}
 
 class DigestReaderPage extends StatelessWidget {
   const DigestReaderPage({super.key, required this.item});
@@ -98,6 +124,14 @@ class DigestReaderPage extends StatelessWidget {
       title: item.title,
       subtitle: subtitle.isEmpty ? null : Text(subtitle),
       actions: [
+        // 带上摘要 + 原文链接开一条新对话的输入框，不发送；放在原有浏览器
+        // 出口的左边，两个按钮都只作用于这一条。
+        GlassIconButton(
+          key: const ValueKey('digest-new-chat'),
+          icon: AppIcons.newChat,
+          tooltip: l10n.digestNewChatFromSummary,
+          onPressed: () => _newChatWithItem(context),
+        ),
         // 保留的出口：不想看内嵌页（或者站点不让嵌）就直接交给系统浏览器。
         GlassIconButton(
           icon: AppIcons.browser,
@@ -145,6 +179,17 @@ class DigestReaderPage extends StatelessWidget {
   void _openOriginal(BuildContext context, Uri uri) {
     final subtitle = subtitleOf(item);
     _openLink(context, uri: uri, title: item.title, subtitle: subtitle.isEmpty ? null : subtitle);
+  }
+
+  /// 回到对话页的新对话，把摘要和原文链接放进输入框；不发请求，也不创建
+  /// 空会话（新对话第一次发送时才建会话）。
+  void _newChatWithItem(BuildContext context) {
+    final container = ProviderScope.containerOf(context, listen: false);
+    final request = ComposeRequest(text: digestNewChatDraft(item));
+    Navigator.of(context, rootNavigator: true).popUntil((route) => route.isFirst);
+    container.read(homeTabProvider.notifier).showChats();
+    container.read(currentSessionProvider.notifier).select(null);
+    container.read(composeInboxProvider.notifier).push(request);
   }
 
   /// 在 App 内打开一条链接。「阅读原文」与「延伸阅读」走的是同一条路 ——

@@ -20,9 +20,13 @@ import 'package:dsh_app/digest/digest_api.dart';
 import 'package:dsh_app/digest/digest_reader_page.dart';
 import 'package:dsh_app/digest/digest_tile.dart';
 import 'package:dsh_app/l10n/l10n.dart';
+import 'package:dsh_app/state/compose_inbox.dart';
+import 'package:dsh_app/state/home_tab_state.dart';
+import 'package:dsh_app/state/sessions_state.dart' show CurrentSessionController, currentSessionProvider;
 import 'package:dsh_app/ui/theme/app_icons.dart';
 import 'package:dsh_app/ui/theme/theme.dart';
 import 'package:dsh_app/ui/web/web_view_page.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -68,6 +72,14 @@ Widget _app(Widget home) => MaterialApp(
   localizationsDelegates: appLocalizationsDelegates,
   home: home,
 );
+
+class _CurrentSession extends CurrentSessionController {
+  @override
+  String? build() => 'previous';
+
+  @override
+  void select(String? sessionId) => state = sessionId;
+}
 
 /// 最小的 WebView 平台：建控制器、记地址、把「加载完成」回给页面。
 class _FakeWebViewPlatform extends WebViewPlatform {
@@ -173,8 +185,6 @@ class _FakeWebViewWidget extends PlatformWebViewWidget {
   Widget build(BuildContext context) => const SizedBox.expand();
 }
 
-
-
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -214,6 +224,64 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
   }
 
+  test('the new-chat draft carries the summary and the original link', () {
+    expect(digestNewChatDraft(_item(aiSummary: _ai)), contains(_title));
+    expect(digestNewChatDraft(_item(aiSummary: _ai)), contains(_ai.tldr));
+    expect(digestNewChatDraft(_item(aiSummary: _ai)), contains(_ai.points.first));
+    expect(digestNewChatDraft(_item(aiSummary: _ai)), contains(_url));
+    expect(digestNewChatDraft(_item()), contains('摘要'));
+    expect(digestNewChatDraft(_item()), contains(_url));
+  });
+
+  testWidgets('the reader can open a new chat with the summary, without sending', (tester) async {
+    final container = ProviderContainer(overrides: [currentSessionProvider.overrideWith(_CurrentSession.new)]);
+    addTearDown(container.dispose);
+    container.read(homeTabProvider.notifier).select(HomeTab.messages);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: _app(
+          Builder(
+            builder: (context) => Scaffold(
+              body: TextButton(
+                key: const ValueKey('open-reader'),
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => DigestReaderPage(item: _item(aiSummary: _ai)),
+                  ),
+                ),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.byKey(const ValueKey('open-reader')));
+    await tester.pumpAndSettle();
+
+    final newChat = find.byKey(const ValueKey('digest-new-chat'));
+    final browser = find.byTooltip(zh.webOpenInBrowser);
+    expect(newChat, findsOneWidget);
+    expect(browser, findsOneWidget);
+    expect(tester.getCenter(newChat).dx, lessThan(tester.getCenter(browser).dx), reason: '新对话按钮在浏览器按钮左边');
+
+    await tester.tap(newChat);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(DigestReaderPage), findsNothing, reason: '回到首页面');
+    expect(container.read(homeTabProvider), HomeTab.chats);
+    expect(container.read(currentSessionProvider), isNull, reason: '新对话');
+    final queue = container.read(composeInboxProvider);
+    expect(queue, hasLength(1));
+    final text = queue.single.text;
+    expect(text, contains(_title));
+    expect(text, contains(_ai.tldr));
+    expect(text, contains(_ai.points.first));
+    expect(text, contains(_url));
+  });
+
   test('the reader only takes http(s) links, and titles itself with source · date', () {
     expect(DigestReaderPage.uriOf(_item()), Uri.parse(_url));
     expect(DigestReaderPage.uriOf(_item(url: '')), isNull);
@@ -221,7 +289,10 @@ void main() {
     expect(DigestReaderPage.uriOf(_item(url: 'file:///etc/passwd')), isNull);
     expect(DigestReaderPage.uriOf(_item(url: 'https://')), isNull);
 
-    expect(DigestReaderPage.uriOf(_item(url: 'http://arxiv.org/abs/2611.34813v1')), Uri.parse('https://arxiv.org/abs/2611.34813v1'));
+    expect(
+      DigestReaderPage.uriOf(_item(url: 'http://arxiv.org/abs/2611.34813v1')),
+      Uri.parse('https://arxiv.org/abs/2611.34813v1'),
+    );
     // 显式 :80 丢掉（https 上的 80 是错的端口），别的端口照留。
     expect(DigestReaderPage.uriOf(_item(url: 'http://example.com:80/x')), Uri.parse('https://example.com/x'));
     expect(DigestReaderPage.uriOf(_item(url: 'http://example.com:8080/x')), Uri.parse('https://example.com:8080/x'));
@@ -375,7 +446,13 @@ void main() {
   });
 
   testWidgets('a card opens the reader in the app, never the system browser', (tester) async {
-    await tester.pumpWidget(_app(Scaffold(body: ListView(children: [DigestTile(item: _item())]))));
+    await tester.pumpWidget(
+      _app(
+        Scaffold(
+          body: ListView(children: [DigestTile(item: _item())]),
+        ),
+      ),
+    );
 
     await tester.tap(find.byType(DigestTile));
     await tester.pump(); // 转场开始
@@ -391,7 +468,13 @@ void main() {
   });
 
   testWidgets('the reader backs out to the list', (tester) async {
-    await tester.pumpWidget(_app(Scaffold(body: ListView(children: [DigestTile(item: _item())]))));
+    await tester.pumpWidget(
+      _app(
+        Scaffold(
+          body: ListView(children: [DigestTile(item: _item())]),
+        ),
+      ),
+    );
     await tester.tap(find.byType(DigestTile));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
@@ -406,7 +489,15 @@ void main() {
   });
 
   testWidgets('a card without a url is not tappable', (tester) async {
-    await tester.pumpWidget(_app(Scaffold(body: ListView(children: [DigestTile(item: _item(url: ''))]))));
+    await tester.pumpWidget(
+      _app(
+        Scaffold(
+          body: ListView(
+            children: [DigestTile(item: _item(url: ''))],
+          ),
+        ),
+      ),
+    );
 
     final ink = tester.widget<InkWell>(find.descendant(of: find.byType(DigestTile), matching: find.byType(InkWell)));
     expect(ink.onTap, isNull);
@@ -419,7 +510,15 @@ void main() {
 
   testWidgets('the card takes an injected destination', (tester) async {
     final opened = <DigestItem>[];
-    await tester.pumpWidget(_app(Scaffold(body: ListView(children: [DigestTile(item: _item(), onOpen: opened.add)]))));
+    await tester.pumpWidget(
+      _app(
+        Scaffold(
+          body: ListView(
+            children: [DigestTile(item: _item(), onOpen: opened.add)],
+          ),
+        ),
+      ),
+    );
 
     await tester.tap(find.byType(DigestTile));
     await tester.pump();

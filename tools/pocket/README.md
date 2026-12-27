@@ -25,6 +25,22 @@ App 连的是**你自己的 DSH 主机**（`dsh.frankfurtlin.top`，DSH 本体�
   里的本地构建产物。
 - 完整流程与坑见 [`docs/build.md`](../../docs/build.md)。
 
+## 推送选材与权重（2026-12-27）
+
+- GitHub Trending 是重点源：`interests.json` 的 `source_kinds` 映射到 `trending`
+  （源质量倍数 1.6，高于 official 1.4）；Product Hunt 映射到 `producthunt`（1.4），
+  两者都不再按 `media` 的 1.0 计。
+- `quotas.always_include` 目前是 `["GitHub Trending"]`：state 15 天去重后的每个新项目
+  都进本批，不占 `max_items` 名额；同事件合并和跨批 simhash 不丢它，GitHub 条目之间
+  也不互相合并。所有 GitHub 条目固定 `tier=P1`（App 的「重要」），优先进入每日简报。
+- 15 天规则不变：同一个 GitHub 项目 id 在 `state.json` 里就跳过，不因每天热榜再次出现
+  而重复推送。Product Hunt 只提权重，仍走普通配额/去重。
+- 改这些配置或去重逻辑后跑 `python3 -m pytest tools/pocket/tests -q`，其中
+  `test_digest_trending.py` 覆盖权重、全收、跨批去重、P1 和关闭 GitHub 时移除
+  `always_include`；`--dry-run` 可看当轮实际入选表（不写 state/digest）。
+- 混合语言的小 simhash 修复：像 `（今日 +N stars）` 这类少量中文后缀不再盖掉英文正文的
+  token（只有中文 2-gram 很少时才改用英文词；真实中文正文仍只按中文 2-gram）。
+
 ## 摘要语言硬要求（2026-12-15 用户口径，两个都重要）
 
 - 消息里的 **AI 摘要**（`aiSummary` 的 `tldr/points/why`）和 **AI 全文提炼**

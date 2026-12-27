@@ -168,6 +168,10 @@ included Gradle build 不经过 `app/android/*.gradle` 的仓库列表，而 tag
 `gh workflow run android-apk.yml --ref main -f mode=debug -f abi=android-arm64`（不发布）；
 新 tag 会自动验证同一套逻辑。
 
+GitHub Actions 的签名来自仓库 secrets 里的历史 CI keystore（目前仍是 `CN=dsh-Go`）；它只用于
+验证 CI 产物，和 CNB 编译后本机用 `CN=DSH Fusion` 签名的发布包不是同一把证书。发布签名
+始终以本机 `cnb_release.py` 生成的 APK 为准。
+
 ## 9. 历史与本机缓存
 
 - 旧的本机构建手册、提速技巧、`publish_local.sh` 与本机 APK 发布流程已随本地构建一起移除；

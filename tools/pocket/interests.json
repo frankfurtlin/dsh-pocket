@@ -39,15 +39,17 @@
     "广告"
   ],
   "source_weights": {
-    "_note": "按源质量给的分档倍数；没列到的走 default。调质量只改这里的倍数，不用动代码。",
+    "_note": "按源质量给的分档倍数；没列到的走 default。GitHub Trending 1.6 高于官方源，Product Hunt 1.4 与官方源同档（原都按 media 1.0）。调质量只改这里的倍数，不用动代码。",
     "default": 1.0,
     "official": 1.4,
     "paper": 1.2,
     "media": 1.0,
-    "social": 0.8
+    "social": 0.8,
+    "trending": 1.6,
+    "producthunt": 1.4
   },
   "source_kinds": {
-    "_note": "具体 source 值 → 分档名（official / paper / media / social）。精确匹配优先；未列到的再看 source_kind_prefixes，最后走 source_weights.default。新源在这里加一行即可，source 值必须和抓取结果里的原文一致。",
+    "_note": "具体 source 值 → 分档名（official / paper / media / social / trending / producthunt）。精确匹配优先；未列到的再看 source_kind_prefixes，最后走 source_weights.default。新源在这里加一行即可，source 值必须和抓取结果里的原文一致。",
     "OpenAI：官网动态（RSS · 排除企业/客户案例）": "official",
     "Anthropic：Research（发表成果 · 网页）": "official",
     "Claude：Blog（网页）": "official",
@@ -85,8 +87,8 @@
     "公众号：MiniMax（稀宇科技）": "social",
     "公众号：数字生命卡兹克": "social",
     "Ed Zitron 长文 / Where’s Your Ed At（RSS）": "social",
-    "GitHub Trending": "media",
-    "Product Hunt": "media",
+    "GitHub Trending": "trending",
+    "Product Hunt": "producthunt",
     "Hacker News": "media",
     "TechCrunch · AI": "media",
     "MIT Technology Review": "media",
@@ -134,7 +136,11 @@
     "hard_source_max": {
       "GitHub Trending": 4,
       "Product Hunt": 3
-    }
+    },
+    "_note_always_include": "每轮都必须收的源（15 天状态去重后）：不占 max_items 名额，不参与同事件合并/跨批 simhash 剔除。GitHub 热榜每天整页的项目都要出现；前几天推过的 id 仍按 state 15 天规则跳过。",
+    "always_include": [
+      "GitHub Trending"
+    ]
   },
   "topics": [
     {

@@ -73,11 +73,11 @@ abstract final class SettingsHues {
 /// where it stands; nothing here loosens a safeguard or deletes anything:
 /// those live on their own pages.
 class SettingsScreen extends ConsumerWidget {
-  const SettingsScreen({super.key, this.asTab = false});
+  const SettingsScreen({super.key, this.rootTab = false});
 
   /// True inside the home shell's 设置 tab (a root page with no back key or
   /// reserved top-bar strip); false when pushed from 全部功能 / 搜索 / 网页版.
-  final bool asTab;
+  final bool rootTab;
 
   void _push(BuildContext context, Widget page) =>
       Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
@@ -125,7 +125,7 @@ class SettingsScreen extends ConsumerWidget {
 
     final page = AppPage.list(
       title: l10n.commonSettings,
-      rootTab: asTab,
+      rootTab: rootTab,
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),

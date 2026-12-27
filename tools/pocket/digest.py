@@ -53,6 +53,10 @@ items[].score 是最终相关性（保留 1 位小数，便于人工核对）；
        的空位），日志打印两轮各选了多少。
   R4.7 去重阈值分档：严档（英文 / 论文↔论文 / 跨账号社交↔社交）与宽档（中文里
        同源或跨源的非社交组合）分开，取代原来按语言的 0.6 / 0.45 两档。
+  R4.8（2026-12-27）GitHub Trending 全收：quotas.always_include 里的源在 15 天状态去重后
+       每条新候选都入选，不占 max_items、不被同事件合并/跨批 simhash 丢掉（GitHub 条目
+       之间也不互并）；固定 tier=P1。source_kinds 的 trending / producthunt 档提高源权重。
+       GitHub 标题带少量中文后缀时 simhash 改用英文词，避免整页热榜撞同一个哈希。
 
 本文件 2026-11-30 第四批改动（R3：归一化排序 + 负向词 + IDF）：
   R3.1 归一化加权：相关性 / 源权重 / 新鲜度各自除以本批最大值（0..1），再按
@@ -253,6 +257,9 @@ DEFAULT_QUOTAS = {
     'reserved': {'每日市场报告': 1, 'GitHub Trending': 2, 'Product Hunt': 1},
     'arxiv_relevance_discount': 0.7,   # rank 里的相关性乘数（只对 arXiv）
     'hard_source_max': {'GitHub Trending': 4, 'Product Hunt': 3},  # 第二轮也生效的单源硬上限
+    # 这些源的每条新候选（15 天状态去重之后）都必须进本批，不占 max_items 名额；
+    # 同事件合并与跨批 simhash 也不拿它们当被丢的那条。GitHub 热榜每天整页要收齐。
+    'always_include': ('GitHub Trending',),
     'dedup_ratio_social': 0.65,       # 严档比例阈值
     'dedup_ratio_other': 0.32,        # 宽档比例阈值
 }
@@ -370,6 +377,13 @@ def apply_source_overrides(cfg: dict, overrides: dict) -> dict:
                 continue
             cleaned[key] = need
         quotas_raw['reserved'] = cleaned
+    always = quotas_raw.get('always_include')
+    if isinstance(always, list):
+        quotas_raw['always_include'] = [
+            key for key in always
+            if isinstance(key, str) and key not in disabled
+            and not (key == '每日市场报告' and '市场报告' in disabled)
+        ]
     cfg['disabled_sources'] = sorted(disabled)
     return cfg
 
@@ -474,6 +488,16 @@ def quotas(cfg: dict | None = None) -> dict:
         out['hard_source_max'] = cleaned
     elif hard is not None:
         _warn_once(f'quotas.hard_source_max 类型不对（{type(hard).__name__}），用空表')
+    always = raw.get('always_include')
+    if isinstance(always, list):
+        cleaned = sorted({
+            value.strip()
+            for value in always
+            if isinstance(value, str) and value.strip() and not value.startswith('_')
+        })
+        out['always_include'] = cleaned
+    elif always is not None:
+        _warn_once(f'quotas.always_include 类型不对（{type(always).__name__}），用默认')
     return out
 
 
@@ -777,11 +801,18 @@ def rescore_items(items: list[dict], cfg: dict,
     return stats
 
 
-def drop_irrelevant(items: list[dict]) -> tuple[list[dict], list[dict]]:
-    """最终相关性 <= 0 的条目等同「不相关」：排序与配额前剔掉。"""
+def drop_irrelevant(items: list[dict], cfg: dict | None = None) -> tuple[list[dict], list[dict]]:
+    """最终相关性 <= 0 的条目等同「不相关」：排序与配额前剔掉。
+
+    always_include 的源例外：它们必须整批出现，相关度扣到 0 也不丢。
+    """
+    always = set(quotas(cfg).get('always_include') or ()) if cfg is not None else set()
     kept, dropped = [], []
     for item in items:
-        (dropped if float(item.get('score') or 0.0) <= 0 else kept).append(item)
+        if float(item.get('score') or 0.0) > 0 or str(item.get('source') or '') in always:
+            kept.append(item)
+        else:
+            dropped.append(item)
     return kept, dropped
 
 
@@ -831,7 +862,7 @@ def _as_float(value, fallback: float) -> float:
 
 
 def source_kind(source: str, cfg: dict) -> str | None:
-    """source 值 → 分档名（official / paper / media / social）；没命中返回 None。"""
+    """source 值 → 分档名（official / paper / media / social / trending / producthunt）；没命中返回 None。"""
     kind = (cfg.get('source_kinds') or {}).get(source)
     if kind:
         return kind
@@ -852,9 +883,11 @@ def source_weight(source: str, cfg: dict) -> float:
 
 
 SECTION_BY_KIND = {'official': '官方', 'paper': '论文', 'media': '媒体',
-                   'social': '社交', 'market': '市场'}
+                   'social': '社交', 'market': '市场', 'trending': '媒体',
+                   'producthunt': '媒体'}
 WHY_BY_KIND = {'official': '一手官方', 'paper': '预印本论文', 'media': '媒体报道',
-               'social': '社交源', 'market': '自家日报'}
+               'social': '社交源', 'market': '自家日报', 'trending': 'GitHub 今日热榜',
+               'producthunt': 'Product Hunt 热榜'}
 
 
 def section_for(item: dict, cfg: dict) -> str:
@@ -1665,7 +1698,12 @@ def simhash(text: str) -> int:
     只依赖标准库；空文本返回 0（调用方跳过 0，避免所有空摘要互相相似）。
     """
     if _has_cjk(text):
-        tokens = zh_grams(text)
+        zh = zh_grams(text)
+        en = en_tokens(text)
+        # A Chinese-only label such as GitHub's "（今日 +N stars）" must not hide
+        # the English repo description from the hash. Real Chinese text has many
+        # 2-grams and keeps the previous Chinese-only behaviour.
+        tokens = en if len(zh) <= 2 and en else zh
     else:
         tokens = en_tokens(text)
     if not tokens:
@@ -1725,6 +1763,7 @@ def dedup_titles(items: list[dict], cfg: dict | None = None) -> tuple[list[dict]
     alive = list(ordered)
     groups: list[dict] = []
     q = quotas(cfg)                      # 逐对比较时复用，不必每对都重建一份配额
+    always = set(q.get('always_include') or ())
 
     def absorb(base: dict, others: list[dict], via: str) -> None:
         groups.append(_record_merge(base, others, via))
@@ -1734,7 +1773,8 @@ def dedup_titles(items: list[dict], cfg: dict | None = None) -> tuple[list[dict]
     index = 0
     while index < len(alive):
         base = alive[index]
-        matches = [other for other in alive[index + 1:] if _titles_match(base, other, cfg, q)]
+        matches = [other for other in alive[index + 1:]
+                   if str(other.get('source') or '') not in always and _titles_match(base, other, cfg, q)]
         if matches:
             absorb(base, matches, 'words')
         index += 1
@@ -1745,6 +1785,8 @@ def dedup_titles(items: list[dict], cfg: dict | None = None) -> tuple[list[dict]
         base_hash = item_simhash(base)
         matches = []
         for other in alive[index + 1:]:
+            if str(other.get('source') or '') in always:
+                continue
             other_hash = item_simhash(other)
             if base_hash and other_hash and simhash_similarity(base_hash, other_hash) >= SIMHASH_THRESHOLD \
                     and _has_cjk(base.get('title') or '') == _has_cjk(other.get('title') or ''):
@@ -1755,20 +1797,27 @@ def dedup_titles(items: list[dict], cfg: dict | None = None) -> tuple[list[dict]
     return alive, groups
 
 
-def cross_batch_hashes(candidates: list[dict], state: dict) -> tuple[list[dict], list[dict]]:
+def cross_batch_hashes(candidates: list[dict], state: dict,
+                       cfg: dict | None = None) -> tuple[list[dict], list[dict]]:
     """用 state 里的 simhash 剔掉「保留期内推过的同一事件（换了新 id）」。
 
     同一 id 不在比较范围：那由 pick_fresh 按「推过」处理，再报一次只会刷屏。
     返回 (留下的候选, 命中记录)。命中只丢候选、不并进 alsoIn——被保留的那条在
     历史批次里，App 端拿不到它的字段，硬塞 id 只会指向不存在的条目。
+    always_include 的源不按 simhash 跨批剔除：热榜条目必须整批出现，哪怕别处
+    之前报道过同一件事。
     """
     records = _clean_hashes(state.get('hash'))
     if not records:
         return candidates, []
+    always = set(quotas(cfg).get('always_include') or ())
     kept, hits = [], []
     for item in candidates:
         if item.get('id') in state:
             kept.append(item)          # 老 id：交给 pick_fresh，按「推过」正常剔除
+            continue
+        if str(item.get('source') or '') in always:
+            kept.append(item)
             continue
         value = item_simhash(item)
         match = None
@@ -2118,9 +2167,24 @@ def pick_fresh(unique: list[dict], state: dict, cfg: dict) -> list[dict]:
     先剔后截：反过来的话老条目会一直占满名额，新内容永远挤不进来（等于停更）。
     同事件合并让条目变少时也不放宽这里的配额：配额是按「每轮最多几条」定的，
     不该因为某一轮撞车多就让别的源顶上来。
+    always_include 的每个新候选都保留，不占 max_items 名额。
     """
     fresh = sorted((it for it in unique if it['id'] not in state), key=_sort_key)
     picked, stats = select_by_quota(fresh, cfg)
+    always = set(quotas(cfg).get('always_include') or ())
+    if always:
+        chosen = {str(it.get('id') or '') for it in picked}
+        extra = [
+            it for it in fresh
+            if str(it.get('source') or '') in always and str(it.get('id') or '') not in chosen
+        ]
+        if extra:
+            picked.extend(extra)
+            picked.sort(key=_sort_key)
+            stats['always_added'] = len(extra)
+            stats['total'] = len(picked)
+            print(f"[quota] always_include 全收 +{len(extra)} 条"
+                  f"（{' / '.join(sorted(always))}；不占 max_items 名额）", file=sys.stderr)
     _log_quota(stats, picked, cfg)
     return picked
 
@@ -2180,6 +2244,7 @@ TIER_ORDER = {'P0': 0, 'P1': 1, 'P2': 2, 'P3': 3}
 
 def assign_tiers(items: list[dict], cfg: dict | None = None) -> None:
     ambient = {'GitHub Trending', 'Product Hunt', 'Hacker News'}
+    always = set(quotas(cfg).get('always_include') or ())
     eligible = [
         it for it in items
         if str(it.get('source') or '') not in ambient
@@ -2189,6 +2254,7 @@ def assign_tiers(items: list[dict], cfg: dict | None = None) -> None:
     p0 = max(eligible, key=lambda it: float(it.get('score') or 0)) if eligible else None
     # 2026-12-17：P1 只标每批最强的两条，其余默认不标。以前 rank≥0.6 几乎条条中，
     # 一批 12 条全是「重要」，标签失去意义（用户截图反馈）。
+    # always_include 的源（默认 GitHub Trending）例外：用户要求热榜项目都算重点。
     p1_pool = sorted(
         (it for it in items if it is not p0
          and (float(it.get('rank') or 0) >= 0.6 or float(it.get('score') or 0) >= 6)),
@@ -2200,7 +2266,7 @@ def assign_tiers(items: list[dict], cfg: dict | None = None) -> None:
         rank = float(it.get('rank') or 0)
         if it is p0:
             it['tier'] = 'P0'
-        elif id(it) in p1_ids:
+        elif id(it) in p1_ids or str(it.get('source') or '') in always:
             it['tier'] = 'P1'
         elif rank >= 0.35:
             it['tier'] = 'P2'
@@ -2214,15 +2280,25 @@ def slim_item(item: dict) -> dict:
     return {k: v for k, v in item.items() if k not in drop}
 
 
-def merge_pending(pending: list[dict], fresh: list[dict], max_items: int) -> list[dict]:
-    """旧 pending 与本轮候选按 id 合并（本轮版本优先），按 rank 排序后截断。"""
+def merge_pending(pending: list[dict], fresh: list[dict], max_items: int,
+                  always_include=()) -> list[dict]:
+    """旧 pending 与本轮候选按 id 合并（本轮版本优先），按 rank 排序后截断。
+
+    always_include 的源全部保留，不占 max_items 名额——热榜条目不能因为批大小
+    被 pending 合并截掉。
+    """
     merged: dict[str, dict] = {}
     for item in list(pending) + list(fresh):
         if not isinstance(item, dict) or not item.get('id'):
             continue
         merged[str(item['id'])] = item
     ordered = sorted(merged.values(), key=_sort_key)
-    return ordered[:max_items]
+    always = {str(source) for source in always_include}
+    if not always:
+        return ordered[:max_items]
+    mandatory = [it for it in ordered if str(it.get('source') or '') in always]
+    regular = [it for it in ordered if str(it.get('source') or '') not in always][:max_items]
+    return sorted(mandatory + regular, key=_sort_key)
 
 
 # ── P1：阅读回执 → 来源/方向点击率（2026-12-12）───────────────────────────────
@@ -2404,6 +2480,7 @@ def diversify_slate(slate: list[dict], pool: list[dict], cfg: dict | None = None
     q = quotas(cfg)
     hard = q.get('hard_source_max') or {}
     reserved_keys = [key for key, need in (q.get('reserved') or {}).items() if need > 0]
+    protected_keys = list(dict.fromkeys([*reserved_keys, *(q.get('always_include') or ())]))
     picked = list(slate)
     threshold = conf['duplicate_threshold']
     chosen = {id(it) for it in picked}
@@ -2416,7 +2493,7 @@ def diversify_slate(slate: list[dict], pool: list[dict], cfg: dict | None = None
                 if _pair_similarity(picked[i], picked[j]) < threshold:
                     continue
                 victim = picked[j] if _sort_key(picked[j]) > _sort_key(picked[i]) else picked[i]
-                if any(_reserved_hit(victim, key) for key in reserved_keys):
+                if any(_reserved_hit(victim, key) for key in protected_keys):
                     continue
                 found = victim
                 break
@@ -4438,7 +4515,7 @@ def main(argv: list[str] | None = None) -> int:
     # 语料补 IDF、扣负向词，重算最终相关性。扣到 0 的条目等同不相关，先剔掉再排序。
     hist_titles = history_titles()
     score_stats = rescore_items(items, cfg, hist_titles)
-    items, negative_dropped = drop_irrelevant(items)
+    items, negative_dropped = drop_irrelevant(items, cfg)
     _log_idf(score_stats)
     _log_negative(score_stats)
     if negative_dropped:
@@ -4488,7 +4565,7 @@ def main(argv: list[str] | None = None) -> int:
     merged_count = len(unique)
     merged_total = merged_count + sum(len(g['also']) for g in groups)
     state = prune_state(load_state())
-    unique, cross_hits = cross_batch_hashes(unique, state)
+    unique, cross_hits = cross_batch_hashes(unique, state, cfg)
     for hit in cross_hits:
         print(f"[info] 跨批次同事件跳过 {hit['id']}（simhash ≥ {SIMHASH_THRESHOLD}，"
               f"已在 {hit['same_as']} 推过）", file=sys.stderr)
@@ -4497,8 +4574,9 @@ def main(argv: list[str] | None = None) -> int:
     # 第八批：内容驱动的节奏。state['pending'] 存上一轮没发出去的候选，
     # 本轮按「高分 / 攒够 / 超时」决定发不发；不发就继续排队。
     pending = [it for it in (state.get('pending') or []) if isinstance(it, dict)]
-    max_items = int(cfg['quotas']['max_items'])
-    combined = merge_pending(pending, picked, max_items)
+    q = quotas(cfg)
+    max_items = int(q['max_items'])
+    combined = merge_pending(pending, picked, max_items, q.get('always_include') or ())
     baseline = combined
     combined = diversify_slate(combined, unique, cfg)
     assign_tiers(combined, cfg)
