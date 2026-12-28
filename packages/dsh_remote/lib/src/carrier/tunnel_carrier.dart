@@ -48,6 +48,9 @@ const Set<String> harnessRemoteAllowlist = {
   'messageFeedback/delete',
   'messageFeedback/list',
   'messageFeedback/put',
+  // DSH 0.4.0 renamed the model catalog/default RPCs; keep both generations.
+  'models/catalog',
+  'models/initializeDefaultModel',
   'pluginInventory/list',
   'pluginManager/listBundles',
   'pluginManager/listPlugins',

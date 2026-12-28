@@ -464,7 +464,7 @@
   }
  },
  {
-  "endpoint": "session/modelCatalog",
+  "endpoint": "models/catalog",
   "args": {},
   "response": {
    "type": "server-response",

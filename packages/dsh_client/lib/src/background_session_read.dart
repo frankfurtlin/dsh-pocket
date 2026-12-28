@@ -24,7 +24,7 @@ import 'rpc_envelope.dart';
 /// crosses the isolate boundary; each branch constructs the existing DTOs.
 enum BackgroundListKind {
   sessions('session/list'),
-  models('session/modelCatalog'),
+  models('models/catalog', fallbackEndpoint: 'session/modelCatalog'),
   providers('llm/listProviders'),
   configurableProviders('llm/listConfigurableProviders'),
   providerSettings('settings/describe'),
@@ -34,8 +34,11 @@ enum BackgroundListKind {
   settings('settings/describe'),
   credentials('credentials/describe');
 
-  const BackgroundListKind(this.endpoint);
+  const BackgroundListKind(this.endpoint, {this.fallbackEndpoint});
   final String endpoint;
+
+  /// Renamed RPC served by older Hosts when [endpoint] does not exist.
+  final String? fallbackEndpoint;
 }
 
 /// Immutable request snapshot; no HttpClient, tracer or closure crosses into
@@ -387,40 +390,52 @@ Future<void> _sessionReadWorker(_WorkerInput input) async {
   final command = ReceivePort();
   input.reply.send(_WorkerControl(command.sendPort));
   final request = input.request;
-  final endpoint = request.kind.endpoint;
   final http = HttpClient()
     ..connectionTimeout = request.connectTimeout
     ..autoUncompress = true;
   Object outcome;
+  var endpoint = request.kind.endpoint;
+  var uri = request.uri;
   try {
-    final req = await http.postUrl(request.uri);
-    if (request.hostHeader case final host?) {
-      final parsed = Uri.tryParse('http://$host');
-      if (parsed == null || parsed.host.isEmpty) {
-        throw ArgumentError.value(host, 'hostHeader', 'expected host or host:port');
+    Future<HttpClientResponse> post(String endpoint, Uri uri) async {
+      final req = await http.postUrl(uri);
+      if (request.hostHeader case final host?) {
+        final parsed = Uri.tryParse('http://$host');
+        if (parsed == null || parsed.host.isEmpty) {
+          throw ArgumentError.value(host, 'hostHeader', 'expected host or host:port');
+        }
+        req.headers.host = parsed.host;
+        req.headers.port = parsed.hasPort ? parsed.port : 80;
       }
-      req.headers.host = parsed.host;
-      req.headers.port = parsed.hasPort ? parsed.port : 80;
-    }
-    if (request.cookieHeader case final cookie?) req.headers.set(HttpHeaders.cookieHeader, cookie);
-    req.headers.set(HttpHeaders.contentTypeHeader, 'application/json');
-    final body = utf8.encode(
-      jsonEncode({
-        'type': 'client-request',
-        'rpcId': request.rpcId,
-        'method': endpoint,
-        'payload': {
-          'args': switch (request.kind) {
-            BackgroundListKind.sessions => {'_request': <String, Object?>{}},
-            BackgroundListKind.credentials => {'refs': request.credentialRefs},
-            _ => <String, Object?>{},
+      if (request.cookieHeader case final cookie?) req.headers.set(HttpHeaders.cookieHeader, cookie);
+      req.headers.set(HttpHeaders.contentTypeHeader, 'application/json');
+      final body = utf8.encode(
+        jsonEncode({
+          'type': 'client-request',
+          'rpcId': request.rpcId,
+          'method': endpoint,
+          'payload': {
+            'args': switch (request.kind) {
+              BackgroundListKind.sessions => {'_request': <String, Object?>{}},
+              BackgroundListKind.credentials => {'refs': request.credentialRefs},
+              _ => <String, Object?>{},
+            },
           },
-        },
-      }),
-    );
-    req.contentLength = body.length;
-    req.add(body);
-    final response = await req.close();
+        }),
+      );
+      req.contentLength = body.length;
+      req.add(body);
+      return req.close();
+    }
+
+    var response = await post(endpoint, uri);
+    final fallback = request.kind.fallbackEndpoint;
+    if (fallback != null && (response.statusCode == 404 || response.statusCode == 405)) {
+      await response.drain<void>();
+      endpoint = fallback;
+      uri = _withEndpoint(uri, request.kind.endpoint, fallback);
+      response = await post(endpoint, uri);
+    }
     final bytes = BytesBuilder(copy: false);
     await for (final chunk in response) {
       if (bytes.length + chunk.length > _maxBodyBytes) {
@@ -465,8 +480,8 @@ Future<void> _sessionReadWorker(_WorkerInput input) async {
     // Socket/TLS errors may carry native objects. Preserve their typed
     // transport failure without sending a native resource to the caller.
     final safe = switch (error) {
-      SocketException() => DshTransportException('POST ${request.uri.path} failed: ${error.message}', error.toString()),
-      HttpException() => DshTransportException('POST ${request.uri.path} failed: ${error.message}', error.toString()),
+      SocketException() => DshTransportException('POST ${uri.path} failed: ${error.message}', error.toString()),
+      HttpException() => DshTransportException('POST ${uri.path} failed: ${error.message}', error.toString()),
       HandshakeException() => DshTransportException('TLS handshake failed: ${error.message}', error.toString()),
       DshException() => error,
       ArgumentError() => error,
@@ -478,6 +493,11 @@ Future<void> _sessionReadWorker(_WorkerInput input) async {
     http.close(force: true);
   }
   Isolate.exit(input.reply, outcome);
+}
+
+Uri _withEndpoint(Uri uri, String from, String to) {
+  assert(uri.path.endsWith(from));
+  return uri.replace(path: '${uri.path.substring(0, uri.path.length - from.length)}$to');
 }
 
 void _checkStructure(Object? root, String endpoint) {

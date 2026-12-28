@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 CikeSeven
 // SPDX-License-Identifier: MIT
 // See THIRD_PARTY_NOTICES.md.
-// Local changes: a glass bottom sheet fed by `session/modelCatalog`, with a
+// Local changes: a glass bottom sheet fed by `models/catalog`, with a
 // channel filter, model cards and a capsule effort selector.
 
 import 'dart:async';

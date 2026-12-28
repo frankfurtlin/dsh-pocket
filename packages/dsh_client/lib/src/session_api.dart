@@ -154,6 +154,21 @@ final class SessionControlProjection extends SessionControlUpdate {
   final int seq;
 }
 
+/// Whether [error] says the Host does not serve this RPC at all.
+///
+/// Only a missing endpoint justifies retrying a renamed RPC: authentication,
+/// transport, validation and payload failures must surface unchanged.
+bool _isMissingEndpoint(Object error) => switch (error) {
+  DshHttpException(:final statusCode) => statusCode == 404 || statusCode == 405,
+  DshRemoteException(:final code) => const {
+    'gateway/method-unavailable',
+    'gateway/invocation-unavailable',
+    'METHOD_NOT_ALLOWED',
+    'METHOD_NOT_FOUND',
+  }.contains(code),
+  _ => false,
+};
+
 /// Entry point for the app.
 ///
 /// ```dart
@@ -738,11 +753,26 @@ class DshClient {
   // ---------------------------------------------------------------------------
   // Models, permissions and provider keys
 
-  /// `session/modelCatalog`: providers, models, reasoning efforts, default.
+  /// `models/catalog`: providers, models, reasoning efforts, default.
+  ///
+  /// DSH 0.4.0 renamed this RPC from `session/modelCatalog`. Older Hosts
+  /// answer the new endpoint with HTTP 404 or `gateway/method-unavailable`;
+  /// only those "endpoint absent" failures retry the legacy name.
   Future<ModelCatalog> listModels() async {
     final read = tryBackgroundListRead(BackgroundListKind.models);
-    if (read != null) return (await read) as ModelCatalog;
-    return ModelCatalog.fromJson(await rpc.call('session/modelCatalog'));
+    if (read != null) {
+      try {
+        return (await read) as ModelCatalog;
+      } on DshRemoteException catch (error) {
+        if (!_isMissingEndpoint(error)) rethrow;
+      }
+    }
+    try {
+      return ModelCatalog.fromJson(await rpc.call('models/catalog'));
+    } on DshException catch (error) {
+      if (!_isMissingEndpoint(error)) rethrow;
+      return ModelCatalog.fromJson(await rpc.call('session/modelCatalog'));
+    }
   }
 
   /// Switch this session's model, retaining the selection-only API.

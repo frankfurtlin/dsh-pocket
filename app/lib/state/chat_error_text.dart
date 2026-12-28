@@ -12,7 +12,11 @@ String chatErrorText(Object error, {required String action}) {
     DshRemoteException(:final code) => switch (code) {
       'session/agent-busy' => appL10n.stateChatAgentBusy,
       'session/writer-held' => appL10n.stateChatWriterHeld,
-      'session/model-unavailable' || 'session/provider-models-unavailable' => appL10n.stateChatModelUnavailable,
+      'session/model-unavailable' ||
+      'session/provider-models-unavailable' ||
+      'session/provider-credentials-unavailable' ||
+      'models/provider-models-unavailable' ||
+      'models/provider-credentials-unavailable' => appL10n.stateChatModelUnavailable,
       'session/attachment-invalid' => appL10n.stateChatAttachmentInvalid,
       'session/fork-unavailable' => appL10n.stateChatForkUnavailable,
       'FRAME_TOO_LARGE' => appL10n.stateChatImagesTooLarge,

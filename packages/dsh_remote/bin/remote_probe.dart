@@ -149,7 +149,7 @@ Future<void> main(List<String> args) async {
 
     final catalog = await client.listModels();
     _log(
-      'session/modelCatalog: default=${catalog.defaultSelection?.provider}/${catalog.defaultSelection?.model} '
+      'model catalog: default=${catalog.defaultSelection?.provider}/${catalog.defaultSelection?.model} '
       'groups=${catalog.groups.map((g) => '${g.id}:${g.models.length}').join(',')}',
     );
     final key = await client.describeCredentials(['DEEPSEEK_API_KEY']);

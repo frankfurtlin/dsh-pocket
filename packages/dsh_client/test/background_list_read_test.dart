@@ -32,10 +32,10 @@ void main() {
   for (final background in [false, true]) {
     group(background ? 'list worker' : 'legacy lists', () {
       test('captured model catalog retains defaults, descriptions and effort order', () async {
-        final data = captured('session/modelCatalog');
+        final data = captured('models/catalog');
         final server = await wire.host((request, body) async {
-          expect(request.uri.path, '/mount/api/session/modelCatalog');
-          expect(body['method'], 'session/modelCatalog');
+          expect(request.uri.path, '/mount/api/models/catalog');
+          expect(body['method'], 'models/catalog');
           expect(body['payload'], {'args': <String, Object?>{}});
           await wire.answer(request, wire.envelope(body, data), compressed: true);
         });
@@ -56,6 +56,39 @@ void main() {
             for (final m in expected.models) [for (final e in m.efforts) (e.id, e.name, e.description)],
           ],
         );
+      });
+
+      test('older Hosts fall back to session/modelCatalog', () async {
+        final data = captured('models/catalog');
+        final methods = <String>[];
+        final server = await wire.host((request, body) async {
+          final method = body['method'] as String;
+          methods.add(method);
+          if (method == 'models/catalog') {
+            request.response.statusCode = 404;
+            await request.response.close();
+            return;
+          }
+          expect(request.uri.path, '/mount/api/session/modelCatalog');
+          await wire.answer(request, wire.envelope(body, data));
+        });
+        final catalog = await connect(server, background: background).listModels();
+        expect(catalog.models, isNotEmpty);
+        expect(methods, ['models/catalog', 'session/modelCatalog']);
+      });
+
+      test('unrelated catalog failures do not fall back', () async {
+        final methods = <String>[];
+        final server = await wire.host((request, body) async {
+          methods.add(body['method'] as String);
+          request.response.statusCode = 500;
+          await request.response.close();
+        });
+        await expectLater(
+          connect(server, background: background).listModels(),
+          throwsA(isA<DshHttpException>().having((error) => error.statusCode, 'status', 500)),
+        );
+        expect(methods, ['models/catalog']);
       });
 
       test('captured provider routes and diagnostics retain wire args and typed fields', () async {
@@ -267,7 +300,7 @@ void main() {
     final server = await wire.host((request, body) async {
       final endpoint = body['method'] as String;
       reached.add(endpoint);
-      if (endpoint == 'session/modelCatalog') await releaseModels.future;
+      if (endpoint == 'models/catalog') await releaseModels.future;
       final value = switch (endpoint) {
         'settings/describe' => {
           'namespaces': [
@@ -318,12 +351,24 @@ void main() {
     expect(await client.listBundles(), isEmpty);
     await expectLater(client.pluginInventory(), throwsA(isA<DshCarrierRefusedException>()));
     expect(carrier.called, [
-      'session/modelCatalog',
+      'models/catalog',
       'settings/describe',
       'pluginManager/listBundles',
       'pluginInventory/list',
     ]);
   });
+
+  for (final code in ['gateway/method-unavailable', 'gateway/invocation-unavailable', 'METHOD_NOT_ALLOWED']) {
+    test('remote $code falls back to session/modelCatalog', () async {
+      final connection = DshConnection(Uri.parse('http://127.0.0.1:1'));
+      final carrier = _LegacyOnlyCarrier(connection, missingCode: code);
+      final client = DshClient.withCarrier(carrier);
+      addTearDown(client.close);
+      final catalog = await client.listModels();
+      expect(catalog.models, isNotEmpty);
+      expect(carrier.called, ['models/catalog', 'session/modelCatalog']);
+    });
+  }
 
   test('model row overflow fails visibly and preserves subsequent reads', () async {
     var overflow = true;
@@ -334,7 +379,7 @@ void main() {
                 {'id': 'huge', 'models': List.filled(100001, <String, Object?>{})},
               ],
             }
-          : captured('session/modelCatalog');
+          : captured('models/catalog');
       await wire.answer(request, wire.envelope(body, data));
     });
     final client = connect(server, background: true);
@@ -351,6 +396,23 @@ class _CustomCarrier extends DshHttpCarrier {
   Future<RpcResult> call(String endpoint, Map<String, Object?> args, {Duration? timeout}) async {
     called.add(endpoint);
     if (endpoint == 'pluginInventory/list') throw const DshCarrierRefusedException('CUSTOM_REFUSAL', 'custom refusal');
+    return const RpcOk(null);
+  }
+}
+
+class _LegacyOnlyCarrier extends DshHttpCarrier {
+  _LegacyOnlyCarrier(super.connection, {required this.missingCode});
+
+  final String missingCode;
+  final called = <String>[];
+
+  @override
+  Future<RpcResult> call(String endpoint, Map<String, Object?> args, {Duration? timeout}) async {
+    called.add(endpoint);
+    if (endpoint == 'models/catalog') {
+      return RpcError(DshRemoteException(missingCode, 'endpoint is not served'));
+    }
+    if (endpoint == 'session/modelCatalog') return RpcOk(captured('models/catalog'));
     return const RpcOk(null);
   }
 }

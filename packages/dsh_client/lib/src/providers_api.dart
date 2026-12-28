@@ -64,7 +64,7 @@ const int piAiDefaultMaxTokens = 32768;
 
 /// Every thinking level a model entry may offer, in escalation order
 /// (`THINKING_LEVELS` of `dsh-llm-pi-ai`). They are also the effort ids the
-/// model catalog (`session/modelCatalog`) lists for such a model.
+/// model catalog (`models/catalog`) lists for such a model.
 const List<String> piAiThinkingLevels = ['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
 
 /// One entry of a profile's `models` list. Fields this client does not model

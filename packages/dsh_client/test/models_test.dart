@@ -239,7 +239,7 @@ void main() {
     });
 
     test('model catalog', () {
-      final catalog = ModelCatalog.fromJson(value('session/modelCatalog'));
+      final catalog = ModelCatalog.fromJson(value('models/catalog'));
       expect(catalog.defaultSelection.toString(), 'deepseek-official/deepseek-flash');
       expect(catalog.routableProviders, ['deepseek-official']);
       final flash = catalog.models.firstWhere((m) => m.id == 'deepseek-flash');
