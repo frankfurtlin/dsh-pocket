@@ -7,8 +7,8 @@
 
 | 项 | 值 |
 |---|---|
-| 最新发布 | **2.0.0+94**（2026-12-27），36,073,743 B，arm64，`top.frankfurtlin.dshpocket`，sha256 `edce1ad8c2d732900acec151efc61fffc2793431ada45b98b1eaeb26f51ad955`；逐版变更见 [CHANGELOG.md](../CHANGELOG.md) |
-| 开发中 | **2.0.1+95**（消息分享按钮） |
+| 最新发布 | **2.0.1+95**（2026-12-28），36,073,743 B，arm64，`top.frankfurtlin.dshpocket`，sha256 `a73bfe7f06632f5b70fe1d36c984146add5eb378c7b28386d9db63773ecd1c3b`；逐版变更见 [CHANGELOG.md](../CHANGELOG.md) |
+| 开发中 | — |
 | 手机桥 | 26 个 op（含无障碍 8 项），`dsh-pocket-bridge.service` 常开；`/healthz` 的 `phones` 才是真的有手机连着 |
 | 排序/评估 | MMR 多样性重排（`diversity.mmr_lambda=0.65`、重复阈值 0.85、最多换 2 条）+ 离线指标：`python3 tools/pocket/digest.py --evaluate`（baseline vs MMR）、`--evaluate-history N`（回放最近 N 批） |
 | 推送数据 | `tools/pocket/digest.py` **每小时跑、按内容决定发不发**（高分立即 / 攒够 3 条 / 距上次 ≥4h，其余进 pending）；同一 id 15 天内不重复；源：AI HOT、GitHub Trending、Product Hunt、Hacker News、arXiv（配额 2）、市场报告 + **配置里的 feeds（现在 6 路：TechCrunch AI / MIT Tech Review / Ars Technica / OpenAI News / 量子位 / 少数派）**；加源只改 interests.json 的 feeds；`history/` 不按天删；`archive_history.py` 每 6 小时归档 COS `pocket/digest/<secret>/`；**GitHub Trending 每日新项目（15 天状态去重后）全收并标「重要」，权重 1.6；Product Hunt 权重 1.4（2026-12-27）** |
