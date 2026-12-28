@@ -6,15 +6,20 @@
 //
 // 已读手势：轻触条目进入阅读器并标已读；在条目上向左滑会从右侧滑出操作区
 // （QQ 式）——未读显示「已读」，已读显示「取消已读」，必须再点按钮才生效。
+// 右上角分享：复制 AI 摘要第一段 + 原文链接，再唤起系统分享，不改已读。
+
+import 'dart:async';
 
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/l10n.dart';
+import '../ui/theme/app_icons.dart';
 import '../ui/theme/theme.dart';
 import 'digest_api.dart';
 import 'digest_reader_page.dart';
+import 'digest_share.dart';
 
 /// 一列消息共用：一次只展开一行的右侧操作区，打开新行时让旧行收回去。
 class DigestSwipeGroup extends ChangeNotifier {
@@ -261,6 +266,21 @@ class _DigestTileState extends State<DigestTile> with SingleTickerProviderStateM
                                         color: widget.read ? theme.colorScheme.onSurfaceVariant : null,
                                       ),
                                     ),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  IconButton(
+                                    key: ValueKey('digest-share-${widget.item.id}'),
+                                    tooltip: l10n.commonShare,
+                                    onPressed: () {
+                                      HapticFeedback.lightImpact();
+                                      unawaited(shareDigestItem(context, widget.item));
+                                    },
+                                    padding: EdgeInsets.zero,
+                                    constraints: const BoxConstraints.tightFor(width: 32, height: 32),
+                                    visualDensity: VisualDensity.compact,
+                                    iconSize: 18,
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                    icon: const Icon(AppIcons.share),
                                   ),
                                 ],
                               ),

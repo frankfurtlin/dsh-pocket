@@ -58,9 +58,12 @@ then the timeline) when it is below the fold; an already-visible first unread is
 the loaded first page has no unread yet the page pulls further pages (up to 10) until it finds one.
 GitHub Trending has the highest source weight: every fresh trending repo outside the 15-day dedupe is
 included in the digest and marked important, while repos already pushed recently are skipped; Product
-Hunt's source weight is raised too. Each reader has a **new chat with summary** button to the left of
-**open in browser**: it returns to a fresh chat with the title, summary and original link in the
-composer, unsent. The Messages and Settings tabs start their content directly below the status bar,
+Hunt's source weight is raised too. Each message row has a **share** button at its top right: it copies
+the first paragraph of the AI summary, a newline and the original link, then opens the Android system
+share sheet (QQ, WeChat and other installed apps appear there). Each reader has a **new chat with
+summary** button to the left of **open in browser**: it returns to a fresh chat with the title, summary
+and original link in the composer, unsent. The Messages and Settings tabs start their content directly
+below the status bar,
 with no reserved top-bar row; scrolled titles, the top veil and the back key on pushed Settings pages
 stay as before.
 
@@ -69,7 +72,7 @@ stay as before.
 Download the APK (self-hosted, served from Tencent COS behind EdgeOne):
 
 ```bash
-curl -LO https://static.frankfurtlin.top/apps/pocket/apk/dsh-pocket-2.0.0-94-arm64.apk
+curl -LO https://static.frankfurtlin.top/apps/pocket/apk/dsh-pocket-2.0.1-95-arm64.apk
 ```
 
 The filename carries the version: the current build is whatever
@@ -79,7 +82,7 @@ pointer is in the update manifest the in-app updater reads
 
 Android 8.0+ (`minSdk 26`), arm64, package name `top.frankfurtlin.dshpocket`.
 
-DSH Pocket 2.0.0 is a fresh app identity: install it alongside any older version, reconfigure
+DSH Pocket 2.0.0 introduced a fresh app identity: install 2.x alongside any 1.x version, reconfigure
 remote hosts and permissions, then uninstall the old app. It does not import the old app's data.
 
 Then open **Settings → Remote hosts → Add SSH host** and fill in address, port and credentials.
@@ -134,9 +137,9 @@ service. `app/assets/skills/` ships skill bundles that get installed into your h
 
 In development, primarily built for personal use. Verified on a real device (1.x line): install
 and in-place upgrade, SSH remote host, login token, eleven file-preview formats, pet packs, the
-interest digest and the in-app updater. The 2.0.0 migration is covered by automated tests and the
-CNB build; it is a fresh install and has not been verified on a physical device yet. Not yet verified: power draw of a long-lived bridge connection, and
-long-term stability of the accessibility automation.
+interest digest and the in-app updater. The 2.0.x line is covered by automated tests and the CNB
+build; 2.0.1 has not been verified on a physical device yet. Not yet verified: power draw of a
+long-lived bridge connection, and long-term stability of the accessibility automation.
 
 ## Docs
 

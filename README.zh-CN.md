@@ -9,7 +9,7 @@
 An Android client for DeepSeek Harness. Connect to your own host over SSH, chat in a native app, and let the agent drive the phone itself.
 
 [![License](https://img.shields.io/badge/license-AGPL--3.0-blue)](LICENSE)
-[![Version](https://img.shields.io/badge/version-1.7.56-orange)](app/pubspec.yaml)
+[![Version](https://img.shields.io/badge/version-2.0.1-orange)](app/pubspec.yaml)
 [![Platform](https://img.shields.io/badge/platform-Android-3ddc84)](https://developer.android.com)
 [![Flutter](https://img.shields.io/badge/Flutter-3.50-02569b)](https://flutter.dev)
 [![Status](https://img.shields.io/badge/status-in%20development-yellow)](#状态)
@@ -56,7 +56,9 @@ DeepSeek Harness（下称 DSH）跑在你自己的服务器上，平时通过浏
   面板，不用再点确认；切换日期时简报自动收起；点「全部日期」可看全部历史。点进卡片会打开
   阅读器并标为已读；在卡片上向左滑会像 QQ 一样从右侧露出操作按钮，未读时点「已读」、已读时
   点「取消已读」，不点按钮不会改状态；按「今天看完了」会把当前简报和它之后的新 P0 标已读，
-  几秒内可撤销，不动其它历史。点开卡片看完整摘要和全文提炼，卡片带未读小圆点。服务端保留
+  几秒内可撤销，不动其它历史。每条消息右上角有分享按钮：点击后复制 AI 摘要第一段，换行接
+  原文链接，再唤起系统分享面板（QQ、微信等已安装的应用会出现在选择器里）；不会打开阅读器
+  或改变已读状态。点开卡片看完整摘要和全文提炼，卡片带未读小圆点。服务端保留
   全部批次（归档到 COS），不再有单独的「推送历史」页。点每日简报通知也先到这份简报，而不是
   完整时间流。
 - **阅读器不给翻译**：AI 摘要与全文提炼都由主机直接用中文写（英文原文也一样），
@@ -73,7 +75,7 @@ DeepSeek Harness（下称 DSH）跑在你自己的服务器上，平时通过浏
 直接装 APK（自建分发，腾讯云 COS + EdgeOne）：
 
 ```
-https://static.frankfurtlin.top/apps/pocket/apk/dsh-pocket-2.0.0-94-arm64.apk
+https://static.frankfurtlin.top/apps/pocket/apk/dsh-pocket-2.0.1-95-arm64.apk
 ```
 
 链接里的版本号随发版变化：最新以 [Releases](https://github.com/frankfurtlin/dsh-pocket/releases/latest)
@@ -81,7 +83,7 @@ https://static.frankfurtlin.top/apps/pocket/apk/dsh-pocket-2.0.0-94-arm64.apk
 
 - 平台：Android 8.0+（`minSdk 26`），arm64
 - 包名：`top.frankfurtlin.dshpocket`
-- **2.0.0 是全新包**：与旧版并存安装；配好新包后再卸载旧版。不导入旧版应用数据，主机、登录态和权限需要重新配置
+- **2.0.x 是全新包**：与 1.x 并存安装；配好新包后再卸载旧版。不导入旧版应用数据，主机、登录态和权限需要重新配置
 - 最省事：装完后到「设置 → 远程主机 → 网页登录 → 添加」，填网址、账号、密码；
 - 或者「设置 → 远程主机 → 添加 SSH 主机」填地址、端口、用户名与凭据；
   **DSH 登录令牌**填 `dsh web` 启动链接里的 `?token=` 值
@@ -133,7 +135,7 @@ docs/                    构建、架构、设计与运维文档
 开发中，自用为主。
 
 - **已真机验证（1.x 版本）**：安装与覆盖升级、SSH 远程主机、登录令牌、11 种文件预览、宠物包、
-  兴趣推送、自动更新；2.0.0 是全新包，尚无真机验证记录，已通过自动测试与 CNB 构建
+  兴趣推送、自动更新；2.0.x 已通过自动测试与 CNB 构建，2.0.1 尚无真机验证记录
 - **尚未验证**：手机桥长连的功耗、无障碍自动化的长期稳定性
 
 ## 许可

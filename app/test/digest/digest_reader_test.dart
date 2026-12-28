@@ -499,7 +499,7 @@ void main() {
       ),
     );
 
-    final ink = tester.widget<InkWell>(find.descendant(of: find.byType(DigestTile), matching: find.byType(InkWell)));
+    final ink = tester.widget<InkWell>(find.ancestor(of: find.text(_title), matching: find.byType(InkWell)).first);
     expect(ink.onTap, isNull);
 
     await tester.tap(find.byType(DigestTile));
