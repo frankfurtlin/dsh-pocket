@@ -7,7 +7,7 @@
 
 | 项 | 值 |
 |---|---|
-| 最新发布 | **2.0.1+95**（2026-12-28），36,073,743 B，arm64，`top.frankfurtlin.dshpocket`，sha256 `a73bfe7f06632f5b70fe1d36c984146add5eb378c7b28386d9db63773ecd1c3b`；逐版变更见 [CHANGELOG.md](../CHANGELOG.md) |
+| 最新发布 | **2.0.2+96**（2026-12-29），36,073,743 B，arm64，`top.frankfurtlin.dshpocket`，sha256 `6e1d65e86ff483838e6be6b5427543f27821040461b8a1536d160c21038b6fc8`；逐版变更见 [CHANGELOG.md](../CHANGELOG.md) |
 | 开发中 | — |
 | 手机桥 | 26 个 op（含无障碍 8 项），`dsh-pocket-bridge.service` 常开；`/healthz` 的 `phones` 才是真的有手机连着 |
 | 排序/评估 | MMR 多样性重排（`diversity.mmr_lambda=0.65`、重复阈值 0.85、最多换 2 条）+ 离线指标：`python3 tools/pocket/digest.py --evaluate`（baseline vs MMR）、`--evaluate-history N`（回放最近 N 批） |
