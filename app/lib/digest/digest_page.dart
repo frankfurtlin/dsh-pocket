@@ -16,6 +16,7 @@ import 'digest_tile.dart';
 
 /// 「消息」tab：默认展示当天消息。最上面是可折叠的每日简报（服务端 top 8）和
 /// 它之后的新 P0；下面按日期显示该日全部消息。可切到某一天或全部日期。
+/// 进入页面会定位一次页面顺序里的第一篇未读；首屏已读时最多自动补 10 页再找。
 /// 加载、生成简报、归档都不会自动标已读，只有点开或「今天看完了」才会。
 class DigestPage extends StatefulWidget {
   const DigestPage({super.key, this.now});

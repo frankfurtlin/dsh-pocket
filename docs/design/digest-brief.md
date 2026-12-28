@@ -136,11 +136,16 @@
 - GitHub Trending 每轮在 15 天状态去重之后，所有新项目都进入本批，不占 `max_items` 名额；
   同事件标题合并、跨批 simhash 去重都不会把它当作被丢掉的那条（GitHub 条目之间也不互相
   合并，修复了带「（今日 +N stars）」中文后缀时英文正文 simhash 全撞成同一个的问题）。
-- 这些 GitHub 条目统一标 `tier=P1`（页面显示为「重要」），优先进入每日简报；页面也把
-  热榜条目不占每天两条普通「重要」标签名额——每条都挂「重要」，其它源仍最多两条。15 天内
-  已推过的同一 id 仍按 `state.json` 规则跳过，不会隔天重复推送。
+- 这些 GitHub 条目统一标 `tier=P1`（页面显示为「重要」），优先进入每日简报；它们不占
+  其它源每天两条普通「重要」的名额（分层的两条 P1 配额和 App 标签都跳过它们），而页面
+  给每条热榜都挂「重要」。15 天内已推过的同一 id 仍按 `state.json` 规则跳过，不会隔天
+  重复推送。
 - Product Hunt 只提高排序权重，不强制全收；其它源仍走原有配额、去重与 15 天不重复规则。
-- 回归测试：`tools/pocket/tests/test_digest_trending.py`。
+- 同一新闻话题去重（2026-12-28）：选中条目先按规范化 URL 去掉同批重复，再用标题/摘要与最近
+  72 小时已推送条目配对交本机模型判断；跨媒体改写、跨语言转述和同一事件的后续讨论算同一话题，
+  只丢高置信度，模型失败或低置信度保留全部。GitHub Trending 这类 `always_include` 源不参与。
+  配置在 `interests.json` 的 `semantic_dedup`，回归测试见 `tools/pocket/tests/test_digest_semantic_dedup.py`。
+- 回归测试见 `tools/pocket/tests/test_digest_trending.py` 与下面的「测试」一节。
 
 ## 测试
 
@@ -149,21 +154,26 @@
   提前标读、左滑只露按钮不自动改状态、点「已读 / 取消已读」才切换且只改当前条、今天看完
   只清简报和之后 P0 且可撤销、不自动推进旧水位线、旧水位线下当前简报仍按未读、显示简报时
   告知原生侧版本 id；全部已读进入页面自动收起、手动展开不被强行收回、取消已读后再读自动
-  再收起、点开最后一条自动收起、搜索按钮与日期选择器同行最右且等高；进入时自动滚到
-  首屏外的第一篇未读（展开的简报优先，其次是时间线）、首屏已见未读 / 全部已读时不滚、
-  首屏已读时自动补下一批再定位、简报自动收起后仍会滚到下方第一篇未读。阅读器新对话按钮
-  在「在浏览器打开」左侧，带摘要/原文链接入新对话输入框且不发送、不建会话。
+  再收起、点开最后一条自动收起、搜索按钮与日期选择器同行最右且等高；简报全部已读自动收起
+  后进入页面会跳到下方第一篇未读，顶部简报展开且还有未读时不往列表跳。
+- `app/test/digest/digest_page_test.dart` / `digest_feed_test.dart`：默认按当天查询时间线、
+  无简报时仍是按日期分页的完整时间线、读状态保留、重试与旧缓存兜底；`digest_page_test`
+  另覆盖首屏已读自动补页（最多 10 页）再定位、已见未读 / 全部已读时不滚动，以及 GitHub
+  热榜条目全部显示「重要」且不占其它源两条普通重要标签名额。
+- `app/test/digest/digest_reader_test.dart`：阅读器摘要/全文提炼、无 AI 摘要回退、翻译入口
+  不存在、内嵌页打开与失败重试；带摘要/原文链接开新对话的草稿、按钮位于「在浏览器打开」
+  左侧、点后回到对话页新对话且不发送、不建空会话。
 - `app/test/digest/digest_share_test.dart`：分享文案只取 AI 摘要第一段并换行接原文链接、无 AI 摘要回退、
   去空白/缺链接；点卡片右上角分享会复制同一段文案并调用 share_plus 的系统分享通道，且不会打开阅读器。
 - `app/test/digest/digest_read_state_test.dart`：逐项已读、旧列表兼容、旧 4000 上限不再
   截断、removeAll、旧 done/水位线读取与坏值。
 - `app/test/digest/digest_search_test.dart`：超过水位线的结果无圆点；当前简报条目不受旧水位线
   影响；完成后的当前简报结果保持已读。
-- `app/test/digest/digest_feed_test.dart` / `digest_page_test.dart`：默认按当天查询时间线、
-  无简报时仍是按日期分页的完整时间线、读状态保留、重试与旧缓存兜底。
 - `app/test/shell/home_tab_test.dart`：左滑快捷入口只在对话页打开，消息和设置页不响应。
 - `tools/pocket/tests/test_timeline_search.py`：`/timeline` 的日期筛选、空日、筛选后分页。
 - `tools/pocket/tests/test_digest_link_resolution.py`：X 串推/引用/媒体/vxtwitter 兜底、知乎
   热榜问题说明与回答数、知乎日报正文；`test_digest_detail.py` 覆盖短正文降级 `summary` basis。
+- `tools/pocket/tests/test_digest_semantic_dedup.py`：跨源同 URL、跨媒体/跨语言同一话题、
+  低置信度与模型失败保留全部、同批重复保留最早一条。
 - `app/test/golden/golden_pages_test.dart`：默认当天简报页和无简报页的布局基线。
 - `app/integration_test/digest_flow_test.dart`：真机/模拟器冒烟默认当天 → 全部日期 → 滑到底。

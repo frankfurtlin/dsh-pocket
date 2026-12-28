@@ -58,7 +58,8 @@ then the timeline) when it is below the fold; an already-visible first unread is
 the loaded first page has no unread yet the page pulls further pages (up to 10) until it finds one.
 GitHub Trending has the highest source weight: every fresh trending repo outside the 15-day dedupe is
 included in the digest and marked important, while repos already pushed recently are skipped; Product
-Hunt's source weight is raised too. Each message row has a **share** button at its top right: it copies
+Hunt's source weight is raised too. The same article or the same event rewritten or translated across
+outlets is only pushed once. Each message row has a **share** button at its top right: it copies
 the first paragraph of the AI summary, a newline and the original link, then opens the Android system
 share sheet (QQ, WeChat and other installed apps appear there). Each reader has a **new chat with
 summary** button to the left of **open in browser**: it returns to a fresh chat with the title, summary

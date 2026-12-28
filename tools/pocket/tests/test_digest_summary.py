@@ -11,7 +11,7 @@
   缓存：二次运行 0 次模型调用、prompt_version 变更后重新调用、7 天过期
   失败隔离：单条失败只缺该条 aiSummary，其它条目照常、统计 failed=1
   dry-run：完全不调用模型，只打印「将生成 n 条摘要，dry-run 跳过」
-  通道：401 时刷新一次 cookie 再重试、连续 401 报错、错误信息不含 token
+  通道：直连 llm-gateway 的请求结构/鉴权、缺 key 时不可用、HTTP 错误不泄露 key
 """
 
 from __future__ import annotations
@@ -97,7 +97,7 @@ class FakeChannel:
         self.calls.append((system, user_text))
         value = self.results.get(body)
         if body in self.failing or isinstance(value, Exception):
-            raise digest.SummaryError('complete 失败：pocket-llm/model-failed boom')
+            raise digest.SummaryError('complete 失败：llm-gateway/model-failed boom')
         text = json.dumps(value, ensure_ascii=False) if value is not None else '不是 JSON'
         return {'text': text, 'usage': {}, 'finish': 'stop'}
 
@@ -312,21 +312,14 @@ class GenerateTest(SummaryTestCase):
         self.assertEqual(duplicates, [], f'顶层定义重复：{duplicates}')
         self.assertEqual(source.count("if __name__ == '__main__':"), 1)
 
-    def test_bridge_auth_failure_falls_back_to_the_local_gateway(self) -> None:
-        class Broken:
-            def info(self):
-                raise digest.SummaryError('host bridge token expired')
-
-            def complete(self, *args, **kwargs):
-                raise AssertionError('bridge must not be called after info failed')
-
-        direct = FakeChannel({'正文甲': SUMMARY}, model='deepseek-v4.1-flash')
-        with mock.patch.object(digest, 'SummaryChannel', lambda: Broken()), \
-                mock.patch.object(digest, 'DirectSummaryChannel', lambda model=None: direct):
+    def test_default_generation_uses_the_direct_gateway_channel(self) -> None:
+        channel = FakeChannel({'正文甲': SUMMARY}, model='deepseek-v4.1-flash')
+        with mock.patch.object(digest, 'SummaryChannel', lambda **kwargs: channel):
             stats, err = capture_stderr(digest.generate_summaries, [item('a', body='正文甲')], CFG)
         self.assertEqual(stats['generated'], 1)
-        self.assertEqual(direct.model_calls(), 1)
-        self.assertIn('改走本机 gw 网关', err)
+        self.assertEqual(channel.model_calls(), 1)
+        self.assertIn('生成 1 条', err)
+        self.assertNotIn('主机模型桥', err)
 
     def test_expired_cache_entries_are_dropped(self) -> None:
         stale = (digest.now() - timedelta(days=digest.SUMMARY_TTL_DAYS + 1)).isoformat()
@@ -342,62 +335,72 @@ class GenerateTest(SummaryTestCase):
         self.assertIn('new', kept)
 
 
-class ChannelTest(SummaryTestCase):
-    def test_401_refreshes_the_cookie_once_and_retries(self) -> None:
-        channel = digest.SummaryChannel()
-        attempts = []
+class GatewayChannelTest(unittest.TestCase):
+    """直连 llm-gateway 的通道：请求形状、鉴权、错误。"""
 
-        def fake_refresh() -> None:
-            channel.refreshes += 1
-            channel._cookie = 'session=fake'
+    @staticmethod
+    def _response(payload: dict):
+        data = json.dumps(payload, ensure_ascii=False).encode('utf-8')
 
-        def fake_post(method: str, args: dict):
-            attempts.append(method)
-            if len(attempts) == 1:
-                raise digest._Unauthorized()
-            return [SUMMARY]
+        class Response:
+            def __enter__(self):
+                return self
 
-        channel._refresh_cookie = fake_refresh
-        channel._post = fake_post
-        self.assertEqual(channel.call('summarize', {}), [SUMMARY])
-        self.assertEqual(channel.refreshes, 2, '首次取 cookie + 401 后刷新一次')
-        self.assertEqual(attempts, ['summarize', 'summarize'])
+            def __exit__(self, *exc):
+                return False
 
-    def test_persistent_401_fails_without_leaking_the_token(self) -> None:
-        channel = digest.SummaryChannel(token='super-secret-token-value')
-        channel._cookie = 'session=fake'
+            def read(self):
+                return data
 
-        def always_unauthorized(method: str, args: dict):
-            raise digest._Unauthorized()
+        return Response()
 
-        channel._refresh_cookie = lambda: setattr(channel, '_cookie', 'session=fake')
-        channel._post = always_unauthorized
-        with self.assertRaises(digest.SummaryError) as caught:
-            channel.call('summarize', {})
-        self.assertNotIn('super-secret-token-value', str(caught.exception))
+    def test_complete_posts_openai_payload_and_parses_text(self) -> None:
+        channel = digest.SummaryChannel(key='gw-secret-key', model='deepseek-v4.1-flash')
+        seen = []
 
-    def test_connect_rejection_does_not_leak_the_token(self) -> None:
-        channel = digest.SummaryChannel(token='super-secret-token-value')
+        def fake_urlopen(req, timeout=None):
+            seen.append((req, timeout))
+            return self._response({
+                'choices': [{'message': {'content': '{"ok": true}'}, 'finish_reason': 'stop'}],
+                'usage': {'prompt_tokens': 10, 'completion_tokens': 2},
+            })
 
-        import urllib.error
-        opener = mock.Mock()
-        opener.open.side_effect = urllib.error.HTTPError(
-            'http://127.0.0.1:3080/connect', 401, 'Unauthorized', {}, None)
-        with mock.patch('urllib.request.build_opener', return_value=opener):
+        with mock.patch.object(digest.urllib.request, 'urlopen', side_effect=fake_urlopen):
+            result = channel.complete('系统', [
+                {'role': 'user', 'content': [{'type': 'text', 'text': '正文'}]},
+            ], 12000)
+        req, timeout = seen[0]
+        self.assertEqual(req.full_url, 'http://127.0.0.1:4010/v1/chat/completions')
+        self.assertEqual(req.get_header('Authorization'), 'Bearer gw-secret-key')
+        self.assertEqual(timeout, digest.SUMMARY_TIMEOUT)
+        body = json.loads(req.data.decode('utf-8'))
+        self.assertEqual(body['model'], 'deepseek-v4.1-flash')
+        self.assertEqual(body['messages'][0], {'role': 'system', 'content': '系统'})
+        self.assertEqual(body['messages'][1], {'role': 'user', 'content': '正文'})
+        self.assertEqual(body['stream'], False)
+        self.assertEqual(body['max_tokens'], 12000)
+        self.assertEqual(result['text'], '{"ok": true}')
+        self.assertEqual(result['finish'], 'stop')
+
+    def test_missing_key_marks_channel_unavailable_without_a_request(self) -> None:
+        channel = digest.SummaryChannel(key='')
+        self.assertFalse(channel.info().get('available'))
+        with mock.patch.object(digest.urllib.request, 'urlopen',
+                               side_effect=AssertionError('must not call the gateway')):
             with self.assertRaises(digest.SummaryError) as caught:
-                channel._refresh_cookie()
-        self.assertNotIn('super-secret-token-value', str(caught.exception))
-        self.assertIn('HTTP 401', str(caught.exception))
+                channel.complete('系统', [{'role': 'user', 'content': '正文'}])
+        self.assertIn('DSH_GATEWAY_KEY', str(caught.exception))
 
-    def test_launch_token_regex_reads_the_newest_line(self) -> None:
-        journal = (
-            'Nov 30 20:00:00 host dsh[1]: dsh web: http://127.0.0.1:3080/?token=older-token\n'
-            'Nov 30 21:44:57 host dsh[2]: dsh web: http://127.0.0.1:3080/?token=newer-token\n'
-        )
-        channel = digest.SummaryChannel()
-        done = mock.Mock(stdout=journal)
-        with mock.patch('subprocess.run', return_value=done):
-            self.assertEqual(channel._launch_token(), 'newer-token')
+    def test_http_error_is_reported_without_leaking_the_key(self) -> None:
+        import urllib.error
+        channel = digest.SummaryChannel(key='gw-secret-key', model='deepseek-v4.1-flash')
+        error = urllib.error.HTTPError(
+            'http://127.0.0.1:4010/v1/chat/completions', 429, 'Too Many Requests', {}, None)
+        with mock.patch.object(digest.urllib.request, 'urlopen', side_effect=error):
+            with self.assertRaises(digest.SummaryError) as caught:
+                channel.complete('系统', [{'role': 'user', 'content': '正文'}])
+        self.assertIn('HTTP 429', str(caught.exception))
+        self.assertNotIn('gw-secret-key', str(caught.exception))
 
 
 class ParseTest(unittest.TestCase):
@@ -415,7 +418,7 @@ class ParseTest(unittest.TestCase):
         self.assertIn('上一次输出不合格', repaired)
         self.assertIn('500', repaired)
 
-    def test_over_long_prompt_is_clipped_to_the_bridge_limit(self) -> None:
+    def test_over_long_prompt_is_clipped_to_the_local_limit(self) -> None:
         message = digest.build_summary_messages('标题', '正文' * 10, '原文' * 20000)
         self.assertGreater(len(message), digest.SUMMARY_INPUT_MAX)
         clipped = digest._clip_prompt(message)
@@ -512,21 +515,6 @@ class ParseTest(unittest.TestCase):
             ]},
         }
         self.assertIsNone(digest.validate_detail(english_detail['detail'], CFG, basis='summary'))
-
-    def test_token_lookup_filters_journal_instead_of_tailing_noisy_lines(self) -> None:
-        calls = []
-
-        def fake_run(args, **kwargs):
-            calls.append(args)
-            self.assertIn('--grep', args, '必须让 journalctl 先过滤，不能只取最后 2000 行')
-            self.assertIn('dsh web: ', args)
-            return mock.Mock(stdout='dsh web: http://127.0.0.1:3080/?token=test-token\n')
-
-        with mock.patch.dict(os.environ, {'POCKET_DSH_TOKEN': ''}), \
-                mock.patch.object(digest.subprocess, 'run', side_effect=fake_run):
-            channel = digest.SummaryChannel()
-            self.assertEqual(channel._launch_token(), 'test-token')
-        self.assertEqual(len(calls), 1)
 
     def test_fenced_json_and_markdown_are_tolerated(self) -> None:
         body = '```json\n' + json.dumps(SUMMARY, ensure_ascii=False) + '\n```'

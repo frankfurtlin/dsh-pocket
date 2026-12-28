@@ -95,10 +95,9 @@ node packages/bridge-server/tools/smoke.mjs              # 桥服务冒烟（91 
 
 每次改完代码都不算完，必须同时做到三件事，缺一件就算没做完：
 
-1. **跑单测**：`tools/check.sh <块>`（`app` / `pocket` / `llm` / `bridge`，或不带参数跑全部）。
+1. **跑单测**：`tools/check.sh <块>`（`app` / `pocket` / `bridge`，或不带参数跑全部）。
    改一行也算：App 跑 `flutter analyze` + `flutter test`；`tools/pocket` 跑 pytest；
-   主机插件跑 `node --test`；手机桥跑 `node --check` + 冒烟。测试挂了先修，不许跳过、
-   不许把断言改松或静音来换绿。
+   手机桥跑 `node --check` + 冒烟。测试挂了先修，不许跳过、不许把断言改松或静音来换绿。
 2. **更新文档**：用户能感知的变化写进 `CHANGELOG.md` 的当前版本段；行为 / 流程变了同步
    `README*`、`docs/pocket-status.md`、`tools/pocket/README.md`。只改代码不改文档 = 没做完。
 3. **对得上版本**：App 改动同时改 `app/pubspec.yaml` 与 `app/lib/state/app_info.dart` 的默认

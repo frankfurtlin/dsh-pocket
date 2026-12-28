@@ -9,7 +9,6 @@ from __future__ import annotations
 import importlib.util
 import os
 import unittest
-from datetime import datetime, timedelta, timezone
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DIGEST = os.path.join(os.path.dirname(HERE), 'digest.py')
@@ -18,7 +17,6 @@ digest = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(digest)
 
 CFG = digest.load_config()
-TZ = timezone(timedelta(hours=8))
 AT = '2026-12-27T10:00:00+08:00'
 
 
@@ -63,10 +61,17 @@ class TrendingConfigTest(unittest.TestCase):
     def test_github_trending_is_always_included(self) -> None:
         self.assertIn('GitHub Trending', digest.quotas(CFG)['always_include'])
         self.assertIn('GitHub Trending', digest.quotas({})['always_include'])
+        self.assertEqual(digest.always_include_sources(CFG), {'GitHub Trending'})
+        self.assertEqual(digest.always_include_sources({}), {'GitHub Trending'})
 
     def test_disabling_github_also_removes_it_from_always_include(self) -> None:
         out = digest.apply_source_overrides(digest.load_config(), {'disabled': ['GitHub Trending']})
         self.assertNotIn('GitHub Trending', digest.quotas(out)['always_include'])
+        # 没显式写 always_include 的配置也要用默认值过滤，别留下已关闭的源。
+        bare = digest.load_config()
+        bare['quotas'].pop('always_include', None)
+        out = digest.apply_source_overrides(bare, {'disabled': ['GitHub Trending']})
+        self.assertNotIn('GitHub Trending', digest.always_include_sources(out))
 
 
 class TrendingDedupTest(unittest.TestCase):
@@ -123,11 +128,19 @@ class TrendSelectionTest(unittest.TestCase):
         self.assertIn(fresh[1]['id'], ids)
         self.assertEqual(sum(1 for it in merged if it['source'] != 'GitHub Trending'), 1)
 
-    def test_github_items_are_always_p1(self) -> None:
-        items = [gh(i) for i in range(4)] + [news(i) for i in range(4)]
+    def test_github_items_are_always_p1_and_do_not_take_the_two_normal_p1_slots(self) -> None:
+        trending = [gh(i) for i in range(4)]
+        ordinary = [news(i) for i in range(4)]
+        for i, item in enumerate(trending):
+            item['rank'] = 0.99 - i * 0.01
+            item['score'] = 30 - i
+        items = trending + ordinary
         digest.assign_tiers(items, CFG)
-        self.assertEqual([it['tier'] for it in items[:4]], ['P1'] * 4)
-        self.assertLessEqual(sum(1 for it in items[4:] if it['tier'] == 'P1'), 2)
+        self.assertEqual([it['tier'] for it in trending], ['P1'] * 4)
+        self.assertEqual([it['id'] for it in items if it['tier'] == 'P0'],
+                         [ordinary[0]['id']])
+        self.assertEqual([it['id'] for it in ordinary if it['tier'] == 'P1'],
+                         [ordinary[1]['id'], ordinary[2]['id']])
 
 
 if __name__ == '__main__':

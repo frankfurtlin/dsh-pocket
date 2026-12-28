@@ -12,11 +12,11 @@
     python3 tools/pocket/backfill_summary.py --refresh-links --history 6  # 连同最近 6 批历史
     python3 tools/pocket/backfill_summary.py --refresh-links --history 6 --ids id1,id2  # 只重写指定条目
 
-为什么需要它：2026-12-04 起主机模型桥把 reasoning 块当成了「非文本输出」，
-几乎每条摘要都失败（`pocket-llm/non-text-output`），线上批次因此只有原文摘要。
-桥修好后，cron 只会给**下一轮**条目补摘要；已经发出去的这批要用这个脚本回填，
-否则 App 里「最近的文章」永远是旧的排版。历史批次文件同步改写，翻历史时看到的
-也是补齐后的内容。
+为什么需要它：历史批次里常有缺失或不合格的摘要（例如 2026-12-04 主机模型桥把
+reasoning 块当成了「非文本输出」，线上批次只有原文摘要；现在摘要已改为直连
+llm-gateway）。cron 只会给**下一轮**条目补摘要；已经发出去的这批要用这个脚本
+回填，否则 App 里「最近的文章」永远是旧的排版。历史批次文件同步改写，翻历史时
+看到的也是补齐后的内容。
 
 注意：模型调用有成本（每条 1-2 次），`--limit` 是给试跑用的；不带就是全部。
 """

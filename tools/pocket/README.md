@@ -10,7 +10,7 @@ App 连的是**你自己的 DSH 主机**（`dsh.frankfurtlin.top`，DSH 本体�
 | 消息时间线 / 搜索 | `tools/pocket/log_server.py` | `pocket-log.service` | `/pocket/<secret>/timeline`（游标分页 20 条；可加 `date=YYYY-MM-DD` 选一天）、`/pocket/<secret>/search` |
 | 推送历史归档 | `tools/pocket/archive_history.py`（cron `27 */6 * * *`） | 本机 cron | 无（备份到 COS `pocket/digest/<secret>/`，App 读本地那份） |
 | 每日简报 | `tools/pocket/daily_summary.py`（cron 08:15 / 18:15） | 本机 cron | `summary.json`；App 消息页默认当天，简报置顶且可折叠，下面按日期显示当天全部消息 |
-| 推送摘要 / 全文提炼 | `tools/pocket/llm-bridge/`（DSH 主机插件，通用模型桥） | 你的 DSH profile（`cordis.patch.yml` 里 link 一行） | App 不直连；由 `digest.py` 在生成时调用 |
+| 推送摘要 / 全文提炼 | `tools/pocket/digest.py`（直连 `llm-gateway`） | 本机 cron + `llm-gateway.service` | App 不直连；由 `digest.py` 在生成时调用 `127.0.0.1:4010/v1` |
 | 更新分发 | `tools/pocket/{cnb_release.py,cnb_fetch_sign.py,release.py,manifest_sign.py}` | 手动执行（APK 只由 CNB 云端编译） | `static.frankfurtlin.top/apps/pocket/apk/…` + `update.json` |
 | 日志接收 | `tools/pocket/log_server.py` + `upload_logs.py` | `pocket-log.service` | App 崩溃/诊断日志上报 |
 
@@ -31,8 +31,11 @@ App 连的是**你自己的 DSH 主机**（`dsh.frankfurtlin.top`，DSH 本体�
   （源质量倍数 1.6，高于 official 1.4）；Product Hunt 映射到 `producthunt`（1.4），
   两者都不再按 `media` 的 1.0 计。
 - `quotas.always_include` 目前是 `["GitHub Trending"]`：state 15 天去重后的每个新项目
-  都进本批，不占 `max_items` 名额；同事件合并和跨批 simhash 不丢它，GitHub 条目之间
-  也不互相合并。所有 GitHub 条目固定 `tier=P1`（App 的「重要」），优先进入每日简报。
+  都进本批，不占 `max_items` 名额；同事件合并、跨批 simhash、相关性清零、pending 截断
+  和多样性换条都不丢它，GitHub 条目之间也不互相合并。所有 GitHub 条目固定 `tier=P1`
+  （App 的「重要」），优先进入每日简报，而且不占其它源每天两条普通 P1 名额。
+- 同一个 `always_include` 判定集中在 `always_include_sources()`；改配置即可换源，别在
+  调用方再写一份 GitHub Trending 源名（App 热榜标签例外，仍按 GitHub 源/id 固定显示）。
 - 15 天规则不变：同一个 GitHub 项目 id 在 `state.json` 里就跳过，不因每天热榜再次出现
   而重复推送。Product Hunt 只提权重，仍走普通配额/去重。
 - 改这些配置或去重逻辑后跑 `python3 -m pytest tools/pocket/tests -q`，其中
@@ -40,6 +43,25 @@ App 连的是**你自己的 DSH 主机**（`dsh.frankfurtlin.top`，DSH 本体�
   `always_include`；`--dry-run` 可看当轮实际入选表（不写 state/digest）。
 - 混合语言的小 simhash 修复：像 `（今日 +N stars）` 这类少量中文后缀不再盖掉英文正文的
   token（只有中文 2-gram 很少时才改用英文词；真实中文正文仍只按中文 2-gram）。
+
+## 去重：同 URL 与同一新闻话题（2026-12-28）
+
+- URL 层：`canonical_url()` 去掉跟踪参数、片段、`www.`、默认端口和尾斜杠；每轮先把候选
+  与最近 15 天 `history/` 的 URL 比对（不管 id / 来源前缀），同 URL 的只留先推的那条。
+  `always_include` 的源（当前是 GitHub Trending）不参与跨源 URL 归并。选中条目里再按
+  规范化 URL 做一次同批去重，保留 rank 最高的一条。
+- 话题层：`semantic_dedup` 块控制。只拿**最终选中**的条目，用标题 + 摘要的词集与最近
+  `window_hours`（默认 72h）的已推送条目做预筛，每条候选最多附 2 条旧闻 + 2 条同批候选给
+  模型；模型复用 `summary.model`，只接受 `confidence=high` 且 `same_as` 确实在 compare 里的
+  结果。同一事件的跨媒体改写、跨语言转述、讨论/删帖等后续反应算同一话题；独立新事实
+  不算。模型调用、解析或校验失败时**保留全部条目**，不影响发布。
+- 同时命中旧闻和同批候选时，图连通分量里有旧闻就整组丢掉；否则同批只留最靠前的一条。
+  被丢掉的 id 以当前时间写进 `state.json`，下一轮不再重复判定；每轮最多补位 3 次，避免
+  丢一条后批量变小或为同一条反复调模型。
+- 失败时的退化：URL 去重、词集去重和跨批 simhash 仍在；语义层 `enabled=false` 或模型不可用
+  只回到旧的去重能力，不阻止发布。`--dry-run` 跳过语义模型调用。
+- 回归测试：`python3 tools/pocket/tests/test_digest_semantic_dedup.py`；完整服务端闸门是
+  `python3 -m pytest tools/pocket/tests -q`。配置改 `interests.json` 的 `semantic_dedup`。
 
 ## 摘要语言硬要求（2026-12-15 用户口径，两个都重要）
 
@@ -51,42 +73,32 @@ App 连的是**你自己的 DSH 主机**（`dsh.frankfurtlin.top`，DSH 本体�
   不能拿它当 AI 摘要。
 - 改 `summary-v3` 提示词 / 校验 / 缓存时同步跑 `tools/pocket/tests/test_digest_summary.py`；
   该测试会检查顶层定义不重复、只有一个 `__main__`（cron 跑脚本，测试 import，必须是同一份）。
-- 模型通道：DSH 桥从 journal 的 `dsh web:` 行取 launch token（必须 `--grep` 过滤，不能只
-  `tail 2000` 行——wallstreet 日志会把启动行挤掉）；`Connection` 热重载后旧 token 会 401，
-  因此 `generate_summaries` 在桥认证失败时回退到本机 `gw` 网关（`DSH_GATEWAY_KEY`）。
+- 模型通道：`digest.py` 直连本机 `llm-gateway`（OpenAI 兼容 `/v1`，默认
+  `http://127.0.0.1:4010/v1`）；key 从 `DSH_GATEWAY_KEY` 环境变量或
+  `~/.dsh/.credentials.yaml` 的 refs 读取，不经过 DSH 会话。模型 id 与
+  `interests.json` 的 `summary.model` 一致（当前 `deepseek-v4.1-flash`）。
 
-## llm-bridge（DSH 主机插件）
+## 模型通道（直连 llm-gateway）
 
-把 DSH 已经配置好的模型路由借给本机脚本用：一次调用进、一段文本出，不建会话、不带历史。
-摘要的提示词与结果解析全部在 `digest.py`，所以改提示词/字数上限不需要重启 DSH。
+摘要与全文提炼由 `digest.py` 直接调用本机 `llm-gateway`（OpenAI 兼容 `/v1`）。
+网关只负责账号选择与一次模型调用，提示词、JSON 解析、字数预算与缓存都在
+`digest.py`；2026-12-25 起不再经过 DSH 主机插件 `dsh-pocket-llm`。
 
-装法：
-
-```yaml
-# ~/.dsh/profiles/<profile>/cordis.patch.yml
-- id: pocket-llm
-  name: dsh-pocket-llm           # link 到本目录
-  config:
-    provider: gw                 # 走 llm-pi-ai
-    model: deepseek-v4.1-flash
-```
-
-接口：`pocketLlm/info`、`pocketLlm/complete`（`{system, messages, maxOutputTokens?}`）。
-桥的宿主代码改动才需要重启 DSH；摘要风格改 `digest.py` 的 `build_summary_system_prompt`。
+- 入口：`POST http://127.0.0.1:4010/v1/chat/completions`（可用 `POCKET_DSH_GATEWAY_URL` 覆盖）。
+- 鉴权：`DSH_GATEWAY_KEY`，先看环境变量，再看 `~/.dsh/.credentials.yaml` 的 refs。
+- 模型：`interests.json` 的 `summary.model`（当前 `deepseek-v4.1-flash`）；换型号只改这一处，
+  并确认 llm-gateway 的账号支持该模型。
+- 单条 prompt 在发送前会被压到 `SUMMARY_INPUT_MAX`（18000 字）；输出上限
+  `SUMMARY_MAX_OUTPUT_TOKENS`（12000）必须把思考型模型的 reasoning 算进去。
+- 失败退化：缺 `DSH_GATEWAY_KEY` / 网关不可达时，本轮只 warn 跳过摘要与全文提炼，
+  条目继续缺 `aiSummary` / `aiDetail`，App 回退到 `title` / 原文摘要；不影响整批推送。
+  单条模型调用失败也只影响该条。
 
 ## 注意
 
-- 这份插件是**生产依赖**：它挂了，推送的摘要与全文提炼就退化回原文摘要。
 - 摘要（`aiSummary`）与全文提炼（`aiDetail`）**一律输出简体中文**（提示词写死
   `SUMMARY_LANGUAGE = '简体中文'`；解析层还有一道 `is_chinese` 硬校验，整句英文会
   判不合格并重试一次；英文原文也一样）。App 端因此不提供翻译，要看原文点「阅读原文」。
-- 模型 id 会变（`qwen3.8-flash` 就下过线）：换型号要改这里 two places——profile 的 `model` 与
-  `tools/pocket/interests.json` 的 `summary.model`，两边不一致时 `digest.py` 会 warn。
-- **思考型模型会先开 reasoning 块**（`deepseek-v4.1-flash` 就是）：桥只忽略 reasoning，
-  tool-call 仍然报 `pocket-llm/non-text-output`。2026-12-04 那次把 reasoning 当成非文本，
-  导致几乎每条摘要失败，改这里之前先跑 `npm test`。
-- 桥的 `maxChars` 默认 20000：`digest.py` 会在发请求前把一条 prompt 压到
-  `SUMMARY_INPUT_MAX`（18000），超长会是 `pocket-llm/too-long`。
 
 ## 推送历史与归档（2026-12-10）
 
@@ -99,10 +111,6 @@ App 连的是**你自己的 DSH 主机**（`dsh.frankfurtlin.top`，DSH 本体�
   回填（`--dry-run` 先看，`--limit N` 试水）：它只补模型字段，不动条目与排序。
 - 链接下钻规则升级后（例如新增 X / 知乎解析），用 `python3 backfill_summary.py --refresh-links`
   重写当前批次的 X/知乎条目；加 `--history N` 连同最近 N 批历史。抓不到正文时不清空旧摘要。
-- 改了桥的代码（`llm-bridge/lib/*.js`）之后**先热重载**：用 DSH 的 `plugin_manager`
-  把 `include:pocket-llm` 停用再启用（2026-12-10 实测即时加载新代码，不重启、令牌不变）；
-  热重载不生效再跑 `tools/pocket/repair_summaries.sh`（等空闲 → 重启 → 回填；重启会换
-  `dsh web` 令牌，SSH 主机要重填一次）。
 
 ## 每日简报（`summary.json`）
 

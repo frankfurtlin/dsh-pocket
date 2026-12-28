@@ -54,9 +54,10 @@ items[].score 是最终相关性（保留 1 位小数，便于人工核对）；
   R4.7 去重阈值分档：严档（英文 / 论文↔论文 / 跨账号社交↔社交）与宽档（中文里
        同源或跨源的非社交组合）分开，取代原来按语言的 0.6 / 0.45 两档。
   R4.8（2026-12-27）GitHub Trending 全收：quotas.always_include 里的源在 15 天状态去重后
-       每条新候选都入选，不占 max_items、不被同事件合并/跨批 simhash 丢掉（GitHub 条目
-       之间也不互并）；固定 tier=P1。source_kinds 的 trending / producthunt 档提高源权重。
-       GitHub 标题带少量中文后缀时 simhash 改用英文词，避免整页热榜撞同一个哈希。
+       每条新候选都入选，不占 max_items、不被相关性清零/同事件合并/跨批 simhash/pending
+       截断/多样性换条丢掉（GitHub 条目之间也不互并）；固定 tier=P1，且不占普通源两条 P1
+       名额（always_include_sources 统一判定）。source_kinds 的 trending / producthunt 档
+       提高源权重；GitHub 标题带少量中文后缀时 simhash 改用英文词，避免整页热榜撞同一个哈希。
 
 本文件 2026-11-30 第四批改动（R3：归一化排序 + 负向词 + IDF）：
   R3.1 归一化加权：相关性 / 源权重 / 新鲜度各自除以本批最大值（0..1），再按
@@ -78,7 +79,7 @@ items[].score 是最终相关性（保留 1 位小数，便于人工核对）；
   S1 items[].aiSummary = {tldr, points, why, lang, model, at}，只增不改；缺失时
      App 回退到 title/summary。摘要在「选出最终 N 条之后、写 digest.json 之前」
      生成，串行、带单次超时与整批预算。
-  S2 摘要由本文件调用主机 pocketLlm 通用桥生成（提示词、JSON 解析与字数预算
+  S2 摘要由本文件直连本机 llm-gateway 生成（提示词、JSON 解析与字数预算
      都在本文件，summary-v3：tldr ≤ 500 字、3-5 条要点、保留数字与专名）。
   S3 本地缓存 ~/.cache/pocket-digest/summary.json，键 sha256(title + summary 原文 +
      prompt_version)，7 天过期；命中不重复调用模型。
@@ -118,6 +119,14 @@ items[].score 是最终相关性（保留 1 位小数，便于人工核对）；
   D5.3 reason 由命中的实体生成：同为 Gemini 4 的报道 / 同一数据集 Hadwiger /
        同一作者 Amodei 的另一篇；不再写「都提到 x、y」。
   D5.4 宁缺毋滥：合格候选不够就少写甚至不写 related（0-3 条），不拿泛词凑数。
+
+本文件 2026-12-28 改动（同一新闻话题去重）：
+  U1 跨源同 URL：规范化 URL 后，最近 15 天 history 里出现过的 URL 不再推；
+     不看 id/来源前缀（AI HOT 的 id 与 HN 不同），always_include 源例外。选中条目
+     再按同批 URL 去重，保留 rank 最高的一条；URL 命中的新 id 写进 state。
+  U2 同一话题：选中条目与最近 72h 已推内容做词集预筛，把最相似的旧闻/同批候选交给
+     本机 summary.model 判定；只认 confidence=high 且 same_as 在 compare 内的结果。
+     耗时/失败/低置信度一律保留，不挡发布；GitHub Trending 不参与。
 """
 from __future__ import annotations
 
@@ -135,13 +144,11 @@ import random
 import re
 import statistics
 import string
-import subprocess
 import sys
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
-import uuid
 import xml.etree.ElementTree as ET
 from collections import Counter
 from datetime import datetime, timedelta, timezone
@@ -159,26 +166,23 @@ STATE_DIR = os.environ.get('POCKET_STATE_DIR', os.path.join(HOME, '.cache', 'poc
 STATE_FILE = os.path.join(STATE_DIR, 'state.json')
 STATE_KEEP_DAYS = 15         # 同一个 id 15 天内算「推过了」；用户：15 天内不重复
 
-# AI 中文摘要（2026-12-02 第七批）：模型调用走主机 pocketLlm 通用桥；提示词、
+# AI 中文摘要（2026-12-02 第七批；2026-12-25 起直连本机 llm-gateway）：提示词、
 # JSON 解析、缓存与校验都在本文件，写进 items[].aiSummary / items[].aiDetail。
 # 缓存与 state.json 同目录，键 = sha256(title + summary原文 + prompt_version)。
 SUMMARY_CACHE_FILE = os.path.join(STATE_DIR, 'summary.json')
 SUMMARY_TTL_DAYS = 7
 SUMMARY_CACHE_MAX = 500      # 缓存条数上限，超了丢最旧的
-SUMMARY_TIMEOUT = 130        # 单次 HTTP 请求上限（秒）：桥的整次预算 120s
+SUMMARY_TIMEOUT = 180        # 单次 HTTP 请求上限（秒）：llm-gateway 非流式整次调用
 SUMMARY_BUDGET = 1800        # 整批摘要的时间预算（秒）：思考型模型单条约 45-90s，
                              # 12 条要十几分钟；cron 每小时一次，带 flock 不会重叠。
 # 输出上限必须把「思考」算进去：deepseek-v4.1-flash 是思考型模型，4096 会被
-# reasoning 吃光（`pocket-llm/truncated`，2026-12-10 回填时实测）。摘要 + 全文提炼
-# 本身约 1500-2000 token，留足思考余量给 12000；桥的请求上限是 128000。
+# reasoning 吃光。摘要 + 全文提炼本身约 1500-2000 token，留足思考余量给 12000。
 SUMMARY_MAX_OUTPUT_TOKENS = 12000
-# 单条 prompt 的上限：主机桥（dsh-pocket-llm）默认 maxChars=20000，超过就是
-# `pocket-llm/too-long`，整条摘要白跑（2026-12-04～10 有一半失败是这个）。
+# 单条 prompt 的上限：本文件在发送前主动截断，避免一条超长 prompt 把整次调用拖失败。
 # 留 2000 字余量给重试时的修复指令。
 SUMMARY_INPUT_MAX = 18000
 # summary-v3 的口径（2026-12-02；2026-12-10 起加中文强制，版本号 summary-v3-zh）：
-# 提示词、JSON 解析、字数预算都在本文件，
-# 主机侧只负责凭据与路由；改这些数字不再需要重启 DSH。
+# 提示词、JSON 解析、字数预算都在本文件，改这些数字不需要重启 DSH。
 SUMMARY_TLDR_MAX = 500       # tldr 字数上限（提示词与解析同一口径）
 SUMMARY_POINT_MIN = 20       # 每条要点字数下限
 SUMMARY_POINT_MAX = 60       # 每条要点字数上限（提示词）
@@ -189,7 +193,7 @@ SUMMARY_DEFAULTS = {
     'enabled': True,
     'prompt_version': 'summary-v3-zh',   # 2026-12-10 起强制中文；换版本号让旧缓存失效
     'max_items': 12,
-    'model': 'deepseek-v4.1-flash',    # 与 profile 里 pocket-llm 行的 model 保持一致（漂移时告警）
+    'model': 'deepseek-v4.1-flash',    # llm-gateway 的模型 id，发送时原样透传
 }
 # 全文提炼与延伸阅读（detail-v1，2026-12-01 第六批）：summary-v2 一次调用同时产出
 # 摘要（aiSummary）与分段全文提炼（aiDetail）；原文抓取只用标准库，失败静默降级成
@@ -212,8 +216,6 @@ DETAIL_SUMMARY_TOTAL_MIN = 240     # 只有摘要时 detail 总字数下限（�
 DETAIL_MIN_BODY = 200        # 抓回纯文本少于这个字数算抓取失败（反爬壳页）
 DETAIL_RELATED_BATCHES = 30  # 延伸阅读候选：最近 30 批 history
 DETAIL_TIER = {'official': 3, 'paper': 3, 'media': 2, 'social': 1}
-DSH_BASE_URL = os.environ.get('POCKET_DSH_URL', 'http://127.0.0.1:3080')
-DSH_UNIT = os.environ.get('POCKET_DSH_UNIT', 'deepseek-harness.service')
 
 HISTORY_DIR = 'history'
 # 2026-12-10：历史不再按天删。用户要求「保留所有推送」——App 的消息页直接往下滑
@@ -243,6 +245,18 @@ ARXIV_WIDEN_MAX = 2
 DEDUP_MIN_SHARED = 3
 SIMHASH_THRESHOLD = 0.92
 SIMHASH_KEEP = 500
+
+# 2026-12-28：同一事件的语义去重（补齐「跨媒体改写 + 跨语言标题」的漏判）。
+# 词集/simhash 仍是零成本的第一道锁；只有词集相似的候选才追加一次模型判定。
+# 选中的条目最多 12 条，最多 3 轮补位（每轮丢掉的都是同一事件的重复报道）。
+SEMANTIC_DEDUP_MAX_ROUNDS = 3
+SEMANTIC_DEDUP_MIN_SHARED = 2      # 词集预筛：至少共享 2 个实词/2-gram
+SEMANTIC_DEDUP_DEFAULTS = {
+    'enabled': True,
+    'window_hours': 72,            # 与最近 72 小时已推送内容比对
+    'max_compare': 2,              # 每条候选最多把 2 条旧闻 + 2 条同批候选给模型
+    'max_output_tokens': 4000,     # 思考型模型：摘要提示词一样要留足思考预算
+}
 
 SUMMARY_LIMIT = 280
 _SENTENCE_END = '。！？.!?'
@@ -378,7 +392,9 @@ def apply_source_overrides(cfg: dict, overrides: dict) -> dict:
             cleaned[key] = need
         quotas_raw['reserved'] = cleaned
     always = quotas_raw.get('always_include')
-    if isinstance(always, list):
+    if always is None:
+        always = DEFAULT_QUOTAS['always_include']
+    if isinstance(always, (list, tuple)):
         quotas_raw['always_include'] = [
             key for key in always
             if isinstance(key, str) and key not in disabled
@@ -499,6 +515,15 @@ def quotas(cfg: dict | None = None) -> dict:
     elif always is not None:
         _warn_once(f'quotas.always_include 类型不对（{type(always).__name__}），用默认')
     return out
+
+
+def always_include_sources(cfg: dict | None = None) -> set[str]:
+    """`quotas.always_include` 的源名集合：这些源的新候选 15 天去重后全收，不占配额。
+
+    同一个判定用在相关性过滤、跨批 simhash、配额、分层和多样性保护上；只改
+    interests.json 的 always_include 就能换源，别在调用方再写一份源名。
+    """
+    return set(quotas(cfg).get('always_include') or ())
 
 
 def _as_weight(value, fallback: float) -> float:
@@ -806,7 +831,7 @@ def drop_irrelevant(items: list[dict], cfg: dict | None = None) -> tuple[list[di
 
     always_include 的源例外：它们必须整批出现，相关度扣到 0 也不丢。
     """
-    always = set(quotas(cfg).get('always_include') or ()) if cfg is not None else set()
+    always = always_include_sources(cfg)
     kept, dropped = [], []
     for item in items:
         if float(item.get('score') or 0.0) > 0 or str(item.get('source') or '') in always:
@@ -1763,7 +1788,7 @@ def dedup_titles(items: list[dict], cfg: dict | None = None) -> tuple[list[dict]
     alive = list(ordered)
     groups: list[dict] = []
     q = quotas(cfg)                      # 逐对比较时复用，不必每对都重建一份配额
-    always = set(q.get('always_include') or ())
+    always = always_include_sources(cfg)
 
     def absorb(base: dict, others: list[dict], via: str) -> None:
         groups.append(_record_merge(base, others, via))
@@ -1810,7 +1835,7 @@ def cross_batch_hashes(candidates: list[dict], state: dict,
     records = _clean_hashes(state.get('hash'))
     if not records:
         return candidates, []
-    always = set(quotas(cfg).get('always_include') or ())
+    always = always_include_sources(cfg)
     kept, hits = [], []
     for item in candidates:
         if item.get('id') in state:
@@ -1845,6 +1870,357 @@ def add_hashes(state: dict, items: list[dict], stamp: str) -> None:
     ordered = sorted(records.values(), key=lambda r: str(r.get('t') or ''), reverse=True)
     if ordered:
         state['hash'] = ordered[:SIMHASH_KEEP]
+
+
+# ── 2026-12-28：跨源同 URL 与同一新闻话题的语义去重 ──────────────────────────
+# 线上实测（2026-12-28）：
+#   09:21 Kotaku「Anthropic 员工称 Claude 可被允许杀人」
+#   10:21 ZeroHedge「Anthropic engineer argues Claude should have conditional lethal authority」
+#   11:21 同一 ZeroHedge 链接经 AI HOT 再推一次（中文标题）
+# 第一对标题只有 3 个实词重合（anthropic / claude / kill），英文严档 0.65 不会合并；
+# 第二对 URL 相同但来源前缀不同，state 按 id 记，漏掉了。两道锁都修在源头：
+#   - URL 去重按规范化 URL 跨源、跨批次生效；
+#   - 同一事件再交给本机模型判定（只收高置信度，失败/低置信度一律保留）。
+_TRACKING_QUERY_PARAMS = frozenset({
+    'fbclid', 'gclid', 'mc_cid', 'mc_eid', 'igshid', 'yclid', '_hsenc', '_hsmi',
+})
+
+
+def canonical_url(url: str) -> str:
+    """用于去重的 URL：去掉跟踪参数、片段、默认端口、www. 和尾斜杠。
+
+    只做价值判断的归并，不改写展示给用户的 url 字段；非 http(s) URL 返回 ''，
+    调用方把它当作「没有可用的 URL 去重线索」而不是互相相等。
+    """
+    text = str(url or '').strip()
+    if not text:
+        return ''
+    try:
+        parsed = urllib.parse.urlsplit(text)
+        port = parsed.port
+    except ValueError:
+        return ''
+    scheme = parsed.scheme.lower()
+    if scheme not in ('http', 'https'):
+        return ''
+    host = (parsed.hostname or '').lower()
+    if not host:
+        return ''
+    if host.startswith('www.'):
+        host = host[4:]
+    if ':' in host and not host.startswith('['):
+        host = f'[{host}]'
+    default_port = (scheme == 'http' and port == 80) or (scheme == 'https' and port == 443)
+    netloc = host if not port or default_port else f'{host}:{port}'
+    path = parsed.path or '/'
+    if path != '/':
+        path = path.rstrip('/')
+    query = urllib.parse.urlencode(sorted(
+        (key, value) for key, value in
+        urllib.parse.parse_qsl(parsed.query, keep_blank_values=True)
+        if not key.lower().startswith('utm_')
+        and key.lower() not in _TRACKING_QUERY_PARAMS
+    ))
+    return urllib.parse.urlunsplit((scheme, netloc, path, query, ''))
+
+
+def filter_seen_urls(candidates: list[dict], history: list[dict],
+                     cfg: dict | None = None, state: dict | None = None) -> tuple[list[dict], list[dict]]:
+    """剔掉 URL 已出现在最近推送里的候选，返回 (保留, 命中记录)。
+
+    只看候选自己的 url，不看 id：AI HOT 的 id 是 aihot:xxxx，别的源是
+    hn:https://...，同一篇文章会拿到不同 id。always_include 的源不丢——
+    热榜的「每条都收」优先于跨源 URL 归并。state 里已经有的 id 留给
+    pick_fresh 处理，不算 URL 命中——否则每小时会为几十条旧闻刷日志。
+    """
+    always = always_include_sources(cfg)
+    seen: dict[str, dict] = {}
+    for entry in history or []:
+        if not isinstance(entry, dict):
+            continue
+        key = canonical_url(entry.get('url') or '')
+        if key and key not in seen:
+            seen[key] = entry
+    kept: list[dict] = []
+    hits: list[dict] = []
+    for item in candidates:
+        if not isinstance(item, dict):
+            continue
+        if str(item.get('source') or '') in always:
+            kept.append(item)
+            continue
+        if state is not None and str(item.get('id') or '') in state:
+            kept.append(item)
+            continue
+        key = canonical_url(item.get('url') or '')
+        previous = seen.get(key) if key else None
+        if previous is not None:
+            hits.append({
+                'id': item.get('id'),
+                'url': item.get('url'),
+                'seen_as': previous.get('id'),
+                'seen_title': previous.get('title'),
+            })
+            continue
+        kept.append(item)
+    return kept, hits
+
+
+def dedup_selected_urls(items: list[dict], cfg: dict | None = None) -> tuple[list[dict], list[dict]]:
+    """本批选中条目里同 URL 的只留 rank 最高的一条；always_include 永不丢。"""
+    always = always_include_sources(cfg)
+    owner: dict[str, str] = {}
+    for item in items:
+        if str(item.get('source') or '') in always:
+            key = canonical_url(item.get('url') or '')
+            if key and key not in owner:
+                owner[key] = str(item.get('id') or '')
+    for item in sorted(items, key=_sort_key):
+        if str(item.get('source') or '') in always:
+            continue
+        key = canonical_url(item.get('url') or '')
+        if key and key not in owner:
+            owner[key] = str(item.get('id') or '')
+    kept: list[dict] = []
+    drops: list[dict] = []
+    for item in items:
+        source = str(item.get('source') or '')
+        key = canonical_url(item.get('url') or '')
+        if not key or source in always or owner.get(key) == str(item.get('id') or ''):
+            kept.append(item)
+        else:
+            drops.append(item)
+    return kept, drops
+
+
+def _semantic_dedup_body(item: dict) -> str:
+    """给模型看的短文：优先 AI 摘要的 tldr，其次原始 summary。"""
+    ai = item.get('aiSummary')
+    body = str(ai.get('tldr') or '') if isinstance(ai, dict) else ''
+    return body or str(item.get('summary') or '')
+
+
+def _semantic_dedup_text(item: dict) -> str:
+    """标题 + 摘要（URL 与 HN 元数据行去掉）；用于词集预筛，不发给用户。"""
+    text = f"{item.get('title') or ''} {_semantic_dedup_body(item)}"
+    text = re.sub(r'https?://\S+', ' ', text)
+    text = re.sub(r'(?i)\b(?:article|comments)\s+url\s*:', ' ', text)
+    text = re.sub(r'(?i)\b(?:points|comments)\s*:', ' ', text)
+    return re.sub(r'\s+', ' ', text).strip()[:320]
+
+
+def _semantic_dedup_tokens(item: dict) -> set[str]:
+    """中英混合的词集；来源名会被减掉（否则同源内容天然互相命中）。"""
+    text = _semantic_dedup_text(item)
+    tokens = en_tokens(text) | zh_grams(text)
+    source = str(item.get('source') or '')
+    if source:
+        tokens -= en_tokens(source) | zh_grams(source)
+    return tokens
+
+
+def build_semantic_dedup_groups(items: list[dict], history: list[dict],
+                                cfg: dict | None = None) -> list[dict]:
+    """给选中条目配「最像的旧闻 + 同批更靠前的候选」，供模型判同一话题。
+
+    这一步只用词集与 IDF 预筛，不调模型；没有足够相似的对象就不浪费一次调用。
+    每条候选最多带 max_compare 条旧闻 + max_compare 条同批候选。
+    """
+    conf = semantic_dedup_config(cfg)
+    always = always_include_sources(cfg)
+    candidates = [
+        it for it in items
+        if isinstance(it, dict) and it.get('id')
+        and str(it.get('source') or '') not in always
+    ]
+    refs = [
+        it for it in (history or [])
+        if isinstance(it, dict) and it.get('id')
+        and str(it.get('source') or '') not in always
+    ]
+    if not candidates:
+        return []
+    cand_tokens = [(it, _semantic_dedup_tokens(it)) for it in candidates]
+    ref_tokens = [(it, _semantic_dedup_tokens(it)) for it in refs]
+    documents = [tokens for _, tokens in ref_tokens] + [tokens for _, tokens in cand_tokens]
+    document_count = len(documents)
+    freq: Counter[str] = Counter()
+    for tokens in documents:
+        freq.update(tokens)
+
+    def weight(token: str) -> float:
+        return 1.0 + math.log((document_count + 1.0) / (freq.get(token, 0) + 1.0))
+
+    def shared_score(one: set[str], other: set[str]) -> float:
+        shared = one & other
+        if len(shared) < SEMANTIC_DEDUP_MIN_SHARED:
+            return 0.0
+        return sum(weight(token) for token in shared)
+
+    groups: list[dict] = []
+    for index, (item, tokens) in enumerate(cand_tokens):
+        history_matches = []
+        for ref, ref_tokens_ in ref_tokens:
+            if ref.get('id') == item.get('id'):
+                continue
+            score = shared_score(tokens, ref_tokens_)
+            if score > 0:
+                history_matches.append((score, ref))
+        batch_matches = []
+        for earlier, earlier_tokens in cand_tokens[:index]:
+            score = shared_score(tokens, earlier_tokens)
+            if score > 0:
+                batch_matches.append((score, earlier))
+        history_matches.sort(key=lambda row: (-row[0], str(row[1].get('id') or '')))
+        batch_matches.sort(key=lambda row: (-row[0], str(row[1].get('id') or '')))
+        compare = (
+            [{'item': ref, 'relation': 'history'} for _, ref in history_matches[:conf['max_compare']]]
+            + [{'item': ref, 'relation': 'batch'} for _, ref in batch_matches[:conf['max_compare']]]
+        )
+        if compare:
+            groups.append({'candidate': item, 'compare': compare})
+    return groups
+
+
+SEMANTIC_DEDUP_SYSTEM_PROMPT = (
+    '你是手机资讯流的去重判定器。只输出一个 JSON 对象，不要解释、不要 Markdown。\n'
+    '输入 JSON 的 candidates 每条带一个 compare 列表（已经推送过的旧闻，或同批中更靠前的候选）。\n'
+    '判断 candidate 是否与 compare 中任意一条属于同一个新闻话题。\n'
+    '算同一话题：同一核心事实（同一主体做了同一件事）；同一件事的不同媒体标题改写、翻译、转载、'
+    '连续报道；对同一件事的讨论、争议、删帖/处理等后续反应。\n'
+    '不算同一话题：只共享公司名、产品名、人物或很宽泛的领域；同一主体做的另一件不相关的事；'
+    '有独立新事实的正式进展（如官方调查结论、官方声明、新事件）算新话题。\n'
+    '只输出高置信度的判定，拿不准就不要标。\n'
+    '输出：{"duplicates":[{"id":"candidate 的 id","same_as":"compare 中的 id",'
+    '"confidence":"high","reason":"一句话"}]}；没有重复就输出 {"duplicates":[]}。'
+)
+
+
+def semantic_dedup_payload(groups: list[dict]) -> dict:
+    """把分组压成给模型的短 JSON；compare 里保留旧闻的 tldr 便于跨语言判断。"""
+    candidates = []
+    for group in groups:
+        item = group['candidate']
+        compare = []
+        for ref in group['compare']:
+            other = ref['item']
+            compare.append({
+                'id': other.get('id'),
+                'source': other.get('source') or '',
+                'title': other.get('title') or '',
+                'summary': _semantic_dedup_body(other)[:240],
+                'relation': ref['relation'],
+            })
+        candidates.append({
+            'id': item.get('id'),
+            'source': item.get('source') or '',
+            'title': item.get('title') or '',
+            'summary': _semantic_dedup_body(item)[:240],
+            'compare': compare,
+        })
+    return {'candidates': candidates}
+
+
+def semantic_duplicate_drops(items: list[dict], cfg: dict | None = None,
+                             history: list[dict] | None = None,
+                             channel=None) -> tuple[list[dict], dict]:
+    """用模型判定「同一新闻话题」，返回 (应丢弃的条目, 统计)。
+
+    只在词集预筛能配出 compare 的条目上调用模型；只接受 confidence=high 且
+    same_as 确实是该候选的 compare 之一的结果。模型调用/解析失败时保留全部，
+    绝不因为去重把整批内容弄丢。same_as 指向已推送旧闻的候选丢弃；同批互指
+    的保留最靠前的一条（图连通分量里最早的那条），其余丢弃。
+    """
+    conf = semantic_dedup_config(cfg)
+    stats = {'enabled': conf['enabled'], 'candidates': 0, 'pairs': 0, 'dropped': 0,
+             'ok': True, 'reason': '', 'duplicates': []}
+    if not conf['enabled']:
+        stats['reason'] = 'disabled'
+        return [], stats
+    if history is None:
+        history = _recent_history_items(days=conf['window_hours'] / 24.0)
+    groups = build_semantic_dedup_groups(items, history, cfg)
+    stats['candidates'] = len(groups)
+    stats['pairs'] = sum(len(group['compare']) for group in groups)
+    if not groups:
+        stats['reason'] = 'no_pairs'
+        return [], stats
+    if channel is None:
+        channel = SummaryChannel(model=summary_config(cfg)['model'])
+    try:
+        answer = channel.complete(
+            SEMANTIC_DEDUP_SYSTEM_PROMPT,
+            [{'role': 'user', 'content': json.dumps(semantic_dedup_payload(groups),
+                                                    ensure_ascii=False)}],
+            max_output_tokens=conf['max_output_tokens'],
+        )
+        raw = answer.get('text') if isinstance(answer, dict) else ''
+        data = _extract_json_object(raw or '')
+        rows = data.get('duplicates') if isinstance(data, dict) else None
+        if not isinstance(rows, list):
+            raise SummaryPayloadError('judge answer has no duplicates list')
+    except Exception as exc:  # noqa: BLE001 - 去重失败只能退回「全保留」
+        stats['ok'] = False
+        stats['reason'] = f'judge_failed:{type(exc).__name__}'
+        return [], stats
+
+    candidate_ids = [str(group['candidate'].get('id')) for group in groups]
+    compare_map = {
+        str(group['candidate'].get('id')): {
+            str(ref['item'].get('id')) for ref in group['compare'] if ref['item'].get('id')
+        }
+        for group in groups
+    }
+    parent = {cid: cid for cid in candidate_ids}
+
+    def find(value: str) -> str:
+        while parent[value] != value:
+            parent[value] = parent[parent[value]]
+            value = parent[value]
+        return value
+
+    def union(one: str, two: str) -> None:
+        root_one, root_two = find(one), find(two)
+        if root_one != root_two:
+            parent[root_two] = root_one
+
+    edges: list[dict] = []
+    history_linked: set[str] = set()
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        cid = str(row.get('id') or '')
+        same_as = str(row.get('same_as') or '')
+        confidence = str(row.get('confidence') or '').lower()
+        if confidence != 'high' or cid not in compare_map:
+            continue
+        if same_as not in compare_map[cid]:
+            continue
+        edges.append({
+            'id': cid, 'same_as': same_as, 'confidence': confidence,
+            'reason': str(row.get('reason') or '')[:200],
+        })
+        if same_as in parent:
+            union(cid, same_as)
+        else:
+            history_linked.add(cid)
+    if not edges:
+        return [], stats
+    components: dict[str, list[str]] = {}
+    for cid in candidate_ids:
+        components.setdefault(find(cid), []).append(cid)
+    order = {str(item.get('id')): index for index, item in enumerate(items)}
+    drop_ids: set[str] = set()
+    for component in components.values():
+        if any(cid in history_linked for cid in component):
+            drop_ids.update(component)
+        elif len(component) > 1:
+            component.sort(key=lambda cid: order.get(cid, 10 ** 9))
+            drop_ids.update(component[1:])
+    drops = [item for item in items if str(item.get('id') or '') in drop_ids]
+    stats['dropped'] = len(drops)
+    stats['duplicates'] = [edge for edge in edges if edge['id'] in drop_ids]
+    return drops, stats
 
 
 # ── 推送历史（App 的「历史」页读它）──────────────────────────────────────────
@@ -2171,7 +2547,7 @@ def pick_fresh(unique: list[dict], state: dict, cfg: dict) -> list[dict]:
     """
     fresh = sorted((it for it in unique if it['id'] not in state), key=_sort_key)
     picked, stats = select_by_quota(fresh, cfg)
-    always = set(quotas(cfg).get('always_include') or ())
+    always = always_include_sources(cfg)
     if always:
         chosen = {str(it.get('id') or '') for it in picked}
         extra = [
@@ -2244,19 +2620,22 @@ TIER_ORDER = {'P0': 0, 'P1': 1, 'P2': 2, 'P3': 3}
 
 def assign_tiers(items: list[dict], cfg: dict | None = None) -> None:
     ambient = {'GitHub Trending', 'Product Hunt', 'Hacker News'}
-    always = set(quotas(cfg).get('always_include') or ())
+    always = always_include_sources(cfg)
     eligible = [
         it for it in items
         if str(it.get('source') or '') not in ambient
+        and str(it.get('source') or '') not in always
         and float(it.get('score') or 0) >= 9.0
         and (it.get('alsoIn') or float(it.get('rank') or 0) >= 0.85)
     ]
     p0 = max(eligible, key=lambda it: float(it.get('score') or 0)) if eligible else None
     # 2026-12-17：P1 只标每批最强的两条，其余默认不标。以前 rank≥0.6 几乎条条中，
     # 一批 12 条全是「重要」，标签失去意义（用户截图反馈）。
-    # always_include 的源（默认 GitHub Trending）例外：用户要求热榜项目都算重点。
+    # always_include 的源（默认 GitHub Trending）例外：用户要求热榜项目都算重点，
+    # 但它们不占普通源的两条 P1 名额，否则热门批次里别的源会一条 P1 都分不到。
     p1_pool = sorted(
         (it for it in items if it is not p0
+         and str(it.get('source') or '') not in always
          and (float(it.get('rank') or 0) >= 0.6 or float(it.get('score') or 0) >= 6)),
         key=lambda it: (float(it.get('rank') or 0), float(it.get('score') or 0)),
         reverse=True,
@@ -2480,7 +2859,7 @@ def diversify_slate(slate: list[dict], pool: list[dict], cfg: dict | None = None
     q = quotas(cfg)
     hard = q.get('hard_source_max') or {}
     reserved_keys = [key for key, need in (q.get('reserved') or {}).items() if need > 0]
-    protected_keys = list(dict.fromkeys([*reserved_keys, *(q.get('always_include') or ())]))
+    protected_keys = list(dict.fromkeys([*reserved_keys, *always_include_sources(cfg)]))
     picked = list(slate)
     threshold = conf['duplicate_threshold']
     chosen = {id(it) for it in picked}
@@ -2666,30 +3045,19 @@ def _print_distribution(items: list[dict], cfg: dict) -> None:
 
 
 # ── AI 中文摘要（summary-v3，2026-12-02 第七批）────────────────────────────────
-# 摘要由本文件调用主机 pocketLlm 通用桥生成：桥只负责凭据/路由，提示词、JSON
-# 解析与字数预算都在本文件（改提示词或上限不再需要重启 DSH）。本文件的职责：
+# 摘要由本文件直连本机 llm-gateway（OpenAI 兼容 /v1）生成：网关只负责账号选择与
+# 路由，提示词、JSON 解析与字数预算都在本文件。本文件的职责：
 #   1. 组系统提示词与 user 消息（title + summary 原文 + 可选正文），串行调用；
 #   2. 解析并校验模型返回（tldr ≤ 500、3-5 条要点、detail 3-6 段），不合格再试一次；
 #   3. 本地缓存（~/.cache/pocket-digest/summary.json，7 天，键含 prompt_version）；
 #   4. 失败隔离：任何一条失败只 warn 带 id，其它条目与整批发布照常。
 # App 端按 items[].aiSummary 渲染；该字段缺失时回退到 title/summary。
 #
-# 调用通道（为什么是这个）：cron 里的 Python 没有 DSH 会话 cookie，DSH 的 /api
-# 每个路由都要求浏览器会话。这里用「本机进程启动 token」换 cookie：
-#   读 systemd journal 里最新一行 `dsh web: …?token=…` → GET /connect?token=…
-#   → 拿 Set-Cookie → POST /api/pocketLlm/complete。
-# 不新增监听面，鉴权仍由 DSH 自己签发；token/cookie 不进日志、不进异常、不进产物。
+# 调用通道：cron 里的 Python 直接 POST http://127.0.0.1:4010/v1/chat/completions；
+# key 从 DSH_GATEWAY_KEY 环境变量或 ~/.dsh/.credentials.yaml 的 refs 读取，
+# 不进日志、不进异常、不进产物。
 class SummaryError(RuntimeError):
-    """摘要通道或摘要内容不可用。消息里永远不含 token / cookie。"""
-
-
-class _Unauthorized(Exception):
-    """/api 返回 401/403：cookie 过期，换一个新的再试一次。"""
-
-
-class _NoRedirect(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
-        return None                    # /connect 的 302 自己看，别自动跟到首页
+    """摘要通道或摘要内容不可用。消息里永远不含网关 key / token。"""
 
 
 def summary_config(cfg: dict | None = None) -> dict:
@@ -2710,6 +3078,25 @@ def summary_config(cfg: dict | None = None) -> dict:
         'prompt_version': version,
         'max_items': _as_int(raw.get('max_items'), SUMMARY_DEFAULTS['max_items'], 0),
         'model': model,
+    }
+
+
+def semantic_dedup_config(cfg: dict | None = None) -> dict:
+    """读 interests.json 的 semantic_dedup 块；坏值逐项回退默认。"""
+    raw = (cfg or {}).get('semantic_dedup')
+    if not isinstance(raw, dict):
+        raw = {}
+    enabled = raw.get('enabled', SEMANTIC_DEDUP_DEFAULTS['enabled'])
+    if not isinstance(enabled, bool):
+        enabled = SEMANTIC_DEDUP_DEFAULTS['enabled']
+    return {
+        'enabled': enabled,
+        'window_hours': _as_int(raw.get('window_hours'),
+                                SEMANTIC_DEDUP_DEFAULTS['window_hours'], 1),
+        'max_compare': _as_int(raw.get('max_compare'),
+                               SEMANTIC_DEDUP_DEFAULTS['max_compare'], 1),
+        'max_output_tokens': _as_int(raw.get('max_output_tokens'),
+                                     SEMANTIC_DEDUP_DEFAULTS['max_output_tokens'], 256),
     }
 
 
@@ -2801,10 +3188,9 @@ def ai_summary_payload(summary: dict, model: str, at: str) -> dict:
     }
 
 
-# ── summary-v3 提示词与解析（2026-12-02 从主机插件搬回）─────────────────────────
-# 主机侧只做一次通用模型调用（pocketLlm/complete），提示词、JSON 解析、字数预算
-# 都在这里。好处：改提示词/上限不再需要重启 DSH；坏处：这些规则由本文件负责，
-# 别处（插件）不再有副本。口径与旧插件 1.2.1 完全一致。
+# ── summary-v3 提示词与解析 ────────────────────────────────────────────────────
+# 模型侧只做一次通用调用（llm-gateway /v1/chat/completions），提示词、JSON 解析、
+# 字数预算都在这里；这些规则由本文件负责，别处不再有副本。
 SUMMARY_LANGUAGE = '简体中文'
 _CUT_SENTENCE = '。！？；…!?;'
 _CUT_CLAUSE = '，、,：:'
@@ -2867,11 +3253,10 @@ def build_summary_repair(with_detail: bool = True) -> str:
 
 
 def _clip_prompt(text: str, limit: int = SUMMARY_INPUT_MAX) -> str:
-    """把一条 prompt 压到主机桥的 maxChars 以内；截断处留一句说明。
+    """把一条 prompt 压到本地上限以内；截断处留一句说明。
 
-    原文抓满 20000 字时，标题 + 原文 + 摘要 + 修复指令会超过桥的 20000 字上限，
-    整条被拒（`pocket-llm/too-long`，重试也一样）。宁肯少给模型几百字，也不要
-    让一条摘要白跑。
+    原文抓满 20000 字时，标题 + 原文 + 摘要 + 修复指令会超过上限，宁肯少给模型
+    几百字，也不要让一条摘要白跑。
     """
     value = str(text or '')
     if len(value) <= limit:
@@ -3054,143 +3439,21 @@ def parse_summary_answer(raw: str, cfg: dict | None = None, basis: str | None = 
     }
 
 
-class SummaryChannel:
-    """本机 DSH 的 pocketLlm 通用模型桥（token → cookie → /api）。
-
-    认证流程只发生在这一处：journal 里最新 token 换 /connect 的会话 cookie，
-    401/403 时丢掉旧 cookie、重新取一次 token 再试一次，仍失败才抛 SummaryError。
-    token 与 cookie 只留在内存里，日志最多打印 cookie 长度。
-    """
-
-    def __init__(self, base_url: str | None = None, unit: str | None = None,
-                 token: str | None = None, timeout: int = SUMMARY_TIMEOUT):
-        self.base_url = (base_url or DSH_BASE_URL).rstrip('/')
-        self.unit = unit or DSH_UNIT
-        self._token = token or os.environ.get('POCKET_DSH_TOKEN') or None
-        self._cookie: str | None = None
-        self.timeout = timeout
-        self.calls = 0
-        self.refreshes = 0
-
-    def _launch_token(self) -> str:
-        if self._token:
-            return self._token
-        done = None
-        for executable in ('journalctl', '/usr/bin/journalctl'):   # cron 的 PATH 可能很窄
-            # 不能只读最后 2000 行：dsh-wallstreet 等插件会持续刷日志，服务
-            # 启动时那行 token 很快被挤出尾部（2026-12-15 实测）。让 journalctl
-            # 先按消息过滤，只取匹配行再取最后 20 条。
-            try:
-                done = subprocess.run([executable, '-u', self.unit, '--no-pager', '-o', 'cat', '--grep', 'dsh web: ', '-n', '20'],
-                                      capture_output=True, text=True, timeout=20)
-                break
-            except FileNotFoundError:
-                continue
-            except (OSError, subprocess.SubprocessError) as exc:
-                raise SummaryError(f'journalctl 不可用（{type(exc).__name__}）') from None
-        if done is None:
-            raise SummaryError('找不到 journalctl')
-        found = re.findall(r'dsh web: https?://[^\s]*[?&]token=([^\s&"]+)', done.stdout or '')
-        if not found:
-            raise SummaryError(f'journal 里没有 {self.unit} 的 dsh web token 行')
-        self._token = found[-1]
-        return self._token
-
-    def _refresh_cookie(self) -> None:
-        token = self._launch_token()
-        url = f'{self.base_url}/connect?token={urllib.parse.quote(token)}&interactions=none'
-        opener = urllib.request.build_opener(_NoRedirect)
-        try:
-            with opener.open(url, timeout=15) as response:
-                status, headers = response.status, response.headers
-        except urllib.error.HTTPError as error:
-            status, headers = error.code, error.headers
-        except (urllib.error.URLError, TimeoutError, OSError) as exc:
-            raise SummaryError(f'/connect 连接失败（{type(exc).__name__}）') from None
-        if status not in (200, 302):
-            raise SummaryError(f'/connect HTTP {status}')
-        pairs = [value.split(';', 1)[0].strip()
-                 for value in (headers.get_all('Set-Cookie') or []) if '=' in value]
-        if not pairs:
-            raise SummaryError('/connect 没有返回会话 cookie')
-        self._cookie = '; '.join(pairs)
-        self.refreshes += 1
-        print(f'[summary] 已取得 cookie（len={len(self._cookie)}）', file=sys.stderr)
-
-    def call(self, method: str, args: dict) -> object:
-        """调用一个 Remote 方法；401/403 自动刷新 cookie 并重试一次。"""
-        for attempt in (0, 1):
-            if self._cookie is None:
-                self._refresh_cookie()
-            try:
-                return self._post(method, args)
-            except _Unauthorized:
-                if attempt == 1:
-                    raise SummaryError('鉴权失败（401/403），刷新 cookie 后仍失败') from None
-                self._cookie = None
-        raise SummaryError('鉴权失败（401/403）')
-
-    def info(self) -> dict:
-        """桥的可用性、路由与限额。"""
-        value = self.call('info', {})
-        return value if isinstance(value, dict) else {}
-
-    def complete(self, system: str, messages: list[dict],
-                 max_output_tokens: int | None = SUMMARY_MAX_OUTPUT_TOKENS) -> dict:
-        """一次模型调用：系统指令 + 消息 → {text, usage, finish}。"""
-        args = {'system': system, 'messages': messages}
-        if max_output_tokens is not None:
-            args['maxOutputTokens'] = max_output_tokens
-        value = self.call('complete', args)
-        return value if isinstance(value, dict) else {}
-
-    def _post(self, method: str, args: dict) -> object:
-        body = {'type': 'client-request', 'rpcId': str(uuid.uuid4()),
-                'method': f'pocketLlm/{method}', 'payload': {'args': args}}
-        request = urllib.request.Request(
-            f'{self.base_url}/api/pocketLlm/{method}',
-            data=json.dumps(body, ensure_ascii=False).encode('utf-8'),
-            headers={'content-type': 'application/json', 'cookie': self._cookie or ''},
-            method='POST',
-        )
-        self.calls += 1
-        try:
-            with urllib.request.urlopen(request, timeout=self.timeout) as response:
-                raw = response.read().decode('utf-8')
-        except urllib.error.HTTPError as error:
-            if error.code in (401, 403):
-                raise _Unauthorized() from None
-            raise SummaryError(f'{method} HTTP {error.code}') from None
-        except (urllib.error.URLError, TimeoutError, OSError) as exc:
-            raise SummaryError(f'{method} 请求失败（{type(exc).__name__}）') from None
-        try:
-            payload = json.loads(raw)
-        except json.JSONDecodeError:
-            raise SummaryError(f'{method} 响应不是 JSON') from None
-        result = payload.get('result') if isinstance(payload, dict) else None
-        if not isinstance(result, dict):
-            raise SummaryError(f'{method} 响应缺少 result')
-        if result.get('ok') is True:
-            return result.get('value')
-        error = result.get('error') if isinstance(result.get('error'), dict) else {}
-        raise SummaryError(f"{method} 失败：{error.get('code') or 'unknown'} {error.get('message') or ''}".strip())
-
-
-def _bridge_info(client: SummaryChannel | None, configured: str) -> str:
-    """优先用桥自报的模型（info.model），拿不到再用 interests.json 的配置值。"""
+def _channel_info(client: 'SummaryChannel | None', configured: str) -> str:
+    """校验模型通道可用并取实际模型，拿不到就抛 SummaryError。"""
     if client is None:
         return configured
     try:
         info = client.info()
     except SummaryError as exc:
-        print(f'[warn] [summary] 主机模型桥不可用：{exc}', file=sys.stderr)
+        print(f'[warn] [summary] llm-gateway 不可用：{exc}', file=sys.stderr)
         raise
     if info.get('available') is not True:
-        raise SummaryError(f"主机模型桥不可用（{info.get('reason') or 'unknown'}）")
+        raise SummaryError(f"llm-gateway 不可用（{info.get('reason') or 'unknown'}）")
     live = info.get('model')
     if isinstance(live, str) and live.strip():
         if live != configured:
-            print(f'[warn] [summary] interests.json 的 summary.model={configured} 与主机实际模型 {live} 不一致，按主机模型记录',
+            print(f'[warn] [summary] interests.json 的 summary.model={configured} 与通道实际模型 {live} 不一致，按通道模型记录',
                   file=sys.stderr)
         return live.strip()
     return configured
@@ -4191,16 +4454,15 @@ def _dsh_gateway_key() -> str:
         return match.group(1).strip() if match else ''
 
 
-class DirectSummaryChannel:
-    """DSH 桥认证失败时的退路：直接调本机 OpenAI 兼容网关（同 profile 的 gw 路由）。
+class SummaryChannel:
+    """直连本机 llm-gateway（OpenAI 兼容 /v1/chat/completions），一次调用一段文本。
 
-    DSH web 的 launch token 会在 Connection 热重载后失效，journal 里的旧行取不到
-    当前值；桥日志/配置不变时模型仍可用，所以 digest 先走桥、失败再走这个网关。
-    提示词、语言校验、缓存仍全部在 digest 这一层，网关只负责一次模型调用。
+    提示词、语言校验、缓存仍全部在 digest 这一层，网关只负责账号选择与一次模型调用。
+    key 从环境变量 / DSH credentials 读取，只留在内存里，不打印。
     """
 
     def __init__(self, base_url: str | None = None, key: str | None = None,
-                 model: str | None = None, timeout: int = 180):
+                 model: str | None = None, timeout: int = SUMMARY_TIMEOUT):
         self.base_url = (base_url or os.environ.get('POCKET_DSH_GATEWAY_URL')
                          or 'http://127.0.0.1:4010/v1').rstrip('/')
         self.key = key if key is not None else _dsh_gateway_key()
@@ -4351,34 +4613,14 @@ def generate_summaries(items: list[dict], cfg: dict | None = None, client: Summa
 
     started = time.time()
     cache = prune_summary_cache(_summary_cache_entries())
-    channel = client
-    model = spec['model']
-    if channel is None:
-        bridge = SummaryChannel()
-        try:
-            model = _bridge_info(bridge, spec['model'])
-            channel = bridge
-        except SummaryError as exc:
-            print(f'[warn] [summary] 主机模型桥不可用：{exc}；改走本机 gw 网关', file=sys.stderr)
-            direct = DirectSummaryChannel(model=spec['model'])
-            try:
-                info = direct.info()
-                if info.get('available') is not True:
-                    raise SummaryError(str(info.get('reason') or 'gw 网关不可用'))
-                channel = direct
-            except SummaryError as gateway_exc:
-                print(f'[warn] [summary] 本轮跳过摘要：{gateway_exc}', file=sys.stderr)
-                stats['failed'] = limit
-                stats['elapsed'] = time.time() - started
-                return stats
-    else:
-        try:
-            model = _bridge_info(channel, spec['model'])
-        except SummaryError as exc:
-            print(f'[warn] [summary] 本轮跳过摘要：{exc}', file=sys.stderr)
-            stats['failed'] = limit
-            stats['elapsed'] = time.time() - started
-            return stats
+    channel = client if client is not None else SummaryChannel(model=spec['model'])
+    try:
+        model = _channel_info(channel, spec['model'])
+    except SummaryError as exc:
+        print(f'[warn] [summary] 本轮跳过摘要：{exc}', file=sys.stderr)
+        stats['failed'] = limit
+        stats['elapsed'] = time.time() - started
+        return stats
 
     for index, item in enumerate(items[:limit]):
         if time.time() - started > SUMMARY_BUDGET:
@@ -4565,27 +4807,80 @@ def main(argv: list[str] | None = None) -> int:
     merged_count = len(unique)
     merged_total = merged_count + sum(len(g['also']) for g in groups)
     state = prune_state(load_state())
+    url_history = _recent_history_items(STATE_KEEP_DAYS)
+    unique, url_hits = filter_seen_urls(unique, url_history, cfg, state=state)
+    for hit in url_hits:
+        print(f"[info] 跨批次同 URL 跳过 {hit['id']}（已在 {hit['seen_as']} 推过；"
+              f"{hit.get('url') or ''}）", file=sys.stderr)
+    if not args.dry_run and url_hits:
+        url_stamp = now().isoformat()
+        for hit in url_hits:
+            if hit.get('id'):
+                state[str(hit['id'])] = url_stamp
     unique, cross_hits = cross_batch_hashes(unique, state, cfg)
     for hit in cross_hits:
         print(f"[info] 跨批次同事件跳过 {hit['id']}（simhash ≥ {SIMHASH_THRESHOLD}，"
               f"已在 {hit['same_as']} 推过）", file=sys.stderr)
-    picked = pick_fresh(unique, state, cfg)
 
     # 第八批：内容驱动的节奏。state['pending'] 存上一轮没发出去的候选，
     # 本轮按「高分 / 攒够 / 超时」决定发不发；不发就继续排队。
-    pending = [it for it in (state.get('pending') or []) if isinstance(it, dict)]
     q = quotas(cfg)
     max_items = int(q['max_items'])
-    combined = merge_pending(pending, picked, max_items, q.get('always_include') or ())
-    baseline = combined
-    combined = diversify_slate(combined, unique, cfg)
-    assign_tiers(combined, cfg)
-    if args.evaluate:
-        _print_metrics('baseline', baseline, cfg)
-        _print_metrics('mmr', combined, cfg)
-        _print_preview(combined)
-        print('[eval] --evaluate：不写 digest.json / history / state')
-        return 0
+    sem_cfg = semantic_dedup_config(cfg)
+    sem_history = None
+    for attempt in range(SEMANTIC_DEDUP_MAX_ROUNDS):
+        picked = pick_fresh(unique, state, cfg)
+        pending = [
+            it for it in (state.get('pending') or [])
+            if isinstance(it, dict) and str(it.get('id') or '') not in state
+        ]
+        combined = merge_pending(pending, picked, max_items, q.get('always_include') or ())
+        baseline = combined
+        # 已推过/这轮判为重复的 id 不再成为多样性换条的补位来源。
+        pool = [it for it in unique if str(it.get('id') or '') not in state]
+        combined = diversify_slate(combined, pool, cfg)
+        assign_tiers(combined, cfg)
+        if args.evaluate:
+            _print_metrics('baseline', baseline, cfg)
+            _print_metrics('mmr', combined, cfg)
+            _print_preview(combined)
+            print('[eval] --evaluate：不写 digest.json / history / state')
+            return 0
+        if args.dry_run:
+            break
+        combined, same_url_drops = dedup_selected_urls(combined, cfg)
+        for drop in same_url_drops:
+            print(f"[semantic-dedup] 同批同 URL 丢弃 {drop.get('id')}", file=sys.stderr)
+        semantic_drops: list[dict] = []
+        sem_stats: dict = {'candidates': 0, 'pairs': 0, 'ok': True, 'reason': ''}
+        if sem_cfg['enabled'] and combined:
+            if sem_history is None:
+                sem_history = _recent_history_items(sem_cfg['window_hours'] / 24.0)
+            semantic_drops, sem_stats = semantic_duplicate_drops(
+                combined, cfg, history=sem_history)
+            if not sem_stats.get('ok', True):
+                print(f"[warn] [semantic-dedup] 判定失败（{sem_stats.get('reason')}），"
+                      "本轮保留全部候选", file=sys.stderr)
+            elif sem_stats.get('candidates'):
+                print(f"[semantic-dedup] 预筛 {sem_stats['candidates']} 条 / "
+                      f"{sem_stats['pairs']} 对 → 丢弃 {len(semantic_drops)} 条",
+                      file=sys.stderr)
+            for row in sem_stats.get('duplicates') or []:
+                print(f"[semantic-dedup] 丢弃 {row.get('id')}（与 {row.get('same_as')} 同一话题）",
+                      file=sys.stderr)
+        drops = same_url_drops + semantic_drops
+        if not drops:
+            break
+        stamp = now().isoformat()
+        dropped_ids = {str(drop.get('id') or '') for drop in drops}
+        for drop_id in dropped_ids:
+            if drop_id:
+                state[drop_id] = stamp
+        combined = [
+            it for it in combined if str(it.get('id') or '') not in dropped_ids
+        ]
+        if attempt >= SEMANTIC_DEDUP_MAX_ROUNDS - 1:
+            break
     go, why = publish_decision(combined, state)
     if not args.dry_run:
         if not go:
@@ -4604,7 +4899,8 @@ def main(argv: list[str] | None = None) -> int:
         generate_summaries(picked, cfg, dry_run=True)
         _print_sources(sources)
         print(f'[dry-run] 候选 {len(items)} 条 → id 去重后 {merged_total} 条'
-              f' → 同事件合并后 {merged_count} 条（跨批次再剔 {len(cross_hits)} 条）'
+              f' → 同事件合并后 {merged_count} 条（跨批次再剔 {len(cross_hits)} 条，'
+              f'URL 再剔 {len(url_hits)} 条；语义去重在 dry-run 跳过）'
               f' → 按已推送/配额两轮筛后 {len(picked)} 条；'
               f'未写 digest.json / history / state')
         print('[info] ' + _dist_line('入选新鲜度', [float(it.get('freshness') or 0) for it in picked]))
