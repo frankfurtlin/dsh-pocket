@@ -2,7 +2,7 @@
 //
 // `session/list` rows carry only the latest activity (`updatedAt`); the
 // creation time lives in the log header, which only `session/follow` sends.
-// The first log event carries the same moment, and `session/page` reads it
+// The first log event carries the same moment, and `session/events` reads it
 // without activating an agent: `throughSeq: 0` is the one-event page ending at
 // seq 0. The answer never changes, so it is fetched once per conversation,
 // only while that order is chosen, and kept per host.

@@ -50,7 +50,7 @@ class PromptImage {
   };
 }
 
-/// History window minima used by `session/follow` and `session/page`.
+/// History window minima used by `session/follow` and `session/events`.
 class TurnWindow {
   const TurnWindow(this.minMessages, this.minTurns);
   final int minMessages;
@@ -285,12 +285,16 @@ class DshClient {
 
   /// Internal dispatch shared by extension APIs. A null future means use the
   /// original carrier; a future containing null is a valid absent DTO.
-  Future<Object?>? tryBackgroundListRead(BackgroundListKind kind, {List<String> credentialRefs = const []}) {
+  Future<Object?>? tryBackgroundListRead(
+    BackgroundListKind kind, {
+    List<String> credentialRefs = const [],
+    Duration? timeout,
+  }) {
     if (!backgroundLists && !(backgroundSessionLists && kind == BackgroundListKind.sessions)) return null;
     final transport = carrier;
     if (transport.runtimeType != DshHttpCarrier || transport is! DshHttpCarrier) return null;
     if (!transport.connection.canReadSessionsInBackground) return null;
-    return transport.connection.readListInBackground(kind, credentialRefs: credentialRefs);
+    return transport.connection.readListInBackground(kind, credentialRefs: credentialRefs, timeout: timeout);
   }
 
   final DshCarrier carrier;
@@ -340,10 +344,12 @@ class DshClient {
 
   /// `session/list`: every stored session, newest first, *including archived
   /// and subagent sessions*. Filter archived ones with [watchWorkspaces].
-  Future<List<SessionSummary>> listSessions() async {
-    final read = tryBackgroundListRead(BackgroundListKind.sessions);
+  /// [timeout] bounds each underlying read (including a background worker
+  /// read); omitted keeps the connection's request timeout.
+  Future<List<SessionSummary>> listSessions({Duration? timeout}) async {
+    final read = tryBackgroundListRead(BackgroundListKind.sessions, timeout: timeout);
     if (read != null) return (await read) as List<SessionSummary>;
-    final value = asMapOrEmpty(await rpc.call('session/list', {'_request': <String, Object?>{}}));
+    final value = asMapOrEmpty(await rpc.call('session/list', {'_request': <String, Object?>{}}, timeout));
     return asListOrEmpty(value['items']).map(SessionSummary.fromJson).toList(growable: false);
   }
 
@@ -641,10 +647,14 @@ class DshClient {
   // ---------------------------------------------------------------------------
   // History and live events
 
-  /// `session/page`: events strictly before [beforeSeq] (when given), or the
+  /// `session/events`: events strictly before [beforeSeq] (when given), or the
   /// tail page ending exactly at [throughSeq]. [throughSeq] is the newest seq
   /// you hold (the follow cursor); pass the oldest seq you hold as
   /// [beforeSeq] to load older history.
+  ///
+  /// DSH 0.4.0 renamed this RPC from `session/page`. Older Hosts answer the
+  /// new endpoint with HTTP 404 or `gateway/method-unavailable`; only those
+  /// "endpoint absent" failures retry the legacy name.
   Future<HistoryPage> history(
     String sessionId, {
     required int throughSeq,
@@ -652,23 +662,31 @@ class DshClient {
     int? maxMessages,
     TurnWindow? turnWindow,
   }) async {
-    final value = asMapOrEmpty(
-      await rpc.call('session/page', {
-        'request': {
-          'address': sessionAddressOf(sessionId),
-          'throughSeq': throughSeq,
-          'beforeSeq': ?beforeSeq,
-          'maxMessages': ?maxMessages,
-          if (turnWindow != null) 'turnWindow': turnWindow.toJson(),
-        },
-      }),
-    );
-    return HistoryPage(
-      asListOrEmpty(
-        value['records'],
-      ).map((r) => SessionLogEvent.fromJson(asMapOrEmpty(r)['event'])).toList(growable: false),
-      value['hasMore'] == true,
-    );
+    final args = {
+      'request': {
+        'address': sessionAddressOf(sessionId),
+        'throughSeq': throughSeq,
+        'beforeSeq': ?beforeSeq,
+        'maxMessages': ?maxMessages,
+        if (turnWindow != null) 'turnWindow': turnWindow.toJson(),
+      },
+    };
+    HistoryPage fromValue(Object? value) {
+      final page = asMapOrEmpty(value);
+      return HistoryPage(
+        asListOrEmpty(
+          page['records'],
+        ).map((r) => SessionLogEvent.fromJson(asMapOrEmpty(r)['event'])).toList(growable: false),
+        page['hasMore'] == true,
+      );
+    }
+
+    try {
+      return fromValue(await rpc.call('session/events', args));
+    } on DshException catch (error) {
+      if (!_isMissingEndpoint(error)) rethrow;
+      return fromValue(await rpc.call('session/page', args));
+    }
   }
 
   /// Live view of one session (snapshot first, then contiguous durable events,
@@ -1020,7 +1038,7 @@ class _Resync implements Exception {
 /// Guarantees:
 /// 1. Every follow generation starts with a [SessionSnapshotEvent]. On a
 ///    resync its `events` cover everything after the last durable event this
-///    stream delivered (gaps are filled from `session/page`), so merging by
+///    stream delivered (gaps are filled from `session/events`), so merging by
 ///    `seq` never leaves holes.
 /// 2. Durable [SessionLogEvent]s after a snapshot are strictly contiguous
 ///    (`seq == previous + 1`); duplicates are dropped, holes are repaired

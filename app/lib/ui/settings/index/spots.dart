@@ -87,7 +87,6 @@ enum SettingsPageId {
   performance,
   background,
   systemAccess,
-  privacy,
   help,
   sharedLinks,
   remote,
@@ -580,21 +579,13 @@ final _pages = <SettingsPageMeta>[
     freq: Freq.medium,
     links: const ['system-permissions'],
   ),
-  SettingsPageMeta(
-    SettingsPageId.privacy,
-    title: (l) => l.hubPrivacy,
-    group: _general,
-    keywords: (l) => l.searchKwPrivacy,
-    links: const ['privacy'],
-  ),
-  // 隐私页的「我的分享链接」行（HostedLinksSettingsTile 用 entry 取标题）。
-  // 2026-12-13：只加了 enum 和页面，没在这里登记 → entry 取不到页面元数据，
-  // 隐私页整块变成发布版的灰色错误块。
+  // 「我的分享链接」页：设置首页不再有这一行，但搜索和
+  // `dshpocket://open/shared-links` 还能直接打开。
   SettingsPageMeta(
     SettingsPageId.sharedLinks,
     title: (l) => l.remoteHostedMyLinks,
-    parent: SettingsPageId.privacy,
     links: const ['shared-links'],
+    row: false,
   ),
   SettingsPageMeta(
     SettingsPageId.help,
@@ -1041,16 +1032,10 @@ abstract final class Spots {
     keywords: (l) => l.searchKwNotifySystem,
   );
 
-  // 隐私与分享.
-  static final shareConfig = SettingSpot(
-    'share-config',
-    page: SettingsPageId.privacy,
-    title: (l) => l.hubSettingsShareConfig,
-    keywords: (l) => l.searchKwShareConfig,
-  );
+  // 引擎参数 › 数据.
   static final chatLogUpload = SettingSpot(
     'chat-log-upload',
-    page: SettingsPageId.privacy,
+    page: SettingsPageId.engineParams,
     title: (l) => l.engineChatLogUpload,
     keywords: (l) => l.searchKwChatLogUpload,
     field: const SpotField(['session-log-deepseek'], 'enabled'),
@@ -1195,7 +1180,6 @@ final _rows = <SettingSpot>[
   Spots.notifyQuestion,
   Spots.notifyLive,
   Spots.notifySystem,
-  Spots.shareConfig,
   Spots.chatLogUpload,
   Spots.addSshHost,
   Spots.remoteAutoConnect,

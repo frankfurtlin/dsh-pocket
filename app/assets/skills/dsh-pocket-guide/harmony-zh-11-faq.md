@@ -102,10 +102,7 @@ AI 说不支持：看屏幕、点按其他应用、读剪贴板、按名字找�
 
 ## App 会发送哪些数据
 
-<!-- nav: commonSettings,hubPrivacy,usageStatsTitle -->
-`设置 › 隐私与分享 › 发送匿名使用统计` · [打开](dshpocket://open/usage-stats)
-
-鸿蒙版暂不发送使用统计。这个开关关着，不能打开，第一次打开 App 时的欢迎页和升级提示里也没有它。
+DSH Pocket 目前不发送自身的匿名使用统计，设置里也没有相关开关。
 
 ## 手册里的入口和屏幕上不一样
 

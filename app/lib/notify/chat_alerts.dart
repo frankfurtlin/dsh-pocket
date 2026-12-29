@@ -11,7 +11,7 @@
 //   stays true across queued turns, so the falling edge is "all work done".
 // The status edge doesn't say *how* the turn ended, so on each falling edge we
 // read `session/projections` (non-activating; exact seq + title) and a one-
-// message tail of `session/page` for the `turn/end` reason and the reply.
+// message tail of `session/events` for the `turn/end` reason and the reply.
 // `session/control` would carry the same per-session state but streams every
 // projection change of every resident session (token counts per step), so it
 // is far chattier for this purpose.
@@ -115,7 +115,6 @@ class ChatAlert {
 
   /// A finished turn's reply, masked, on one line: 问一句's answer.
   final String? reply;
-
 
   @override
   String toString() => 'ChatAlert(${kind.name} $sessionId "$title" / "$text")';

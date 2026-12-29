@@ -46,16 +46,11 @@ Shows your DeepSeek account or API key and balance; tap it to open your account.
 - **Performance**: **Auto**, **Full** or **Light**, plus glass blur, interface motion, fluid motion **Refresh rate** (Auto / Max / System) and **Frame cache**.
 - **Background running**: what happens to chats on this phone once the app leaves the screen; see [FAQ](11-faq.md).
 - **System permissions**: what each feature needs from HarmonyOS. [Open](dshpocket://open/system-permissions)
-- **Privacy and sharing**:
-  - **My shared links**: see [Sharing and replay](07-sharing.md).
-  - **Share configuration**: select the current host's settings, plugins, skills and personal preferences to share, and share them as a link, QR code or file.
-  - **Send anonymous usage stats**: usage statistics aren't sent on HarmonyOS for now, so this switch is off and locked.
-  - **Upload chat logs to DeepSeek**: shown when the current host has it.
 
 ## Hosts
 
 - **Local engine** and **Remote host**: see [Engine and remote hosts](03-engine-hosts.md).
-- **Engine parameters**: the current host's engine parameters. **Runtime** has **Subagent**, **Agent loop** and **Command execution**; **Plugins** has **Plugin inventory** and plugins' own settings. [Open](dshpocket://open/engine-settings)
+- **Engine parameters**: the current host's engine parameters. **Runtime** has **Subagent**, **Agent loop** and **Command execution**; **Plugins** has **Plugin inventory** and plugins' own settings. When the current host provides it, **Data** has a switch for **Upload chat logs to DeepSeek**. [Open](dshpocket://open/engine-settings)
 
 ## Help and about
 

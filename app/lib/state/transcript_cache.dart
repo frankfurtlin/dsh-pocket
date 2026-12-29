@@ -9,7 +9,7 @@
 /// 这里把上一次拿到的快照事件按会话落到本地：下次打开先画出来，真正的快照随后
 /// 覆盖它。只存进过界面的会话，有条数与保存期上限，按最近使用淘汰。
 ///
-/// 只放事件本身（seq / time / type / data），和 `session/page` 的线格式完全一致，
+/// 只放事件本身（seq / time / type / data），和 `session/events` 的线格式完全一致，
 /// 因此解码走的就是同一个 [SessionLogEvent.fromJson]；任何解码失败都当作没有缓存。
 library;
 
@@ -84,12 +84,7 @@ class CachedTranscript {
 
 /// 按会话存在 `<support>/transcripts/<sessionId>.json`。
 class TranscriptCache {
-  TranscriptCache({
-    required this._directory,
-    this.maxBytes = 512 * 1024,
-    this.maxEvents = 400,
-    this.maxSessions = 12,
-  });
+  TranscriptCache({required this._directory, this.maxBytes = 512 * 1024, this.maxEvents = 400, this.maxSessions = 12});
 
   final Future<Directory> Function() _directory;
 
@@ -116,8 +111,7 @@ class TranscriptCache {
     return _dir = dir;
   }
 
-  File _fileOf(Directory dir, String sessionId) =>
-      File('${dir.path}/${_fileNameOf(sessionId)}.json');
+  File _fileOf(Directory dir, String sessionId) => File('${dir.path}/${_fileNameOf(sessionId)}.json');
 
   /// 会话 id 可能带路径分隔符（子 agent 的 `parent/child`），也可能是 `..`：
   /// 只留字母数字与 `-_`，压成一个安全的路径分量。

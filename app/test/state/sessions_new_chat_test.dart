@@ -39,7 +39,7 @@ class _FakeClient extends DshClient {
   Stream<WorkspaceUpdate> watchWorkspaces() => const Stream<WorkspaceUpdate>.empty();
 
   @override
-  Future<List<SessionSummary>> listSessions() async {
+  Future<List<SessionSummary>> listSessions({Duration? timeout}) async {
     listCalls += 1;
     final snapshot = List<SessionSummary>.of(rows);
     if (listCalls == 1) await firstListGate?.future;

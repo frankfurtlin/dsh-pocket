@@ -247,7 +247,11 @@ class DshConnection {
 
   /// Internal typed-list dispatch. Only the fixed read-only operations in
   /// [BackgroundListKind] can use the worker; mutations keep the normal RPC.
-  Future<Object?> readListInBackground(BackgroundListKind kind, {List<String> credentialRefs = const []}) {
+  Future<Object?> readListInBackground(
+    BackgroundListKind kind, {
+    List<String> credentialRefs = const [],
+    Duration? timeout,
+  }) {
     if (!canReadSessionsInBackground) throw StateError('background session reads are unavailable');
     return (_backgroundReads ??= BackgroundListReads()).read(
       BackgroundListRequest(
@@ -255,7 +259,7 @@ class DshConnection {
         kind: kind,
         rpcId: uuidV4(),
         connectTimeout: connectTimeout,
-        requestTimeout: requestTimeout,
+        requestTimeout: timeout ?? requestTimeout,
         hostHeader: hostHeader,
         cookieHeader: cookie?.header,
         credentialRefs: List.unmodifiable(credentialRefs),

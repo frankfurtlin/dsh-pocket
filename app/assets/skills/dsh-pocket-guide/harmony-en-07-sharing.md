@@ -35,10 +35,14 @@ Links and files can be up to 4 MB; select less if it's over.
 
 Sharing always masks keys, tokens and passwords in URLs, and replaces your user name in home folders with `~`, the same way for every option. Anyone with the link, image, file or text can see what's in it. Stopping sharing doesn't remove copies people already saved. Pictures a reply refers to are drawn only in an image; files, web pages and links show their alt text.
 
+## Share configuration
+
+Open **All features**, tap **Share configuration**, pick the settings, plugins, skills and personal preferences to share, then share them as a link, QR code or file.
+
 ## Manage shared links
 
-<!-- nav: commonSettings,hubPrivacy,remoteHostedMyLinks -->
-`Settings › Privacy and sharing › My shared links` · [Open](dshpocket://open/shared-links)
+<!-- nav: commonShare,remoteHostedMyLinks -->
+Open the share panel and tap **My shared links** at the bottom of the **Link** tab · [Open](dshpocket://open/shared-links)
 
 Lists links made on this phone, with their expiry. A link can be deleted only from the phone that made it: after uninstalling the app, clearing its data or switching phones, it can't be deleted, and a **Forever** link stays up. After you delete one and confirm, it disappears right away and you have 4 seconds to tap **Undo**; if you don't, deletion starts after that window and the link stops working once deletion succeeds. If deleting fails, the link comes back with the reason. Expired links leave the list after 30 days.
 

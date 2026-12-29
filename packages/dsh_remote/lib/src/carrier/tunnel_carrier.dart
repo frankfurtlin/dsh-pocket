@@ -67,6 +67,8 @@ const Set<String> harnessRemoteAllowlist = {
   'session/canOpenWorkspacePath',
   'session/control',
   'session/create',
+  // DSH 0.4.0 renamed session/page; keep both generations.
+  'session/events',
   'session/follow',
   'session/fork',
   'session/list',
@@ -131,11 +133,7 @@ const Set<String> harnessRemoteAllowlist = {
 
 /// Endpoints whose binary results arrive as a base64 `data` string over the
 /// tunnel (locally they are multipart, which the HTTP carrier rejects).
-const Set<String> base64ResultEndpoints = {
-  'workspaceFiles/readBytes',
-  'officeToPdf/render',
-  'officeKit/render',
-};
+const Set<String> base64ResultEndpoints = {'workspaceFiles/readBytes', 'officeToPdf/render', 'officeKit/render'};
 
 /// Requests above this go through `harness.remote.transfer.*`.
 const int directRemoteCallBytes = 2 * 1024 * 1024;

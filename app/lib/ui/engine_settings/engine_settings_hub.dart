@@ -3,7 +3,7 @@
 // plugin that brings a form of its own (named and marked read-only as in
 // plugin_config_entries.dart). Each row shows the value that matters most.
 // (联网搜索 has its own row in 设置 › 能力; the web app's preferences moved to
-// 设置 › 界面 and the log upload to 隐私与分享.)
+// 设置 › 界面; the chat log upload is in this page's 数据 section.)
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -23,10 +23,13 @@ import '../theme/app_icons.dart';
 import 'namespace_copy.dart';
 import 'runtime_settings_pages.dart';
 import 'schema_fields.dart';
+import 'schema_form.dart';
 import 'subagent_settings_page.dart';
 
 class EngineSettingsHubPage extends ConsumerWidget {
   const EngineSettingsHubPage({super.key});
+
+  static const _logNamespace = 'session-log-deepseek';
 
   void _open(BuildContext context, Widget page) =>
       Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
@@ -131,6 +134,15 @@ class EngineSettingsHubPage extends ConsumerWidget {
                 ),
             ],
           ),
+          if (settings.served(_logNamespace))
+            ...schemaFormGroups([
+              SchemaFormSection(
+                title: l10n.engineGeneralData,
+                fields: [
+                  SchemaFieldSpec(_logNamespace, const ['enabled'], copy: copyOf(_logNamespace, const ['enabled'])),
+                ],
+              ),
+            ], settings: settings),
         ],
       ],
     );

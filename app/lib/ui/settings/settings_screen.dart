@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../l10n/l10n.dart';
 import '../../state/android_features.dart';
 import '../../state/connection_state.dart';
+import '../../state/credential_recovery.dart';
 import '../../state/engine_settings_state.dart';
 import '../../state/features_state.dart';
 import '../../digest/digest_settings_page.dart';
@@ -44,6 +45,7 @@ import '../update/update_tiles.dart' show UpdateBadge;
 import 'about_page.dart';
 import 'appearance/appearance_page.dart';
 import 'background_guide_page.dart';
+import 'credential_recovery_dialog.dart';
 import 'diagnostics_page.dart';
 import 'interface_page.dart';
 import 'language_tile.dart';
@@ -51,7 +53,6 @@ import 'notification_settings.dart';
 import 'performance_page.dart';
 import '../../device/device_bridge.dart';
 import 'personalization_page.dart';
-import 'privacy_page.dart';
 import 'search/settings_search_page.dart';
 import 'settings_widgets.dart';
 import 'help_page.dart';
@@ -122,6 +123,9 @@ class SettingsScreen extends ConsumerWidget {
     // 帮助与关于.
     final update = ref.watch(appUpdateProvider);
     final newVersion = update.hasUpdate && !update.isSkipped;
+    // Only a HarmonyOS vault that can't be read shows this; elsewhere it is
+    // false and the section is absent.
+    final credentialsUnreadable = ref.watch(credentialsUnreadableProvider).value ?? false;
 
     final page = AppPage.list(
       title: l10n.commonSettings,
@@ -136,6 +140,18 @@ class SettingsScreen extends ConsumerWidget {
           ),
         ),
         const SettingsOverview(),
+        if (credentialsUnreadable)
+          SettingsSection(
+            title: l10n.harmonyCredentialsSection,
+            children: [
+              SettingsTile(
+                title: l10n.harmonyCredentialsClear,
+                subtitle: l10n.harmonyCredentialsUnreadable,
+                danger: true,
+                onTap: () => unawaited(confirmCredentialRecovery(context, ref)),
+              ),
+            ],
+          ),
         SettingsSection(
           title: l10n.hubGroupAi,
           children: [
@@ -283,12 +299,6 @@ class SettingsScreen extends ConsumerWidget {
               tint: SettingsHues.general,
               spot: SettingsIndex.entry(SettingsPageId.systemAccess),
               onTap: () => _push(context, const SystemAccessPage()),
-            ),
-            SettingsTile(
-              icon: AppIcons.privacy,
-              tint: SettingsHues.general,
-              spot: SettingsIndex.entry(SettingsPageId.privacy),
-              onTap: () => _push(context, const PrivacyPage()),
             ),
           ],
         ),

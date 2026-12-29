@@ -213,7 +213,7 @@ void main() {
           });
         }
       };
-      host.handlers['session/page'] = (args) {
+      host.handlers['session/events'] = (args) {
         final before = ((args['request'] as Map)['beforeSeq'] as int);
         return {
           'ok': true,
@@ -362,7 +362,7 @@ void main() {
         }
       };
       Map<String, Object?>? pageArgs;
-      host.handlers['session/page'] = (args) {
+      host.handlers['session/events'] = (args) {
         pageArgs = args;
         final request = args['request'] as Map;
         final before = request['beforeSeq'] as int;

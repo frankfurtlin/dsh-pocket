@@ -19,7 +19,7 @@ class _Carrier extends DshCarrier {
   DshTracer? get tracer => null;
   @override
   Future<RpcResult> call(String endpoint, Map<String, Object?> args, {Duration? timeout}) {
-    expect(endpoint, 'session/page');
+    expect(endpoint, 'session/events');
     final reply = Completer<RpcResult>();
     pages.add(reply);
     return reply.future;

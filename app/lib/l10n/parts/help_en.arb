@@ -17,6 +17,6 @@
   "helpLookTitle": "Appearance and input",
   "helpLookBody": "Settings → Appearance changes theme, bubbles and text size. The composer supports commands and attachments. These preferences affect only this phone, not the host.",
   "helpSystemTitle": "Notifications, updates and diagnostics",
-  "helpSystemBody": "Notification settings control push alerts. Check for updates reads the release manifest, manually or daily. Diagnostics bundles logs and version info for reporting. Privacy and sharing shows what leaves the phone and your share links.",
+  "helpSystemBody": "Notification settings control push alerts. Check for updates reads the release manifest, manually or daily. Diagnostics bundles logs and version info for reporting.",
   "helpFooter": "This page is updated with each DSH Pocket release; the installed version is authoritative."
 }

@@ -34,7 +34,7 @@
   "harmonySearchUnavailable": "This isn't available in this version",
   "harmonyCredentialsSection": "Keys",
   "harmonyCredentialsUnreadable": "Saved keys can’t be read",
-  "harmonyCredentialsUnreadableHint": "Saved keys can’t be read. Clear them in Settings → Privacy and sharing, then try again.",
+  "harmonyCredentialsUnreadableHint": "Saved keys can’t be read. Clear them at the top of Settings, then try again.",
   "harmonyCredentialsClear": "Clear saved keys",
   "harmonyCredentialsClearBody": "Trying again won’t help. Clearing removes the API keys, DSH Remote sign-in, SSH passwords and private keys, and forum sign-in the app has saved, and you’ll need to enter them or sign in again. Links you’ve already shared stay up, but this phone can no longer delete them. Conversations and the host list stay. This can’t be undone.",
   "harmonyCredentialsClearAction": "Clear keys",

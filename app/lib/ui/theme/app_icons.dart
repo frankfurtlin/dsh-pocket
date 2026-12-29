@@ -412,9 +412,6 @@ abstract final class AppIcons {
   /// The drawer's key to 模式.
   static const modes = DshGlyphs.stack;
 
-  /// 设置 › 隐私与分享.
-  static const privacy = DshGlyphs.lockKey;
-
   // ── 手机操控 ────────────────────────────────────────────────
   static const phoneControl = DshGlyphs.handTap;
   static const readScreen = DshGlyphs.scan;

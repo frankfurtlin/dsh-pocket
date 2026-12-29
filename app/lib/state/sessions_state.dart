@@ -364,7 +364,7 @@ class SessionsController extends AsyncNotifier<List<SessionSummary>> {
     _listsOut++;
     final watch = Stopwatch()..start();
     try {
-      sessions = await client.listSessions();
+      sessions = await _readSessions(client);
     } finally {
       _listsOut--;
     }
@@ -407,6 +407,25 @@ class SessionsController extends AsyncNotifier<List<SessionSummary>> {
     _origin = cache.origin(sessions);
     _readTitles(r, client);
     return _visible();
+  }
+
+  Future<List<SessionSummary>> _readSessions(DshClient client) async {
+    for (var attempt = 1; ; attempt++) {
+      final watch = Stopwatch()..start();
+      try {
+        final sessions = await client.listSessions(timeout: listReadTimeout);
+        if (attempt > 1) {
+          PerfTrace.note('session_list_recovered', watch.elapsedMilliseconds, {
+            'attempt': attempt,
+            'rows': sessions.length,
+          });
+        }
+        return sessions;
+      } on DshTransportException catch (error) {
+        PerfTrace.note('session_list_error', watch.elapsedMilliseconds, {'attempt': attempt, 'error': error.message});
+        if (attempt >= listReadAttempts) rethrow;
+      }
+    }
   }
 
   /// 这一次读和上一次列表差在哪里：没变的行**留用同一个实例**，只换变的行。
@@ -745,6 +764,15 @@ class SessionsController extends AsyncNotifier<List<SessionSummary>> {
   /// Last successful read, for the refresh throttle. Kept per controller.
   DateTime? _lastLoadedAt;
   Object? _lastLoadedClient;
+
+  /// A single session-list request gets this long before it is abandoned, so
+  /// one stalled connection cannot keep the drawer "updating" for the
+  /// connection's 120-second default.
+  static const listReadTimeout = Duration(seconds: 15);
+
+  /// One immediate retry after a transport failure; protocol, authorization
+  /// and payload failures already surface without a second request.
+  static const listReadAttempts = 2;
 
   /// 20 秒内的重复后台刷新不再打一次全量请求：抽屉开合、切页面、回到前台都会
   /// 触发 refresh，而列表本身靠 mux 事件增量更新（见 [_applyInPlace]）。

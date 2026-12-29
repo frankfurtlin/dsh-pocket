@@ -91,6 +91,28 @@ void main() {
         expect(methods, ['models/catalog']);
       });
 
+      test('session list timeout stops a stalled request', () async {
+        final never = Completer<void>();
+        final server = await wire.host((request, body) async {
+          await never.future;
+          try {
+            await wire.answer(request, wire.envelope(body, {'items': <Object?>[]}));
+          } catch (_) {
+            // The client may already have closed the timed-out request.
+          }
+        });
+        addTearDown(() {
+          if (!never.isCompleted) never.complete();
+        });
+        final client = connect(server, background: background);
+        final watch = Stopwatch()..start();
+        await expectLater(
+          client.listSessions(timeout: const Duration(milliseconds: 250)),
+          throwsA(isA<DshTransportException>()),
+        );
+        expect(watch.elapsed, lessThan(const Duration(seconds: 2)));
+      });
+
       test('captured provider routes and diagnostics retain wire args and typed fields', () async {
         final server = await wire.host((request, body) async {
           expect(body['payload'], {'args': <String, Object?>{}});

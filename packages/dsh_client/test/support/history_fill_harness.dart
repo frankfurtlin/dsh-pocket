@@ -107,7 +107,7 @@ class HistoryFillHarness {
       rethrow;
     }
     final harness = HistoryFillHarness._(host, HeldHistoryClient(connection), cursor, pages);
-    host.handlers['session/page'] = (args) {
+    host.handlers['session/events'] = (args) {
       final request = Map<String, Object?>.from(args['request']! as Map);
       harness.requests.add(request);
       final before = request['beforeSeq']! as int;

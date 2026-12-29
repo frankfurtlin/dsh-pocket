@@ -8027,7 +8027,7 @@ class L10nEn extends L10n {
 
   @override
   String get harmonyCredentialsUnreadableHint =>
-      'Saved keys can’t be read. Clear them in Settings → Privacy and sharing, then try again.';
+      'Saved keys can’t be read. Clear them at the top of Settings, then try again.';
 
   @override
   String get harmonyCredentialsClear => 'Clear saved keys';
@@ -8225,7 +8225,7 @@ class L10nEn extends L10n {
 
   @override
   String get helpSystemBody =>
-      'Notification settings control push alerts. Check for updates reads the release manifest, manually or daily. Diagnostics bundles logs and version info for reporting. Privacy and sharing shows what leaves the phone and your share links.';
+      'Notification settings control push alerts. Check for updates reads the release manifest, manually or daily. Diagnostics bundles logs and version info for reporting.';
 
   @override
   String get helpFooter => 'This page is updated with each DSH Pocket release; the installed version is authoritative.';
@@ -8374,9 +8374,6 @@ class L10nEn extends L10n {
 
   @override
   String get hubSettingsProviders => 'Models';
-
-  @override
-  String get hubSettingsShareConfig => 'Share configuration';
 
   @override
   String get hubSettingsAllFeatures => 'All features';
@@ -8611,12 +8608,6 @@ class L10nEn extends L10n {
 
   @override
   String get hubPersonalizationWorkStyle => 'Working style';
-
-  @override
-  String get hubPrivacy => 'Privacy and sharing';
-
-  @override
-  String get hubPrivacySharing => 'Sharing';
 
   @override
   String get hubInterfaceHome => 'Home';
@@ -14963,9 +14954,6 @@ class L10nEn extends L10n {
   String get searchKwWebPhoneLayout => 'web phone layout,layout';
 
   @override
-  String get searchKwShareConfig => 'share,export,share code,config';
-
-  @override
   String get searchKwOpenWeb => 'web,browser,web ui';
 
   @override
@@ -15124,9 +15112,6 @@ class L10nEn extends L10n {
 
   @override
   String get searchKwInterface => 'native,web,web mode,web app,general';
-
-  @override
-  String get searchKwPrivacy => 'privacy,data,logs,sharing,statistics';
 
   @override
   String get searchKwAbout => 'about,version,update,licenses';

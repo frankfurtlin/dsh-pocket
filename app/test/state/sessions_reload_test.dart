@@ -4,6 +4,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:dsh_app/diagnostics/perf_trace.dart';
 import 'package:dsh_app/state/connection_state.dart';
 import 'package:dsh_app/state/hosts_state.dart';
 import 'package:dsh_app/state/read_list_cache.dart';
@@ -32,6 +33,7 @@ class _FakeClient extends DshClient {
   final events = StreamController<HostEvent>.broadcast(sync: true);
   Completer<void>? gate;
   bool failNext = false;
+  int transportFailures = 0;
   int listCalls = 0;
 
   @override
@@ -41,12 +43,16 @@ class _FakeClient extends DshClient {
   Stream<WorkspaceUpdate> watchWorkspaces() => const Stream<WorkspaceUpdate>.empty();
 
   @override
-  Future<List<SessionSummary>> listSessions() async {
+  Future<List<SessionSummary>> listSessions({Duration? timeout}) async {
     listCalls++;
     final gate = this.gate;
     if (gate != null) {
       this.gate = null;
       await gate.future;
+    }
+    if (transportFailures > 0) {
+      transportFailures--;
+      throw const DshTransportException('session/list: background HTTP read timed out');
     }
     if (failNext) {
       failNext = false;
@@ -185,5 +191,99 @@ void main() {
     final cache = container.read(readListCacheProvider);
     final all = container.read(sessionsProvider).requireValue;
     expect(cache.current(all, _testIdentity, clientB), isTrue, reason: '读完以后来源要对上当前 client，抽屉才不再是只读「更新中」');
+  });
+
+  test('列表读取遇到传输失败后自动重试一次', () async {
+    SharedPreferences.setMockInitialValues({});
+    final client = _FakeClient([_summary('old')]);
+    final directory = Directory.systemTemp.createTempSync('dsh-sessions-retry-');
+    addTearDown(() => directory.deleteSync(recursive: true));
+    final container = ProviderContainer(
+      overrides: [
+        activeHostProvider.overrideWith(_Host.new),
+        readListLiveConnectionProvider.overrideWith((ref) => ref.watch(_testLiveProvider)),
+        readListIdentityProvider.overrideWithValue(_testIdentity),
+        sessionRowSnapshotProvider.overrideWithValue(SessionRowSnapshot(directory: () async => directory)),
+      ],
+    );
+    addTearDown(container.dispose);
+    addTearDown(client.events.close);
+    container.read(_testLiveProvider.notifier).set(HostConnection(client: client, kind: HostKind.ssh, hostId: 'h'));
+
+    await container.read(sessionsProvider.future);
+    expect(client.listCalls, 1);
+    PerfTrace.reset();
+    client.transportFailures = 1;
+    await container.read(sessionsProvider.notifier).reload();
+
+    expect(client.listCalls, 3, reason: '第一次读超时后应自动再读一次');
+    final cache = container.read(readListCacheProvider);
+    final all = container.read(sessionsProvider).requireValue;
+    expect(all.map((s) => s.sessionId), ['old']);
+    expect(cache.refresh(ReadListKind.sessions, _testIdentity, all)?.failed, isNot(true));
+    expect(container.read(sessionsProvider).hasError, isFalse);
+    final error = PerfTrace.spans.singleWhere((s) => s.name == 'session_list_error');
+    expect(error.fields['attempt'], 1);
+    expect(error.fields['error'], contains('timed out'));
+    expect(PerfTrace.spans.where((s) => s.name == 'session_list_recovered'), hasLength(1));
+  });
+
+  test('列表读取连续两次传输失败后保留旧结果并标记失败', () async {
+    SharedPreferences.setMockInitialValues({});
+    final client = _FakeClient([_summary('old')]);
+    final directory = Directory.systemTemp.createTempSync('dsh-sessions-retry-failed-');
+    addTearDown(() => directory.deleteSync(recursive: true));
+    final container = ProviderContainer(
+      overrides: [
+        activeHostProvider.overrideWith(_Host.new),
+        readListLiveConnectionProvider.overrideWith((ref) => ref.watch(_testLiveProvider)),
+        readListIdentityProvider.overrideWithValue(_testIdentity),
+        sessionRowSnapshotProvider.overrideWithValue(SessionRowSnapshot(directory: () async => directory)),
+      ],
+    );
+    addTearDown(container.dispose);
+    addTearDown(client.events.close);
+    container.read(_testLiveProvider.notifier).set(HostConnection(client: client, kind: HostKind.ssh, hostId: 'h'));
+
+    await container.read(sessionsProvider.future);
+    PerfTrace.reset();
+    client.transportFailures = 2;
+    await container.read(sessionsProvider.notifier).reload();
+
+    expect(client.listCalls, 3, reason: '总共只重试一次，不无限重试');
+    final cache = container.read(readListCacheProvider);
+    final all = container.read(sessionsProvider).requireValue;
+    expect(all.map((s) => s.sessionId), ['old']);
+    expect(cache.refresh(ReadListKind.sessions, _testIdentity, all)?.failed, isTrue);
+    expect(container.read(sessionsProvider).hasError, isFalse);
+    expect(PerfTrace.spans.where((s) => s.name == 'session_list_error'), hasLength(2));
+    expect(PerfTrace.spans.where((s) => s.name == 'session_list_recovered'), isEmpty);
+  });
+
+  test('非传输错误不会触发列表读取重试', () async {
+    SharedPreferences.setMockInitialValues({});
+    final client = _FakeClient([_summary('old')]);
+    final directory = Directory.systemTemp.createTempSync('dsh-sessions-no-retry-');
+    addTearDown(() => directory.deleteSync(recursive: true));
+    final container = ProviderContainer(
+      overrides: [
+        activeHostProvider.overrideWith(_Host.new),
+        readListLiveConnectionProvider.overrideWith((ref) => ref.watch(_testLiveProvider)),
+        readListIdentityProvider.overrideWithValue(_testIdentity),
+        sessionRowSnapshotProvider.overrideWithValue(SessionRowSnapshot(directory: () async => directory)),
+      ],
+    );
+    addTearDown(container.dispose);
+    addTearDown(client.events.close);
+    container.read(_testLiveProvider.notifier).set(HostConnection(client: client, kind: HostKind.ssh, hostId: 'h'));
+
+    await container.read(sessionsProvider.future);
+    client.failNext = true;
+    await container.read(sessionsProvider.notifier).reload();
+
+    expect(client.listCalls, 2, reason: '非传输错误按原样失败，不重试');
+    final cache = container.read(readListCacheProvider);
+    final all = container.read(sessionsProvider).requireValue;
+    expect(cache.refresh(ReadListKind.sessions, _testIdentity, all)?.failed, isTrue);
   });
 }

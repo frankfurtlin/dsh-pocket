@@ -1316,7 +1316,7 @@ class ActiveAttempt {
 }
 
 // -----------------------------------------------------------------------------
-// Durable session log events (`session/follow` `event` frames, `session/page`)
+// Durable session log events (`session/follow` `event` frames, `session/events`)
 // -----------------------------------------------------------------------------
 
 /// One durable Session event: contiguous `seq`, epoch-ms `time`, typed `data`.

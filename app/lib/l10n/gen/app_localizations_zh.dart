@@ -7578,7 +7578,7 @@ class L10nZh extends L10n {
   String get harmonyCredentialsUnreadable => '已保存的密钥无法读取';
 
   @override
-  String get harmonyCredentialsUnreadableHint => '已保存的密钥无法读取。到「设置 → 隐私与分享」清除后再试';
+  String get harmonyCredentialsUnreadableHint => '已保存的密钥无法读取。到「设置」顶部清除后再试';
 
   @override
   String get harmonyCredentialsClear => '清除已保存的密钥';
@@ -7761,7 +7761,7 @@ class L10nZh extends L10n {
   String get helpSystemTitle => '通知、更新与诊断';
 
   @override
-  String get helpSystemBody => '通知设置控制推送提醒；检查更新读发布清单，可手动或每天自动查；诊断与导出会打包日志和版本信息，方便反馈问题。隐私与分享里能看外发内容和分享链接。';
+  String get helpSystemBody => '通知设置控制推送提醒；检查更新读发布清单，可手动或每天自动查；诊断与导出会打包日志和版本信息，方便反馈问题。';
 
   @override
   String get helpFooter => '本页随 DSH Pocket 版本更新，内容以当前安装版本为准。';
@@ -7909,9 +7909,6 @@ class L10nZh extends L10n {
 
   @override
   String get hubSettingsProviders => '模型';
-
-  @override
-  String get hubSettingsShareConfig => '分享配置';
 
   @override
   String get hubSettingsAllFeatures => '全部功能';
@@ -8114,12 +8111,6 @@ class L10nZh extends L10n {
 
   @override
   String get hubPersonalizationWorkStyle => '工作方式';
-
-  @override
-  String get hubPrivacy => '隐私与分享';
-
-  @override
-  String get hubPrivacySharing => '分享';
 
   @override
   String get hubInterfaceHome => '首页';
@@ -14170,9 +14161,6 @@ class L10nZh extends L10n {
   String get searchKwWebPhoneLayout => '网页版手机布局,布局';
 
   @override
-  String get searchKwShareConfig => '分享,导出配置,分享码,配置';
-
-  @override
   String get searchKwOpenWeb => '网页版,网页,浏览器,官方网页版';
 
   @override
@@ -14329,9 +14317,6 @@ class L10nZh extends L10n {
 
   @override
   String get searchKwInterface => '原生,网页,网页模式,网页版,通用设置';
-
-  @override
-  String get searchKwPrivacy => '隐私,数据,日志,分享,统计';
 
   @override
   String get searchKwAbout => '关于,版本,更新,许可,dsh-pocket';

@@ -213,7 +213,7 @@ void main() {
         interruptArgs = args;
         return ok({'accepted': true});
       };
-      host.handlers['session/page'] = (args) {
+      host.handlers['session/events'] = (args) {
         pageArgs = args;
         return ok({'records': [], 'hasMore': false});
       };

@@ -13937,7 +13937,7 @@ abstract class L10n {
   /// No description provided for @harmonyCredentialsUnreadableHint.
   ///
   /// In zh, this message translates to:
-  /// **'已保存的密钥无法读取。到「设置 → 隐私与分享」清除后再试'**
+  /// **'已保存的密钥无法读取。到「设置」顶部清除后再试'**
   String get harmonyCredentialsUnreadableHint;
 
   /// No description provided for @harmonyCredentialsClear.
@@ -14297,7 +14297,7 @@ abstract class L10n {
   /// No description provided for @helpSystemBody.
   ///
   /// In zh, this message translates to:
-  /// **'通知设置控制推送提醒；检查更新读发布清单，可手动或每天自动查；诊断与导出会打包日志和版本信息，方便反馈问题。隐私与分享里能看外发内容和分享链接。'**
+  /// **'通知设置控制推送提醒；检查更新读发布清单，可手动或每天自动查；诊断与导出会打包日志和版本信息，方便反馈问题。'**
   String get helpSystemBody;
 
   /// No description provided for @helpFooter.
@@ -14593,12 +14593,6 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'模型'**
   String get hubSettingsProviders;
-
-  /// No description provided for @hubSettingsShareConfig.
-  ///
-  /// In zh, this message translates to:
-  /// **'分享配置'**
-  String get hubSettingsShareConfig;
 
   /// No description provided for @hubSettingsAllFeatures.
   ///
@@ -14935,18 +14929,6 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'工作方式'**
   String get hubPersonalizationWorkStyle;
-
-  /// No description provided for @hubPrivacy.
-  ///
-  /// In zh, this message translates to:
-  /// **'隐私与分享'**
-  String get hubPrivacy;
-
-  /// No description provided for @hubPrivacySharing.
-  ///
-  /// In zh, this message translates to:
-  /// **'分享'**
-  String get hubPrivacySharing;
 
   /// No description provided for @hubInterfaceHome.
   ///
@@ -25952,12 +25934,6 @@ abstract class L10n {
   /// **'网页版手机布局,布局'**
   String get searchKwWebPhoneLayout;
 
-  /// No description provided for @searchKwShareConfig.
-  ///
-  /// In zh, this message translates to:
-  /// **'分享,导出配置,分享码,配置'**
-  String get searchKwShareConfig;
-
   /// No description provided for @searchKwOpenWeb.
   ///
   /// In zh, this message translates to:
@@ -26269,12 +26245,6 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'原生,网页,网页模式,网页版,通用设置'**
   String get searchKwInterface;
-
-  /// No description provided for @searchKwPrivacy.
-  ///
-  /// In zh, this message translates to:
-  /// **'隐私,数据,日志,分享,统计'**
-  String get searchKwPrivacy;
 
   /// No description provided for @searchKwAbout.
   ///

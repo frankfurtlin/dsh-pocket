@@ -102,10 +102,7 @@ Check that the plugin is enabled, and restart the engine if asked. A plugin's na
 
 ## What the app sends
 
-<!-- nav: commonSettings,hubPrivacy,usageStatsTitle -->
-`Settings › Privacy and sharing › Send anonymous usage stats` · [Open](dshpocket://open/usage-stats)
-
-Usage statistics aren't sent on HarmonyOS for now. The switch is off and locked, and neither the welcome screen nor an upgrade notice offers it.
+DSH Pocket does not currently send its own anonymous usage statistics, and there is no switch for them in Settings.
 
 ## The guide doesn't match what I see
 

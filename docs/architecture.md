@@ -358,6 +358,8 @@ UI 输入 ─> ChatController.send() ─> DshClient.prompt(sessionId, text)
   `ChatController` 自动调用 `loadOlder` 直到读到 `source.kind == user` 的消息，最多补 10 页
   （每页最多 500 条），不改变滚动位置。超过 400 条的大快照先应用尾部 300 条，其余在
   microtask 里按 300 条一块补回前面，用快照对象本身和 syncScope 防止旧补写覆盖新快照。
+- 历史分页走 `session/events`（DSH 0.4 改名）；只在该接口不存在时回退旧 Host 的
+  `session/page`，鉴权、网络和载荷错误既不回退也不吞掉。
 
 ### 5.2 RPC 与 mux
 
@@ -433,6 +435,10 @@ DSH npm 前缀（runtime/locks）→ rtbuild 按 series 应用目标平台的补
 - 全量读的「更新中」标记由 `ReadListCache` 的 refresh revision 持有；当前读结束才
   写回成功 / 失败，被更新的 build 或刷新取代的读会立即收尾自己的标记（旧 revision
   的 `finishRefresh` 不会动到新读），所以不会永久停在「更新中 · 上次结果」。
+- 每次会话列表读取带 15 秒超时（`DshClient.listSessions(timeout:)` 同时约束普通 HTTP
+  和后台 worker）。传输失败/超时自动重试一次；这类失败的尝试记 `session_list_error`，
+  重试恢复记 `session_list_recovered`；两次都失败才写回失败状态，保留上次结果并显示
+  「未更新 · 上次结果」。鉴权、载荷等非传输错误不重试，也不记这两个事件。
 - 抽屉只读（来源失效 / 工作区未就绪 / 偏好未加载）且没有在飞的列表读时，诊断记
   `drawer_readonly`，字段给出 source / filter / workspace / prefs / failed，便于判断
   卡在哪个前置条件。

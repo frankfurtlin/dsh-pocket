@@ -45,16 +45,11 @@ Shows your DeepSeek account or API key and balance; tap it to open your account.
 - **Performance**: **Auto**, **Full** or **Light**, plus glass blur, interface motion, fluid motion and **Refresh rate** (Auto / Max / System).
 - **Background running**: see [FAQ](11-faq.md). Until it's set up, the row says so on the right.
 - **System permissions**: the system permissions each feature uses. [Open](dshpocket://open/system-permissions)
-- **Privacy and sharing**:
-  - **My shared links**: see [Sharing and replay](07-sharing.md).
-  - **Share configuration**: select the current host's settings, plugins, skills and personal preferences to share, and share them as a link, QR code or file.
-  - **Send anonymous usage stats**: on by default, off anytime; see [FAQ](11-faq.md).
-  - **Upload chat logs to DeepSeek**: shown when the current host has it.
 
 ## Hosts
 
 - **Local engine** and **Remote host**: see [Engine and remote hosts](03-engine-hosts.md).
-- **Engine parameters**: the current host's engine parameters. **Runtime** has **Subagent**, **Agent loop** and **Command execution**; **Plugins** has **Plugin inventory** and plugins' own settings. [Open](dshpocket://open/engine-settings)
+- **Engine parameters**: the current host's engine parameters. **Runtime** has **Subagent**, **Agent loop** and **Command execution**; **Plugins** has **Plugin inventory** and plugins' own settings. When the current host provides it, **Data** has a switch for **Upload chat logs to DeepSeek**. [Open](dshpocket://open/engine-settings)
 
 ## Help and about
 
