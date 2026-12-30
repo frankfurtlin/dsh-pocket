@@ -8,6 +8,7 @@ DSH Pocket：Android 端 Flutter 应用 + 服务器端 Node 手机桥。App 用 
 
 ## 先读
 
+- 术语：[GLOSSARY.md](GLOSSARY.md)
 - 产品：[docs/PRODUCT.md](docs/PRODUCT.md)
 - 设计：[docs/DESIGN.md](docs/DESIGN.md)
 - 安全：[SECURITY.md](SECURITY.md)、[docs/security/threat-model.md](docs/security/threat-model.md)
