@@ -16,7 +16,8 @@
 /// Searching the workspace by name goes through `fileReferences/list`
 /// (references_api.dart), as the `@` completion does.
 ///
-/// Paths are absolute or relative to the Session's workspace root.
+/// DSH 0.4 requires absolute paths; older Hosts also accepted paths relative
+/// to the Session's workspace root. The wire shape is picked automatically.
 library;
 
 import 'dart:async';
@@ -26,6 +27,7 @@ import 'dart:typed_data';
 import 'errors.dart';
 import 'json.dart';
 import 'session_api.dart';
+import 'workspace_files_wire.dart';
 
 /// One direct child of a listed directory.
 class DshWorkspaceEntry {
@@ -191,10 +193,11 @@ final class DshWorkspaceWatchChange extends DshWorkspaceWatchFrame {
 const int workspaceMaxPageLines = 5000;
 
 extension DshWorkspaceApi on DshClient {
-  /// `workspaceFiles/list`; [path] '' means the workspace root.
+  /// `workspaceFiles/list`; [path] '' sends the legacy root shorthand `.`.
+  /// DSH 0.4 requires an absolute directory path.
   Future<DshWorkspaceListing> listWorkspace(String sessionId, String path) async {
     final wire = path.isEmpty ? '.' : path;
-    final value = await rpc.call('workspaceFiles/list', {'workspaceFileScopeId': sessionId, 'path': wire});
+    final value = await workspaceFilesCall(rpc, carrier, 'workspaceFiles/list', sessionId, wire);
     return DshWorkspaceListing.fromJson(value, fallbackPath: path);
   }
 
@@ -204,11 +207,16 @@ extension DshWorkspaceApi on DshClient {
   /// `workspace-file/too-large` when the page would pass 2 MiB (one very long
   /// line is enough).
   Future<DshWorkspaceText> readWorkspaceText(String sessionId, String path, {int offset = 1, int limit = 500}) async {
-    final value = await rpc.call('workspaceFiles/read', {
-      'workspaceFileScopeId': sessionId,
-      'path': path,
-      'range': {'offset': offset, 'limit': limit.clamp(1, workspaceMaxPageLines)},
-    });
+    final value = await workspaceFilesCall(
+      rpc,
+      carrier,
+      'workspaceFiles/read',
+      sessionId,
+      path,
+      extra: {
+        'range': {'offset': offset, 'limit': limit.clamp(1, workspaceMaxPageLines)},
+      },
+    );
     return DshWorkspaceText.fromJson(value, offset: offset);
   }
 
@@ -221,13 +229,18 @@ extension DshWorkspaceApi on DshClient {
     required int length,
   }) async {
     final map = asMapOrEmpty(
-      await rpc.call('workspaceFiles/readBytes', {
-        'workspaceFileScopeId': sessionId,
-        'path': path,
-        'options': {
-          'range': {'offset': offset, 'length': length},
+      await workspaceFilesCall(
+        rpc,
+        carrier,
+        'workspaceFiles/readBytes',
+        sessionId,
+        path,
+        extra: {
+          'options': {
+            'range': {'offset': offset, 'length': length},
+          },
         },
-      }),
+      ),
     );
     return DshWorkspaceBytes(
       data: _bytes(map['data']),
@@ -254,19 +267,31 @@ extension DshWorkspaceApi on DshClient {
     StreamSubscription<Object?>? items;
     var stopped = false;
 
-    void open() {
+    void open({bool retried = false}) {
       if (stopped) return;
       unawaited(items?.cancel());
-      final stream = mux.open('workspaceFiles/changes', {'workspaceFileScopeId': sessionId, 'path': wire});
+      final locations = workspaceFilesPreferLocations(carrier);
+      final stream = mux.open(
+        'workspaceFiles/changes',
+        workspaceFilesArgs(sessionId: sessionId, path: wire, locations: locations),
+      );
       items = stream.items.listen(
         (item) {
           final frame = DshWorkspaceWatchFrame.fromJson(item);
-          if (frame != null && !stopped) out.add(frame);
+          if (frame != null && !stopped) {
+            rememberWorkspaceFilesLocations(carrier, locations);
+            out.add(frame);
+          }
         },
         onError: (Object error) {
           // A lost link reopens with the next generation; anything else is
           // the Host's answer for this target.
           if (error is DshCarrierLostException || error is DshClosedException || stopped) return;
+          if (!retried && workspaceFilesArgumentsMismatch(error)) {
+            rememberWorkspaceFilesLocations(carrier, !locations);
+            open(retried: true);
+            return;
+          }
           stopped = true;
           out.addError(error);
           unawaited(generations?.cancel());
@@ -288,6 +313,11 @@ extension DshWorkspaceApi on DshClient {
     );
     return out.stream;
   }
+
+  /// The workspaceFiles wire shape last accepted on this link: true for
+  /// DSH 0.4's `location` args, false for the legacy flat `path`, null before
+  /// the first call.
+  bool? get workspaceFilesUseLocations => workspaceFilesLocationsHint(carrier);
 }
 
 /// Binary `data`: bytes over HTTP (multipart), base64 over the remote

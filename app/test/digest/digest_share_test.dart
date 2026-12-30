@@ -1,5 +1,5 @@
-// 消息列表的分享按钮：分享文案只取 AI 摘要第一段，换行接原文链接；
-// 点击复制后走系统分享（share_plus / ACTION_SEND），QQ、微信等由系统列出。
+// 消息的分享按钮在打开后的阅读器顶栏：分享文案只取 AI 摘要第一段，换行接
+// 原文链接；点击复制后走系统分享（share_plus / ACTION_SEND），QQ、微信等由系统列出。
 
 import 'package:dsh_app/digest/digest_api.dart';
 import 'package:dsh_app/digest/digest_reader_page.dart';
@@ -79,11 +79,43 @@ void main() {
     });
   });
 
-  group('share button', () {
-    testWidgets('copies the share text and opens the system share sheet without opening the item', (tester) async {
+  group('reader share button', () {
+    testWidgets('sits left of the two existing reader actions, not on the message tile', (tester) async {
+      tester.view.physicalSize = const Size(1080, 2340);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        _app(
+          Scaffold(
+            body: ListView(
+              children: [DigestTile(item: _item(aiSummary: _ai))],
+            ),
+          ),
+        ),
+      );
+
+      // 列表行不再有分享入口。
+      expect(find.byTooltip(zh.commonShare), findsNothing);
+
+      await tester.tap(find.byType(DigestTile));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+
+      final share = find.byKey(const ValueKey('digest-reader-share'));
+      final newChat = find.byKey(const ValueKey('digest-new-chat'));
+      final browser = find.byTooltip(zh.webOpenInBrowser);
+      expect(find.byType(DigestReaderPage), findsOneWidget);
+      expect(share, findsOneWidget);
+      expect(find.byTooltip(zh.commonShare), findsOneWidget);
+      expect(newChat, findsOneWidget);
+      expect(browser, findsOneWidget);
+      expect(tester.getCenter(share).dx, lessThan(tester.getCenter(newChat).dx), reason: '分享在「用摘要开新对话」左边');
+      expect(tester.getCenter(newChat).dx, lessThan(tester.getCenter(browser).dx), reason: '新对话在浏览器按钮左边');
+    });
+
+    testWidgets('copies the share text and opens the system share sheet from the reader', (tester) async {
       final copied = <String>[];
       final calls = <MethodCall>[];
-      final opened = <DigestItem>[];
       final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
       messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
         if (call.method == 'Clipboard.setData') {
@@ -101,22 +133,12 @@ void main() {
         messenger.setMockMethodCallHandler(_shareChannel, null);
       });
 
-      await tester.pumpWidget(
-        _app(
-          Scaffold(
-            body: DigestTile(
-              item: _item(aiSummary: _ai),
-              onOpen: opened.add,
-            ),
-          ),
-        ),
-      );
+      await tester.pumpWidget(_app(DigestReaderPage(item: _item(aiSummary: _ai))));
+      await tester.pumpAndSettle();
 
-      final share = find.byKey(const ValueKey('digest-share-a'));
+      final share = find.byKey(const ValueKey('digest-reader-share'));
       expect(share, findsOneWidget);
       expect(find.byTooltip(zh.commonShare), findsOneWidget);
-      // 按钮靠右上角：在标题右侧，贴着条目的右边缘。
-      expect(tester.getTopRight(share).dx, closeTo(tester.getTopRight(find.byType(DigestTile)).dx, 0.5));
 
       await tester.tap(share);
       await tester.pumpAndSettle();
@@ -128,26 +150,16 @@ void main() {
       final arguments = calls.single.arguments as Map<Object?, Object?>;
       expect(arguments['text'], expected);
       expect(arguments['subject'], '端侧推理的这一条');
-      // 点分享不应打开阅读器。
-      expect(opened, isEmpty);
-      expect(find.byType(DigestReaderPage), findsNothing);
+      // 分享是阅读器里的动作，不离开这一页。
+      expect(find.byType(DigestReaderPage), findsOneWidget);
     });
 
-    testWidgets('the share button is present on every digest tile', (tester) async {
-      await tester.pumpWidget(
-        _app(
-          Scaffold(
-            body: ListView(
-              children: [
-                DigestTile(item: _item(id: 'a')),
-                DigestTile(item: _item(id: 'b')),
-              ],
-            ),
-          ),
-        ),
-      );
-      expect(find.byKey(const ValueKey('digest-share-a')), findsOneWidget);
-      expect(find.byKey(const ValueKey('digest-share-b')), findsOneWidget);
+    testWidgets('a reader without an openable link still offers share', (tester) async {
+      await tester.pumpWidget(_app(DigestReaderPage(item: _item(url: 'javascript:alert(1)'))));
+      await tester.pumpAndSettle();
+      expect(find.text(zh.webPageNotOpened), findsOneWidget);
+      expect(find.byKey(const ValueKey('digest-reader-share')), findsOneWidget);
+      expect(find.byTooltip(zh.commonShare), findsOneWidget);
     });
   });
 }

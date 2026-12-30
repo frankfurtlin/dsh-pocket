@@ -15,6 +15,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../l10n/l10n.dart';
 import '../../state/artifact_files.dart';
 import '../../state/artifacts.dart';
+import '../../state/connection_state.dart';
 import '../../state/workspace_state.dart';
 import '../chat/artifact_preview.dart';
 import '../chat/widgets/artifact_card.dart' show showArtifactMenu;
@@ -184,12 +185,15 @@ class _WorkspaceBrowserState extends ConsumerState<WorkspaceBrowser> with Single
   }
 
   void _openFile(String rel, int? bytes) {
-    // Ask for [rel] the way the listing asks for it: relative to the workspace,
-    // and let the Host resolve it. Joining the app's idea of the root onto it
-    // produces an absolute path the Host may not agree is inside the workspace
-    // (`workspace-file/outside-workspace`), which is what a remote Host hit:
-    // the listing worked and every tapped file failed.
-    Navigator.of(context).push(FilePreviewPage.route(sessionId: widget.sessionId, path: rel, bytes: bytes));
+    // DSH 0.4 requires absolute workspace paths. The listing has already
+    // confirmed which wire shape the Host accepts: use the rooted path there,
+    // and keep the old relative form for Hosts that might not agree with our
+    // idea of the root (that used to make every tapped file fail with
+    // `workspace-file/outside-workspace`).
+    final client = ref.read(activeConnectionProvider).value?.client;
+    final root = ref.read(workspaceRootProvider(widget.sessionId));
+    final path = workspacePreviewPath(rel, root: root, locations: client?.workspaceFilesUseLocations);
+    Navigator.of(context).push(FilePreviewPage.route(sessionId: widget.sessionId, path: path, bytes: bytes));
   }
 
   Future<void> _fileMenu(String rel, int? bytes) async {

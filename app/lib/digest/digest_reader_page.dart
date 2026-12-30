@@ -14,8 +14,9 @@
 // 这一页不提供「译 / 原文」：AI 摘要与全文提炼都是主机出中文（1.4.0 的决定，
 // 2026-12-10 用户再次确认），要看原文就用「阅读原文」。
 //
-// 顶栏在「在浏览器打开」左侧有「用摘要开新对话」：回到对话页的新对话，把标题、
-// 摘要和原文链接填进输入框但不发送、不建空会话。
+// 顶栏从左到右是分享、「用摘要开新对话」、「在浏览器打开」：分享复制 AI 摘要
+// 第一段 + 原文链接并唤起系统分享；新对话把标题、摘要和原文链接填进输入框但
+// 不发送、不建空会话。没有可用链接的兜底页也保留分享。
 //
 // 不传 dshWeb：这是别人的网页，不是 DSH Web，按普通站点处理（禁用本地文件、
 // 第三方 cookie 与 mixed content 的都是 WebViewPage 那边统一做的）。
@@ -25,6 +26,7 @@
 
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -40,6 +42,7 @@ import '../ui/theme/app_icons.dart';
 import '../ui/theme/theme.dart';
 import '../ui/web/web_view_page.dart';
 import 'digest_api.dart';
+import 'digest_share.dart';
 
 /// 从一条推送开新对话时放进输入框的草稿：标题、摘要（AI 摘要优先，
 /// 没有就退回原文摘要）和原文链接。只填不发送，用户读过后自己决定。
@@ -127,8 +130,9 @@ class DigestReaderPage extends StatelessWidget {
       title: item.title,
       subtitle: subtitle.isEmpty ? null : Text(subtitle),
       actions: [
-        // 带上摘要 + 原文链接开一条新对话的输入框，不发送；放在原有浏览器
-        // 出口的左边，两个按钮都只作用于这一条。
+        // 三个按钮都只作用于这一条：分享在最左，其次新对话，最右是浏览器出口。
+        _DigestShareButton(item: item),
+        // 带上摘要 + 原文链接开一条新对话的输入框，不发送。
         GlassIconButton(
           key: const ValueKey('digest-new-chat'),
           icon: AppIcons.newChat,
@@ -497,12 +501,33 @@ class _NoLinkPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return AppPage(
       title: item.title,
+      actions: [_DigestShareButton(item: item)],
       slivers: [
         SliverFillRemaining(
           hasScrollBody: false,
           child: EmptyView(icon: AppIcons.browser, title: context.l10n.webPageNotOpened),
         ),
       ],
+    );
+  }
+}
+
+/// 阅读器顶栏里的分享：「AI 摘要第一段 + 原文链接」，再唤起系统分享。
+class _DigestShareButton extends StatelessWidget {
+  const _DigestShareButton({required this.item});
+
+  final DigestItem item;
+
+  @override
+  Widget build(BuildContext context) {
+    return GlassIconButton(
+      key: const ValueKey('digest-reader-share'),
+      icon: AppIcons.share,
+      tooltip: context.l10n.commonShare,
+      onPressed: () {
+        HapticFeedback.lightImpact();
+        unawaited(shareDigestItem(context, item));
+      },
     );
   }
 }

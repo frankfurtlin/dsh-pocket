@@ -360,6 +360,12 @@ UI 输入 ─> ChatController.send() ─> DshClient.prompt(sessionId, text)
   microtask 里按 300 条一块补回前面，用快照对象本身和 syncScope 防止旧补写覆盖新快照。
 - 历史分页走 `session/events`（DSH 0.4 改名）；只在该接口不存在时回退旧 Host 的
   `session/page`，鉴权、网络和载荷错误既不回退也不吞掉。
+- 文件接口走 `workspaceFiles`（DSH 0.4 起参数为 `location: { path }` 且要求绝对路径；
+  旧 Host 接受扁平 `path`）。客户端优先新形状，收到 `gateway/arguments-invalid` 时回退并
+  记住；文件列表、字节读取和 `changes` 流同样适配，文件页在新 Host 上使用从工作区根拼出的
+  绝对路径。预览页在 Host 形状已确认、工作区根已知时，也会把聊天里的相对文件链接和产物
+  路径按同一个根补成绝对路径（根加载后会重新加载），覆盖图片、PDF、Office、表格等预览；
+  Host 形状尚未确认时仍保持相对路径，这类调用在 DSH 0.4 上需要后续的形状探测。
 
 ### 5.2 RPC 与 mux
 

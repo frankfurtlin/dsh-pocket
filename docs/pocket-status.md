@@ -7,14 +7,14 @@
 
 | 项 | 值 |
 |---|---|
-| 最新发布 | **2.0.2+96**（2026-12-29），36,073,743 B，arm64，`top.frankfurtlin.dshpocket`，sha256 `6e1d65e86ff483838e6be6b5427543f27821040461b8a1536d160c21038b6fc8`；逐版变更见 [CHANGELOG.md](../CHANGELOG.md) |
-| 开发中 | **2.0.3+97**（DSH 0.4 历史分页兼容；会话列表读取超时与自动重试；移除设置「隐私与分享」入口） |
+| 最新发布 | **2.0.3+97**（2026-12-30），36,073,743 B，arm64，`top.frankfurtlin.dshpocket`，sha256 `75331a97a8eb05f5ebc76849bbe165d5a3185dc6c951ec47456cdec8a3005ad7`；逐版变更见 [CHANGELOG.md](../CHANGELOG.md) |
+| 开发中 | **2.0.4+98**（诊断页移除 API Key 行；性能数据默认收起、可展开；修复 DSH 0.4 文件预览参数兼容并补齐相对路径解析；消息分享移到阅读器顶栏） |
 | 手机桥 | 26 个 op（含无障碍 8 项），`dsh-pocket-bridge.service` 常开；`/healthz` 的 `phones` 才是真的有手机连着 |
 | 排序/评估 | MMR 多样性重排（`diversity.mmr_lambda=0.65`、重复阈值 0.85、最多换 2 条）+ 离线指标：`python3 tools/pocket/digest.py --evaluate`（baseline vs MMR）、`--evaluate-history N`（回放最近 N 批） |
 | 推送数据 | `tools/pocket/digest.py` **每小时跑、按内容决定发不发**（高分立即 / 攒够 3 条 / 距上次 ≥4h，其余进 pending）；同一 id / 规范化 URL 15 天内不重复；同一新闻话题（跨媒体、跨语言改写与后续讨论）再由本机模型判定，只有 high 置信度才丢、模型失败保留全部；源：AI HOT、GitHub Trending、Product Hunt、Hacker News、arXiv（配额 2）、市场报告 + **配置里的 feeds（现在 6 路：TechCrunch AI / MIT Tech Review / Ars Technica / OpenAI News / 量子位 / 少数派）**；加源只改 interests.json 的 feeds；`history/` 不按天删；`archive_history.py` 每 6 小时归档 COS `pocket/digest/<secret>/`；**GitHub Trending 每日新项目（15 天状态去重后）全收并标「重要」，权重 1.6；Product Hunt 权重 1.4（2026-12-27）** |
 | 摘要 / 全文提炼 | `tools/pocket/digest.py` 直连本机 `llm-gateway`（OpenAI `/v1`，模型 `deepseek-v4.1-flash`）；prompt ≤ 18000 字；**AI 摘要与 AI 全文提炼都必须简体中文**（英文原文也不例外，缓存/重试同样校验） |
 | 阅读器翻译 | **没有**（1.4.0 起，2026-12-10 再次确认）：摘要与提炼已是中文，要看原文点「阅读原文」 |
-| 消息页 / 阅读器 | 进入消息页自动定位第一篇未读；首屏已读时最多自动补 10 页再定位。阅读器顶栏「在浏览器打开」左侧新增「用摘要开新对话」：带标题、AI 摘要（缺失用原文摘要）和原文链接进新对话输入框，不发送、不先建空会话。每条消息右上角有分享按钮：复制 AI 摘要第一段+原文链接并唤起系统分享（QQ/微信），不标已读 |
+| 消息页 / 阅读器 | 进入消息页自动定位第一篇未读；首屏已读时最多自动补 10 页再定位。阅读器顶栏从左到右是分享、「用摘要开新对话」、「在浏览器打开」：分享复制 AI 摘要第一段+原文链接并唤起系统分享（QQ/微信）；新对话带标题、AI 摘要（缺失用原文摘要）和原文链接进新对话输入框，不发送、不先建空会话。消息列表卡片上不再单独放分享按钮 |
 
 > **命名约定（2026-12-27，2.0.0）**：所有产品标识、包名、签名证书、分享格式、主机桥路由与配置路径统一为 DSH Pocket；新包为 `top.frankfurtlin.dshpocket`，全新安装，不保留旧包/旧协议兼容。
 

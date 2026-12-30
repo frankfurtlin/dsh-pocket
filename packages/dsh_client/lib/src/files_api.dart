@@ -22,6 +22,7 @@ import 'carrier.dart';
 import 'errors.dart';
 import 'json.dart';
 import 'session_api.dart';
+import 'workspace_files_wire.dart';
 
 /// One regular file as the Host sees it (`workspaceFiles/stat`).
 class DshFileStat {
@@ -50,10 +51,11 @@ class DshFileStat {
 const int fileWindowBytes = 1024 * 1024;
 
 extension DshFilesApi on DshClient {
-  /// `workspaceFiles/stat`: [path] absolute or relative to the Session's
-  /// working directory; files outside the workspace are allowed.
+  /// `workspaceFiles/stat`: [path] must be absolute on DSH 0.4; older Hosts
+  /// also accept a path relative to the Session's working directory. Files
+  /// outside the workspace are allowed.
   Future<DshFileStat> statFile(String sessionId, String path) async {
-    final value = await rpc.call('workspaceFiles/stat', {'workspaceFileScopeId': sessionId, 'path': path});
+    final value = await workspaceFilesCall(rpc, carrier, 'workspaceFiles/stat', sessionId, path);
     return DshFileStat.fromJson(value);
   }
 
@@ -169,13 +171,18 @@ extension DshFilesApi on DshClient {
     var offset = 0;
     while (true) {
       final value = asMapOrEmpty(
-        await rpc.call('workspaceFiles/readBytes', {
-          'workspaceFileScopeId': sessionId,
-          'path': path,
-          'options': {
-            'range': {'offset': offset, 'length': fileWindowBytes},
+        await workspaceFilesCall(
+          rpc,
+          carrier,
+          'workspaceFiles/readBytes',
+          sessionId,
+          path,
+          extra: {
+            'options': {
+              'range': {'offset': offset, 'length': fileWindowBytes},
+            },
           },
-        }),
+        ),
       );
       final version = asString(value['version']);
       if (version != null && version.isNotEmpty) {
@@ -244,7 +251,8 @@ extension DshFilesApi on DshClient {
         if (!missing || i == endpoints.length - 1) rethrow;
       }
     }
-    throw lastError ?? const DshRemoteException('workspace-file/unsupported', 'this connection cannot convert Office files');
+    throw lastError ??
+        const DshRemoteException('workspace-file/unsupported', 'this connection cannot convert Office files');
   }
 
   /// The whole file in memory (small files: thumbnails, previews).

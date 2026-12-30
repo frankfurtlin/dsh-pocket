@@ -59,11 +59,12 @@ the loaded first page has no unread yet the page pulls further pages (up to 10) 
 GitHub Trending has the highest source weight: every fresh trending repo outside the 15-day dedupe is
 included in the digest and marked important, while repos already pushed recently are skipped; Product
 Hunt's source weight is raised too. The same article or the same event rewritten or translated across
-outlets is only pushed once. Each message row has a **share** button at its top right: it copies
-the first paragraph of the AI summary, a newline and the original link, then opens the Android system
-share sheet (QQ, WeChat and other installed apps appear there). Each reader has a **new chat with
-summary** button to the left of **open in browser**: it returns to a fresh chat with the title, summary
-and original link in the composer, unsent. The Messages and Settings tabs start their content directly
+outlets is only pushed once. Each reader has a **share** button in its top bar; on a linked message it
+sits left of **new chat with summary** and **open in browser**. Share copies the first paragraph of the
+AI summary, a newline and the original link, then opens the Android system share sheet (QQ, WeChat and
+other installed apps appear there); the message rows themselves no longer have a share button.
+**New chat with summary** returns to a fresh chat with the title, summary and original link in the
+composer, unsent. The Messages and Settings tabs start their content directly
 below the status bar,
 with no reserved top-bar row; scrolled titles, the top veil and the back key on pushed Settings pages
 stay as before.

@@ -1,6 +1,7 @@
 {
   "perfCopy": "Copy the timings",
   "perfCopied": "Timings copied",
+  "perfData": "Performance data",
   "perfEmpty": "Nothing yet: use the app once, then come back",
   "perfHint": "How long each step of this launch took — names and milliseconds only. Copy it and send it to the agent."
 }

@@ -21,6 +21,7 @@ import '../../l10n/l10n.dart';
 import '../../media/gallery.dart' show imageProviderBytes;
 import '../../state/artifact_files.dart';
 import '../../state/artifacts.dart';
+import '../../state/connection_state.dart';
 import '../../state/sheet_files.dart';
 import '../preview/html_preview_sanitizer.dart';
 import '../../state/workspace_state.dart';
@@ -202,9 +203,13 @@ Future<void> runArtifactAction(
   }
 }
 
-/// [artifact] with an absolute path (the Host resolves a relative one).
+/// [artifact] with an absolute path: DSH 0.4 joins a relative path to the
+/// known session root once its wire shape is confirmed, otherwise the Host is
+/// asked to resolve it.
 Future<Artifact> _absolute(WidgetRef ref, String sessionId, Artifact artifact) async {
   if (artifact.path.startsWith('/')) return artifact;
+  final resolved = _previewArtifact(ref, sessionId, artifact);
+  if (resolved.path != artifact.path) return resolved;
   final source = ref.read(workspaceSourceProvider(sessionId));
   if (source == null) throw const ArtifactError('offline');
   final stat = await source.stat(artifact.path);
@@ -216,6 +221,25 @@ Future<Artifact> _absolute(WidgetRef ref, String sessionId, Artifact artifact) a
     description: artifact.description,
     seq: artifact.seq,
     bytes: stat.bytes ?? artifact.bytes,
+  );
+}
+
+/// [artifact] with a path the Host accepts. DSH 0.4 requires absolute paths;
+/// older Hosts, and links opened before the Host's shape is confirmed, keep
+/// whatever the caller resolved.
+Artifact _previewArtifact(WidgetRef ref, String sessionId, Artifact artifact) {
+  if (artifact.path.startsWith('/')) return artifact;
+  final client = ref.read(activeConnectionProvider).value?.client;
+  final root = ref.read(workspaceRootProvider(sessionId));
+  final path = workspacePreviewPath(artifact.path, root: root, locations: client?.workspaceFilesUseLocations);
+  if (path == artifact.path) return artifact;
+  return Artifact(
+    path: path,
+    origin: artifact.origin,
+    turn: artifact.turn,
+    description: artifact.description,
+    seq: artifact.seq,
+    bytes: artifact.bytes,
   );
 }
 
@@ -311,10 +335,11 @@ class _ArtifactPreviewPageState extends ConsumerState<ArtifactPreviewPage> {
   bool _ready = false;
   int _watchEpoch = 0;
   int _selectionEpoch = 0;
+  String? _followingPath;
   late int _index = widget.initial;
 
   List<Artifact> get _images => widget.gallery ?? [widget.artifact];
-  Artifact get _artifact => _images[_index];
+  Artifact get _artifact => _previewArtifact(ref, widget.sessionId, _images[_index]);
 
   @override
   void initState() {
@@ -361,8 +386,10 @@ class _ArtifactPreviewPageState extends ConsumerState<ArtifactPreviewPage> {
     final epoch = _watchEpoch;
     final source = ref.read(workspaceSourceProvider(widget.sessionId));
     if (source == null) return;
+    final path = _artifact.path;
+    _followingPath = path;
     _watch = source
-        .watch(_artifact.path)
+        .watch(path)
         .listen(
           (frame) {
             if (!mounted || epoch != _watchEpoch) return;
@@ -450,6 +477,13 @@ class _ArtifactPreviewPageState extends ConsumerState<ArtifactPreviewPage> {
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(workspaceRootProvider(widget.sessionId));
+    ref.listen(workspaceRootProvider(widget.sessionId), (_, _) {
+      if (!mounted || _artifact.path == _followingPath) return;
+      _stopWatch();
+      _follow();
+      setState(() => _revision++);
+    });
     ref.listen(workspaceSourceProvider(widget.sessionId), (_, _) {
       // Keep a pending refresh for the selected file.
       _stopWatch();

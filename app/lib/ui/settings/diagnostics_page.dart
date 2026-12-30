@@ -17,7 +17,9 @@ import '../../state/android_features.dart';
 import '../../state/app_info.dart';
 import '../../state/connection_state.dart';
 import '../../state/settings_state.dart';
+import '../common/expand_reveal.dart';
 import '../common/list_page_row.dart';
+import '../common/row_marks.dart';
 import 'diagnostics_export_card.dart';
 import '../shell/page_frame.dart';
 import '../phone/phone_control_screen.dart';
@@ -62,10 +64,7 @@ class DiagnosticsPage extends ConsumerWidget {
       children: [
         SettingsSection(
           title: l10n.pluginsConnection,
-          children: [
-            InfoRow(label: l10n.pluginsClient, value: connection),
-            InfoRow(label: 'API Key', value: settings.hasApiKey ? l10n.pluginsConfigured : l10n.commonNotSet),
-          ],
+          children: [InfoRow(label: l10n.pluginsClient, value: connection)],
         ),
         // 本次启动各阶段等了多久：复制给我，就能说清是建链、列表还是会话内容慢。
         const PerfSection(),
@@ -92,11 +91,18 @@ class DiagnosticsPage extends ConsumerWidget {
 
 /// 本次启动的性能账本（diagnostics/perf_trace.dart）：一行一个阶段，可复制。
 /// 不写入磁盘、不含会话内容；进程重开后重新记。
-class PerfSection extends ConsumerWidget {
+class PerfSection extends ConsumerStatefulWidget {
   const PerfSection({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<PerfSection> createState() => _PerfSectionState();
+}
+
+class _PerfSectionState extends ConsumerState<PerfSection> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final resources = formatResourceSamples(ref.watch(resourceProbeProvider).samples);
@@ -116,11 +122,24 @@ class PerfSection extends ConsumerWidget {
         if (text.isEmpty)
           InfoRow(label: l10n.performanceTitle, value: l10n.perfEmpty)
         else ...[
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            child: SelectableText(
-              text,
-              style: AppType.monoLabel(color: theme.colorScheme.onSurfaceVariant).copyWith(height: 1.6),
+          Semantics(
+            expanded: _open,
+            child: ListPageRow(
+              key: const ValueKey('perf-data-toggle'),
+              icon: AppIcons.chart,
+              title: l10n.perfData,
+              trailing: RowExpandArrow(open: _open),
+              onTap: () => setState(() => _open = !_open),
+            ),
+          ),
+          ExpandReveal(
+            open: _open,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              child: SelectableText(
+                text,
+                style: AppType.monoLabel(color: theme.colorScheme.onSurfaceVariant).copyWith(height: 1.6),
+              ),
             ),
           ),
           ListPageRow(icon: AppIcons.copy, title: l10n.perfCopy, onTap: copy),

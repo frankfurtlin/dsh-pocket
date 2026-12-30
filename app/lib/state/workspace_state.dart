@@ -69,7 +69,8 @@ final workspaceSourceProvider = Provider.autoDispose.family<WorkspaceSource?, St
 });
 
 /// The conversation's working directory — the root the Host lists — when the
-/// app knows it. Null: paths stay relative to it, which the Host resolves.
+/// app knows it. Null: callers leave paths relative; older Hosts resolve them
+/// against the workspace, while DSH 0.4 needs the root.
 final workspaceRootProvider = Provider.autoDispose.family<String?, String>((ref, sessionId) {
   // Only what the app already has is asked: starting the conversation list
   // or a chat here would open the Host's streams.
@@ -93,6 +94,17 @@ String workspaceHostPath(String? root, String rel) {
   if (rel.isEmpty) return root;
   return root == '/' ? '/$rel' : '$root/$rel';
 }
+
+/// A preview/action path for the Host. DSH 0.4 takes absolute coordinates, so
+/// join a relative path to the session root once the Host's wire shape is
+/// confirmed. Older Hosts keep the relative form: their workspace root can be
+/// narrower than the session cwd, and resolving relative to it is what worked.
+String workspacePreviewPath(String path, {required String? root, required bool? locations}) {
+  if (path.startsWith('/') || _windowsDrive.hasMatch(path) || root == null || locations != true) return path;
+  return workspaceHostPath(root, path);
+}
+
+final _windowsDrive = RegExp(r'^[A-Za-z]:[\\/]');
 
 /// [rel] + `/` + [name].
 String workspaceChild(String rel, String name) => rel.isEmpty ? name : '$rel/$name';
