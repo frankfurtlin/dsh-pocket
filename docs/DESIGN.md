@@ -15,7 +15,7 @@
 - 一个状态只有一个 owner（见 `docs/architecture.md` §2.3）；UI 通过 notifier 方法改，不直接写状态；全局 provider 放 `app/lib/state/`。
 - 生成物不手改：`app/lib/l10n/gen/*`、`app/lib/l10n/app_*.arb`、`app/build/`、`.dart_tool/`。l10n 只改 `app/lib/l10n/parts/*_{zh,en}.arb`，再跑 `python3 app/tool/l10n_merge.py`（只校验用 `--check`）。
 - 手机桥能力一致：`BridgeService.CAPS` 的每项在 `BridgeService` 有 `case`、`packages/bridge-server/src/tools.js` 有对应工具、`packages/bridge-server/tools/fake-phone.mjs` 有同步行为；少一处就会“宣告了但调用失败”。
-- 手机桥鉴权：`/bridge/ws` 默认必须由 DSH gateway 验证 `dsh_gateway_token`；`/mcp` 无独立鉴权，只允许 loopback 对端。`DSH_BRIDGE_ALLOW_NO_AUTH=1` 仅用于本地开发，部署不得设置。生产应设置 `DSH_BRIDGE_PUBLIC_ORIGIN` 以校验 WebSocket `Origin`。
+- 手机桥鉴权：`/bridge/ws` 默认必须由 DSH gateway 验证 `dsh_gateway_token`；`/mcp` 无独立鉴权，只允许 loopback 对端。`DSH_BRIDGE_ALLOW_NO_AUTH=1` 仅用于本地开发，部署不得设置。WebSocket `Origin` 在设置 `DSH_BRIDGE_PUBLIC_ORIGIN` 时精确匹配，未设置时按请求 `Host` 同主机同端口校验（缺 `Origin` 的非浏览器客户端放行）；生产仍应显式设置 `DSH_BRIDGE_PUBLIC_ORIGIN`。
 - 凭据：SSH 密码/私钥/口令、attach token、gateway token、API key 只存安全存储；日志、诊断、分享、错误文案不出现完整凭据。Android 桥的 gateway token 由 AndroidKeyStore AES-GCM 加密保存。
 - SSH 主机密钥：首次连接请求用户确认指纹并固定，之后不匹配必须 fail closed，直到用户显式重置（`hostKeyFingerprint` / `checkHostKey`）。
 - 版本：App 改动同时改 `app/pubspec.yaml` 与 `app/lib/state/app_info.dart` 的默认版本；用户可见变化写进 `CHANGELOG.md`。

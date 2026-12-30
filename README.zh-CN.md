@@ -104,7 +104,8 @@ DSH_BRIDGE_PUBLIC_ORIGIN=https://dsh.example.com node src/index.js
 curl -s 127.0.0.1:3082/healthz   # {"ok":true,"service":"dsh-pocket-bridge",...}
 ```
 
-它只监听回环，公网只暴露 `/bridge/ws`，`/mcp` 有回环断言。细节见
+它只监听回环，公网只暴露 `/bridge/ws`，`/mcp` 有回环断言。手机 WebSocket 升级校验 `Origin`：
+设置 `DSH_BRIDGE_PUBLIC_ORIGIN` 时精确匹配，未设置时仍拒绝与请求 `Host` 不同源的浏览器请求。细节见
 [`packages/bridge-server/README.md`](packages/bridge-server/README.md)。
 
 ## 项目结构

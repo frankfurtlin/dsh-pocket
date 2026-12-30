@@ -41,8 +41,8 @@ run_pocket() {
 }
 
 run_bridge() {
-  echo '== bridge-server: node --check + smoke =='
-  (cd "$root/packages/bridge-server" && node --check src/*.js && node tools/smoke.mjs)
+  echo '== bridge-server: node --check + smoke + hardening tests =='
+  (cd "$root/packages/bridge-server" && node --check src/*.js && node tools/smoke.mjs && node --test tools/hardening.test.mjs)
 }
 
 case "$target" in

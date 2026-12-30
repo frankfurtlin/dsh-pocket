@@ -373,7 +373,7 @@ bridge-server `maxMessageBytes = 1048576`（已核实 config.js）。dsh-mobile 
 |---|---|---|
 | `phones: 0`，日志无 `phone connected` | 没连上：DNS/端口/Caddy 路由错 | 手机 `adb logcat -s DshBridge`；服务器 `journalctl -u dsh-mobile-bridge.service` |
 | 日志有 `401 Unauthorized` | token 失效（网关重启/过期），bridge 的 `session-expired` | 重走 §4.2 登录；`curl -H 'Cookie: dsh_gateway_token=…' -o /dev/null -w '%{http_code}' http://127.0.0.1:3081/` 应为 200 |
-| 日志有 `403` | `PUBLIC_ORIGIN` 与手机发的 `Origin: <endpoint.base>` 不相等 | 两端 origin 必须逐字相同（scheme+host+port，无尾斜杠） |
+| 日志有 `403` | 配置了 `PUBLIC_ORIGIN` 时与手机发的 `Origin: <endpoint.base>` 不相等；未配置时 `Origin` 与请求 `Host` 不同主机/端口（包括代理改写了 `Host`） | 两端 origin 必须逐字相同（scheme+host+port，无尾斜杠）；未设置时需反向代理保留 `Host`，或显式配置 `DSH_BRIDGE_PUBLIC_ORIGIN` |
 | 连上但立刻掉，反复 `replaced` | 同一个 `device.id` 有两台/两个进程在连，bridge 会 detach 旧的 | 检查 `device_id` 是否被复制（备份/多用户），换 UUID |
 
 ### 7.4 其它

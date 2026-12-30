@@ -95,7 +95,9 @@ Builds run on CNB's cloud runner; this host only signs and publishes. See
 ## The phone bridge
 
 The bridge is a single Node service. It binds to loopback; only `/bridge/ws` has to be reachable
-from the phone, and `/mcp` refuses non-loopback peers.
+from the phone, and `/mcp` refuses non-loopback peers. WebSocket upgrades are checked against
+`DSH_BRIDGE_PUBLIC_ORIGIN`; when it is unset, a browser request whose `Origin` does not match the
+request `Host` is still refused.
 
 ```bash
 cd packages/bridge-server

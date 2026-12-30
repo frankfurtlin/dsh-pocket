@@ -35,6 +35,7 @@ tools/                   check.sh / verify-bridge.sh / pocket（本地 build-apk
 (cd app && flutter test integration_test -d <device>)    # 真机/模拟器 UI 冒烟（见 docs/testing.md）
 (cd packages/bridge-server && node --check src/*.js)     # 改桥服务必跑
 node packages/bridge-server/tools/smoke.mjs              # 桥服务冒烟（91 项）
+(cd packages/bridge-server && node --test tools/hardening.test.mjs)  # 桥 Origin/会话缓存回归
 (cd tools/pocket && python3 -m pytest tests -q)          # 改服务端脚本/发布工具必跑
 # APK 只在 CNB 云端编：代码 push 触发构建后，自动运行 python3 tools/pocket/cnb_release.py 签名并发布
 ```

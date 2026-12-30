@@ -10,6 +10,7 @@
   "scripts": {
     "start": "node src/index.js",
     "smoke": "node tools/smoke.mjs",
+    "test": "node --test tools/hardening.test.mjs",
     "fake-phone": "node tools/fake-phone.mjs"
   },
   "engines": {

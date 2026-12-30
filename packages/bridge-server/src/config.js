@@ -22,7 +22,11 @@ export const DEFAULTS = Object.freeze({
   // before it is judged dead, so it reconnects less instead of more.
   heartbeatMs: 60_000,
   maxMessageBytes: 1024 * 1024,
-  sessionCacheMs: 60_000,
+  // Positive gateway verdicts are cached only briefly: a revoked or expired
+  // session is noticed on the next verification, so every extra second here is
+  // extra grace for a dead session. Deployments that prefer fewer loopback
+  // probes can raise DSH_BRIDGE_SESSION_CACHE_MS.
+  sessionCacheMs: 15_000,
   allowUnauthenticated: false,
   // Empty disables the download route entirely.
   downloadDir: '',

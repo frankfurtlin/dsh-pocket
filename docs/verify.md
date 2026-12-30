@@ -11,7 +11,7 @@ tools/check.sh
 # 只跑受影响块
 tools/check.sh app     # flutter analyze --no-pub + flutter test --no-pub
 tools/check.sh pocket  # tools/pocket: python3 -m pytest tests -q
-tools/check.sh bridge  # bridge-server: node --check src/*.js + node tools/smoke.mjs
+tools/check.sh bridge  # bridge-server: node --check src/*.js + node tools/smoke.mjs + node --test tools/hardening.test.mjs
 ```
 
 - `tools/check.sh` 在 DSH 服务的 cgroup 内会自动用 `systemd-run` 进 5 GB scope；不要绕过它，也不要把分析/测试直接留在 3 GB cgroup 里。
@@ -31,7 +31,7 @@ tools/check.sh bridge  # bridge-server: node --check src/*.js + node tools/smoke
 
 - App：`tools/check.sh app`。只改单个模块时可加跑对应测试，例如 `(cd app && flutter test --no-pub test/digest/digest_page_test.dart)`；在 DSH 会话里跑 flutter test 时按 [docs/testing.md](testing.md) 加 5 GB scope。
 - Dart 包：`(cd packages/dsh_client && dart analyze && dart test -x live)`；`(cd packages/dsh_remote && dart analyze && dart test)`；改 `packages/dartssh2` 时加跑该包的 `dart analyze && dart test`。live 测试需要 `DSH_LIVE_URL` 或真实主机，默认排除。
-- 手机桥：`tools/check.sh bridge`（语法检查 + `packages/bridge-server/tools/smoke.mjs`）；需要 SDK 侧连通性时跑 `node packages/bridge-server/tools/sdk-check.mjs`。
+- 手机桥：`tools/check.sh bridge`（语法检查 + `packages/bridge-server/tools/smoke.mjs` + `node --test packages/bridge-server/tools/hardening.test.mjs`）；需要 SDK 侧连通性时跑 `node packages/bridge-server/tools/sdk-check.mjs`。
 - 服务端脚本/发布工具：`tools/check.sh pocket`。
 - 宿主侧桥/运行时补丁：`node --test runtime/tests/*.test.mjs`，补丁相关再按 `docs/architecture.md` §9 跑对应 Python/guard 测试（需要相应 DSH 前缀或环境；没有就注明未跑）。
 - 版本与生成物：改版本时跑 `python3 -m unittest discover -s tooling -p 'test_build_number.py'`；改文案时跑 `python3 app/tool/l10n_merge.py --check`。

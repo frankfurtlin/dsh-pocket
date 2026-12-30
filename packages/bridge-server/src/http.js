@@ -29,6 +29,39 @@ const LOOPBACK = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1'])
 /** Whether [address] is the loopback interface. */
 const isLoopback = (address) => LOOPBACK.has(address ?? '')
 
+/**
+ * Whether a WebSocket `Origin` names the same host and port as the request's
+ * `Host` header. The scheme is intentionally not compared because TLS
+ * terminates at the user's reverse proxy; browsers still send `Origin` on
+ * WebSocket upgrades, so a cross-site page is rejected by the host/port
+ * mismatch. A missing `Origin` is not something a browser can produce; callers
+ * decide whether to allow non-browser clients.
+ *
+ * @param {string | undefined} origin raw `Origin` header
+ * @param {string | undefined} hostHeader raw `Host` header
+ * @returns {boolean} true when the origin names the request host and port
+ */
+export function originMatchesHost(origin, hostHeader) {
+  if (typeof origin !== 'string' || typeof hostHeader !== 'string') return false
+  if (origin === '' || hostHeader === '' || !/^[^/?#@\s]+$/.test(hostHeader)) return false
+  let parsedOrigin
+  try {
+    parsedOrigin = new URL(origin)
+  } catch {
+    return false
+  }
+  if (parsedOrigin.protocol !== 'http:' && parsedOrigin.protocol !== 'https:') return false
+  if (parsedOrigin.username || parsedOrigin.password) return false
+  if (parsedOrigin.pathname !== '/' || parsedOrigin.search || parsedOrigin.hash) return false
+  let parsedHost
+  try {
+    parsedHost = new URL(`${parsedOrigin.protocol}//${hostHeader}`)
+  } catch {
+    return false
+  }
+  return parsedOrigin.host === parsedHost.host
+}
+
 export function createServer(config, options = {}) {
   const log = options.log ?? ((line) => console.log(`[bridge] ${line}`))
   const phones = new PhoneRegistry({ callTimeoutMs: config.callTimeoutMs, maxMessageBytes: config.maxMessageBytes })
@@ -88,8 +121,19 @@ export function createServer(config, options = {}) {
       socket.destroy()
       return
     }
-    if (config.publicOrigin && req.headers.origin !== config.publicOrigin) {
-      log(`reject upgrade: origin ${JSON.stringify(req.headers.origin ?? null)} != ${config.publicOrigin}`)
+    const origin = req.headers.origin
+    // Configured public origin stays an exact match. Without it, a present
+    // Origin must match the request Host (same-origin fallback); an absent
+    // Origin is left to non-browser clients, which a browser cannot forge.
+    const allowedOrigin = config.publicOrigin
+      ? origin === config.publicOrigin
+      : origin === undefined || originMatchesHost(origin, req.headers.host)
+    if (!allowedOrigin) {
+      log(
+        config.publicOrigin
+          ? `reject upgrade: origin ${JSON.stringify(origin ?? null)} != ${config.publicOrigin}`
+          : `reject upgrade: origin ${JSON.stringify(origin ?? null)} does not match host ${JSON.stringify(req.headers.host ?? null)}`,
+      )
       socket.write('HTTP/1.1 403 Forbidden\r\n\r\n')
       socket.destroy()
       return
