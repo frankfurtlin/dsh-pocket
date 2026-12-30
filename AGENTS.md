@@ -35,7 +35,7 @@ tools/                   check.sh / verify-bridge.sh / pocket（本地 build-apk
 (cd packages/bridge-server && node --check src/*.js)     # 改桥服务必跑
 node packages/bridge-server/tools/smoke.mjs              # 桥服务冒烟（91 项）
 (cd tools/pocket && python3 -m pytest tests -q)          # 改服务端脚本/发布工具必跑
-# APK 只在 CNB 云端编：git push origin main → python3 tools/pocket/cnb_release.py
+# APK 只在 CNB 云端编：代码 push 触发构建后，自动运行 python3 tools/pocket/cnb_release.py 签名并发布
 ```
 
 ## 硬规则
@@ -51,11 +51,12 @@ node packages/bridge-server/tools/smoke.mjs              # 桥服务冒烟（91 
 - **消息里的 AI 摘要与 AI 全文提炼必须是简体中文**（用户 2026-12-15 再次强调，两个都重要）：无论原文是英文、日文还是中文，`aiSummary` 的 `tldr/points/why` 和 `aiDetail.sections[].h/p` 都必须是简体中文；模型第一次返回、retry（含 `strict=false`）、缓存命中三条路径都要校验，英文结果不落库，不能用英文原文摘要冒充 AI 摘要。改 `tools/pocket/digest.py` 的提示词、校验或缓存时必须保留，并跑 `tools/pocket/tests/test_digest_summary.py`。缺 `aiSummary` 时 App 只能回退到原文摘要——那不是 AI 摘要。`digest.py` 只能有一份顶层定义和末尾一个 `if __name__ == '__main__'`（2026-12-16 重复定义让 cron 跑的旧副本绕过了全部修复）。
 - **常驻在后台**，任何新增的定时器、心跳、轮询都要说清频率和退出条件——这是这个 App 的耗电大头。
 
-## 构建与发布（2026-12-17 更新，硬规则）
+## 构建与发布（2026-12-30 更新，硬规则）
 
 - **本地构建彻底禁用**：禁止在本机跑 `flutter build`、`tools/build-apk.sh`、`tooling/build-apk.sh` 或 Gradle 构建。两个 `build-apk.sh` 现在只打印拒绝信息并以非零码退出；`tools/pocket/publish_local.sh` 已删除；**没有“离线/调试时临时构建”的例外**。
 - 这台服务器只有 2 核 / 8 GB 且常驻 DSH+Hermes，本机编译会把内存打爆（2026-12-10 收到过 DSH 内存告警）。**编译只走 CNB（cnb.cool）**：`git push origin main` 双推 GitHub + CNB，CNB 用 8 核 / 16 GB 构建 release，未签名 APK 作为提交附件回传；签名密钥与 COS 凭据不进 CI。
 - **本机只做签名与发布**：`python3 tools/pocket/cnb_release.py` 一条命令 = 等 CNB 附件 → 下载 → release 密钥签名（`cnb_fetch_sign.py`）→ 发布（`release.py` 传 COS / GitHub Release / 清单）。也可分步跑 `cnb_fetch_sign.py` → `release.py`；`release.py` 只接受签名后的 `dist/app-arm64-release.apk` 或 `--apk`，拒绝 `app/build/` 里的本地包。
+- **提交推送代码后自动发版（2026-12-30 用户要求）**：只要本次 `git push origin main` 触发了 CNB 构建（`app/**`、`packages/**`、`docker/**`、`.cnb.yml`、`.cnb/**` 有变动），推送后要**继续等待该提交的 CNB 构建完成，再自动运行 `python3 tools/pocket/cnb_release.py` 完成签名与发布，不用等用户再次提示**。构建失败或超时（默认最多等 45 分钟）才停下并报告；纯文档 / `tools/` 提交不触发构建，不发版。这条规则只去掉发版前的二次确认，不改变“只在用户要求时才 commit / push”的约定。
 - 推送到两个远端：`git push origin main` 已配置双 URL（GitHub SSH + CNB HTTPS，令牌在 `~/.git-credentials`，600）。
 - **不要用 GitHub Actions 做日常构建**（GitHub runner → COS 传 66MB 卡死）；它只保留作干净机器复现与模拟器冒烟。
 - **给用户装机的一律用 release**（2026-11-23 用户明确要求），包来自 CNB 构建 + 本机签名；debug 包只用于排查、不发给用户——debug 是 JIT，UI 慢 2–5 倍，用户会当成卡顿。
