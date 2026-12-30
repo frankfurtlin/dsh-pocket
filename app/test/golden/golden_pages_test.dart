@@ -232,6 +232,34 @@ void main() {
     await expectLater(find.byType(DigestPage), matchesGoldenFile('golden/digest_brief_zh.png'));
   });
 
+  testWidgets('interest brief: before today\'s first brief, yesterday\'s summary is not rendered', (tester) async {
+    final items = [
+      for (final item in (_digestFeed['items'] as List))
+        {...(item as Map<String, Object?>), 'feedAt': _digestFeed['generatedAt'], 'tier': 'P2'},
+    ];
+    DigestApi.forgetCached();
+    DigestApi.jsonFetcher = (url) async {
+      if (url.endsWith('/summary.json')) {
+        return jsonEncode({'schema': 1, 'id': '20261126-18', 'at': '2026-11-26T18:15:00+08:00', 'items': items});
+      }
+      if (url.contains('/timeline')) {
+        return jsonEncode({'ok': true, 'items': const [], 'hasMore': false});
+      }
+      throw StateError('unexpected $url');
+    };
+    await _pumpPage(
+      tester,
+      DigestPage(now: DateTime(2026, 11, 27, 0, 6)),
+      overrides: [operatingSystemProvider.overrideWithValue('android')],
+    );
+
+    expect(find.byKey(const ValueKey('digest-brief-toggle')), findsNothing);
+    expect(find.byKey(const ValueKey('digest-brief-pending')), findsOneWidget);
+    expect(find.byType(DigestTile), findsNothing);
+    expect(find.text(_zh.digestDateEmptyTitle), findsOneWidget);
+    await expectLater(find.byType(DigestPage), matchesGoldenFile('golden/digest_brief_pending_zh.png'));
+  });
+
   testWidgets('interest brief: left swipe reveals the 已读 action on the right', (tester) async {
     final items = [
       for (final item in (_digestFeed['items'] as List))

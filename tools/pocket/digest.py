@@ -215,7 +215,7 @@ DETAIL_SUMMARY_SECTION_MIN = 80   # 只有摘要（没有正文）时每段字�
 DETAIL_SUMMARY_TOTAL_MIN = 240     # 只有摘要时 detail 总字数下限（信息少也要能出中文提炼）
 DETAIL_MIN_BODY = 200        # 抓回纯文本少于这个字数算抓取失败（反爬壳页）
 DETAIL_RELATED_BATCHES = 30  # 延伸阅读候选：最近 30 批 history
-DETAIL_TIER = {'official': 3, 'paper': 3, 'media': 2, 'social': 1}
+DETAIL_TIER = {'official': 3, 'paper': 3, 'policy': 3, 'media': 2, 'social': 1}
 
 HISTORY_DIR = 'history'
 # 2026-12-10：历史不再按天删。用户要求「保留所有推送」——App 的消息页直接往下滑
@@ -272,8 +272,9 @@ DEFAULT_QUOTAS = {
     'arxiv_relevance_discount': 0.7,   # rank 里的相关性乘数（只对 arXiv）
     'hard_source_max': {'GitHub Trending': 4, 'Product Hunt': 3},  # 第二轮也生效的单源硬上限
     # 这些源的每条新候选（15 天状态去重之后）都必须进本批，不占 max_items 名额；
-    # 同事件合并与跨批 simhash 也不拿它们当被丢的那条。GitHub 热榜每天整页要收齐。
-    'always_include': ('GitHub Trending',),
+    # 同事件合并与跨批 simhash 也不拿它们当被丢的那条。GitHub 热榜每天整页要收齐；
+    # 中国高层会议每场都单独收（同一页面 URL 只靠 #m=<id> 区分，见 filter_seen_urls）。
+    'always_include': ('GitHub Trending', '中国高层会议'),
     'dedup_ratio_social': 0.65,       # 严档比例阈值
     'dedup_ratio_other': 0.32,        # 宽档比例阈值
 }
@@ -311,6 +312,8 @@ DEFAULT_INTERESTS = {
     'max_items': 12,
     'ai_window_hours': 30,
     'arxiv_days': 7,
+    # 中国高层会议页面是全量台账（2012 至今），只取最近 N 天的会议。
+    'gov_meetings_window_days': 14,
     # R3：排序权重、负向词与扣分。interests.json 覆盖；坏值逐项回退这里的默认。
     'rank_weights': dict(DEFAULT_RANK_WEIGHTS),
     'negative_keywords': [],
@@ -322,6 +325,7 @@ DEFAULT_INTERESTS = {
         'paper': 1.2,
         'media': 1.0,
         'social': 0.8,
+        'policy': 1.8,
     },
     'source_kinds': {},
     'source_kind_prefixes': {},
@@ -338,7 +342,7 @@ def now() -> datetime:
 # 没有这个文件时行为和原来完全一样。
 SOURCE_OVERRIDE_FILE = 'sources.json'
 BUILTIN_INGESTORS = ('AI HOT', 'GitHub Trending', 'Product Hunt', 'Hacker News',
-                     '知乎日报', 'arXiv', '市场报告')
+                     '知乎日报', 'arXiv', '市场报告', '中国高层会议')
 
 
 def load_source_overrides() -> dict:
@@ -907,12 +911,12 @@ def source_weight(source: str, cfg: dict) -> float:
     return _as_float(weights.get(kind), default)
 
 
-SECTION_BY_KIND = {'official': '官方', 'paper': '论文', 'media': '媒体',
+SECTION_BY_KIND = {'official': '官方', 'policy': '官方', 'paper': '论文', 'media': '媒体',
                    'social': '社交', 'market': '市场', 'trending': '媒体',
                    'producthunt': '媒体'}
-WHY_BY_KIND = {'official': '一手官方', 'paper': '预印本论文', 'media': '媒体报道',
-               'social': '社交源', 'market': '自家日报', 'trending': 'GitHub 今日热榜',
-               'producthunt': 'Product Hunt 热榜'}
+WHY_BY_KIND = {'official': '一手官方', 'policy': '高层会议通稿', 'paper': '预印本论文',
+               'media': '媒体报道', 'social': '社交源', 'market': '自家日报',
+               'trending': 'GitHub 今日热榜', 'producthunt': 'Product Hunt 热榜'}
 
 
 def section_for(item: dict, cfg: dict) -> str:
@@ -1479,6 +1483,124 @@ def from_zhihu_daily(cfg: dict) -> list[dict]:
             out.append(item)
     print(f'[info] 知乎日报 解析 {len(out)} 条', file=sys.stderr)
     return out
+
+
+# ── 来源 2e：中国高层会议体系（John 的单文件页，2026-12-30 加入）──────────────
+# 页面没有 RSS/接口，数据全在 /raw 的内联 JS 里（`const MEETINGS = [...]`，标准的
+# JSON 数组）。它是 2012–2026 的全量台账（现在 149 场），所以只取最近
+# gov_meetings_window_days 天的会议——不截窗口的话，作为 always_include 的源第一轮
+# 会把十五年 100+ 场会一次全收。每场会议一条消息，链接带 #m=<id>：页面 readHash
+# 认这个片段，打开就弹到该场会议的档案。
+CHINA_GOV_MEETINGS_URL = 'https://johnjohnjohnjohn.com/tools/china-gov-meetings/raw'
+CHINA_GOV_MEETINGS_SOURCE = '中国高层会议'
+CHINA_GOV_MEETINGS_PREFIX = 'govmeet'
+CHINA_GOV_MEETINGS_WINDOW_DAYS = 14
+
+
+def _inline_js_const(page: str, name: str, opener: str):
+    """页面内联 JS 里 `const NAME = <JSON>` 的字面量；找不到或不是合法 JSON 返回 None。
+
+    只认标准 JSON（页面里的 MEETINGS/CHAINS 本来就是 JSON），不要对 JS 做 eval。
+    """
+    found = re.search(rf'const\s+{re.escape(name)}\s*=\s*', page)
+    if not found:
+        return None
+    start = page.find(opener, found.end())
+    if start < 0:
+        return None
+    try:
+        value, _ = json.JSONDecoder().raw_decode(page[start:])
+    except json.JSONDecodeError:
+        return None
+    return value
+
+
+def _meeting_base_title(title: str) -> str:
+    """会议名去掉括号说明：同页重复收录时用的自然键片段（不用于展示）。"""
+    return re.sub(r'（[^（）]*）|\([^()]*\)', '', title).strip()
+
+
+def _parse_china_gov_meetings(page: str, cfg: dict,
+                              now_dt: datetime | None = None) -> list[dict]:
+    """把页面内联的 MEETINGS 变成候选：只取时间窗内的会议，每场一条。
+
+    缺 id/title/日期或日期解析不了的跳过；页面结构变了就少推，不报错。
+    摘要 = 该场会议的「变化/首提」（shift，前缀“变化：”）+ 通稿口径的「说了什么」
+    （said），整段不超过 SUMMARY_LIMIT 时才这样拼；超了就退回 said。时间窗挡住页面里
+    2012–2025 的旧会议。
+    """
+    meetings = _inline_js_const(page, 'MEETINGS', '[')
+    if not isinstance(meetings, list):
+        print('[warn] 中国高层会议 页面里没有可解析的 MEETINGS', file=sys.stderr)
+        return []
+    configured = _as_int(cfg.get('gov_meetings_window_days'),
+                         CHINA_GOV_MEETINGS_WINDOW_DAYS, 1)
+    # 状态只记 STATE_KEEP_DAYS 天：窗口必须严格短于它，否则同一场会议在状态过期后
+    # 还会落回窗口里被再推一次。配置写大也不生效。
+    window = min(max(1, configured), STATE_KEEP_DAYS - 1)
+    if configured > window:
+        print(f'[warn] 中国高层会议 gov_meetings_window_days={configured} '
+              f'超过 STATE_KEEP_DAYS-1={window}，按 {window} 天算'
+              '（更长的窗口会在去重状态过期后重复推送同一场会议）', file=sys.stderr)
+    earliest = (now_dt or now()).date() - timedelta(days=window)
+    seen_ids: set[str] = set()
+    seen_keys: set[tuple[str, str, str]] = set()
+    out: list[dict] = []
+    for meeting in meetings:
+        if not isinstance(meeting, dict):
+            continue
+        mid = str(meeting.get('id') or '').strip()
+        title = str(meeting.get('title') or '').strip()
+        day = str(meeting.get('endDate') or meeting.get('date') or '').strip()[:10]
+        if not mid or not title or not day:
+            continue
+        try:
+            met_day = datetime.strptime(day, '%Y-%m-%d').date()
+        except ValueError:
+            continue
+        if met_day < earliest:
+            continue
+        natural_key = (day, str(meeting.get('mech') or ''), _meeting_base_title(title))
+        if mid in seen_ids or natural_key in seen_keys:
+            continue
+        seen_ids.add(mid)
+        seen_keys.add(natural_key)
+        said = ' '.join(str(meeting.get('said') or '').split())
+        shift = ' '.join(str(meeting.get('shift') or '').split())
+        if shift and not shift.endswith(('。', '！', '？', '.', '!', '?')):
+            shift += '。'
+        text = said or shift
+        if shift and said and shift[:-1] not in said:
+            # 这场会议的“变化/首提”最值得先看到：整段（变化 + said）不超过摘要
+            # 上限时放最前面（放后面会被 clip_summary 截掉）；超过就退回 said，
+            # 不要为了塞进 shift 让 clip_summary 把 said 的长句砍掉大半。
+            combined = f'变化：{shift}{said}'
+            if len(combined) <= SUMMARY_LIMIT:
+                text = combined
+        if not text:
+            continue
+        value, tags = score(f'{title} {text}', cfg, title=title)
+        out.append({
+            'id': f'{CHINA_GOV_MEETINGS_PREFIX}:{mid}',
+            'title': title,
+            'summary': clip_summary(text),
+            'source': CHINA_GOV_MEETINGS_SOURCE,
+            'url': f'{CHINA_GOV_MEETINGS_URL}#m={mid}',
+            'publishedAt': f'{met_day.isoformat()}T00:00:00+08:00',
+            'tags': tags,
+            'score': value,
+            '_text': f'{title} {text}',
+        })
+    print(f'[info] 中国高层会议 解析 {len(out)} 条（窗口 {window} 天）', file=sys.stderr)
+    return out
+
+
+def from_china_gov_meetings(cfg: dict) -> list[dict]:
+    raw = fetch(CHINA_GOV_MEETINGS_URL, timeout=25)
+    if not raw:
+        print('[warn] 中国高层会议 页面抓取失败', file=sys.stderr)
+        return []
+    return _parse_china_gov_meetings(raw.decode('utf-8', 'replace'), cfg)
 
 
 # ── 来源 3：既有日报管线（只指过去，不重算行情）──────────────────────────────
@@ -2970,7 +3092,8 @@ def evaluate_history(limit: int = 6, cfg: dict | None = None) -> int:
 INGESTORS = (('AI HOT', from_aihot), ('GitHub Trending', from_github_trending),
               ('Product Hunt', from_producthunt), ('Hacker News', from_hackernews),
               ('订阅源', from_config_feeds), ('知乎日报', from_zhihu_daily),
-              ('arXiv', from_arxiv), ('市场报告', from_market))
+              ('arXiv', from_arxiv), ('市场报告', from_market),
+              ('中国高层会议', from_china_gov_meetings))
 
 
 def collect_items(cfg: dict, ingestors=None) -> tuple[list[dict], list[dict]]:

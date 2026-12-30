@@ -61,8 +61,8 @@ class TrendingConfigTest(unittest.TestCase):
     def test_github_trending_is_always_included(self) -> None:
         self.assertIn('GitHub Trending', digest.quotas(CFG)['always_include'])
         self.assertIn('GitHub Trending', digest.quotas({})['always_include'])
-        self.assertEqual(digest.always_include_sources(CFG), {'GitHub Trending'})
-        self.assertEqual(digest.always_include_sources({}), {'GitHub Trending'})
+        self.assertEqual(digest.always_include_sources(CFG), {'GitHub Trending', '中国高层会议'})
+        self.assertEqual(digest.always_include_sources({}), {'GitHub Trending', '中国高层会议'})
 
     def test_disabling_github_also_removes_it_from_always_include(self) -> None:
         out = digest.apply_source_overrides(digest.load_config(), {'disabled': ['GitHub Trending']})

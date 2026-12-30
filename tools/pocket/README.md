@@ -44,6 +44,39 @@ App 连的是**你自己的 DSH 主机**（`dsh.frankfurtlin.top`，DSH 本体�
 - 混合语言的小 simhash 修复：像 `（今日 +N stars）` 这类少量中文后缀不再盖掉英文正文的
   token（只有中文 2-gram 很少时才改用英文词；真实中文正文仍只按中文 2-gram）。
 
+## 中国高层会议来源（2026-12-30）
+
+- 内置源「中国高层会议」抓取 `https://johnjohnjohnjohn.com/tools/china-gov-meetings/raw`
+  的内联数据（`const MEETINGS = [...]`，标准 JSON 数组）；这是该页外部唯一可用的
+  数据形态，不重算、不改写原文，只做字段映射。
+- 只取最近 `interests.json` 的 `gov_meetings_window_days`（默认 14）天的会议：页面是
+  2012–2026 的全量台账（当前 149 场），不截窗口的话首次运行会把一百多场旧会一次推出来。
+  窗口按 `endDate`（没有则 `date`）判断；页面若在 14 天后才补录一场旧会议，该场不会补推。
+  **窗口上限被代码卡在 `STATE_KEEP_DAYS - 1`（当前 14 天）**：`state.json` 只记 15 天，
+  窗口再长就会在状态过期后把同一场会议重推一次；配置写大也只按 14 天算并 warn 一行。
+- 一场会议一条消息：`title` 是会议名，`summary` 在合计不超过 `SUMMARY_LIMIT`（280 字）
+  时以该场的「变化/首提」（`shift`，前缀“变化：”）开头，再接官方通稿口径的「说了什么」
+  （`said`）；合计超了就直接用 `said`——不为了塞进变化把长句截掉大半；`url` 带
+  `#m=<会议 id>`，打开页面直接弹到该场会议的档案（页面 `readHash` 认这个片段），App
+  「在浏览器打开」也走这个链接。
+- 权重：`source_kinds["中国高层会议"] = "policy"`，`source_weights.policy = 1.8`
+  （全站最高，GitHub Trending 1.6 次之）；同时在 `quotas.always_include` 里，窗口内
+  每个候选都进本批并固定 `tier=P1`，不占 `max_items` 名额。不能把它从
+  `always_include` 拿掉：同一页面的 URL 只差 `#` 片段，`canonical_url()` 会去掉片段，
+  普通 URL/同事件去重会把多场会议并成一条。
+- 不重复推送：每场会议的候选 `id` 用页面自带的会议 id（`m20261224_mof` 这类，也就是
+  页面深链的键；已核对过的两次快照 142→149 场只新增、没有改名），发布后写进
+  `state.json`，15 天内 `pick_fresh` 直接跳过；窗口 ≤ 14 天保证它在窗口里时一定还没过
+  状态期。同一页面里重复的记录（同 id，或同日 + 同机制 + 去括号后的同名）只留第一条。
+  `always_include` 只豁免 URL/同事件合并这些跨源去重，**不豁免** state 的 id 去重
+  （`pick_fresh` 对所有源生效）。
+- 失败退化：页面抓取失败或页面里没有可解析的 `MEETINGS` 只 warn 并返回 0 条，不影响
+  其他源；在 App「设置 → 订阅源」关闭它时，`apply_source_overrides` 会同时把它从
+  `always_include` 里移除。日更由现有 cron 每小时 17 分触发，没有新增定时器。
+- 测试：`python3 tools/pocket/tests/test_digest_china_gov_meetings.py`（解析/窗口与
+  上限/深链/权重/全收/关闭源/页内重复/发布后不再入选/状态过期不复活）；
+  `test_digest_trending.py` 的 always_include 断言同步。
+
 ## 去重：同 URL 与同一新闻话题（2026-12-28）
 
 - URL 层：`canonical_url()` 去掉跟踪参数、片段、`www.`、默认端口和尾斜杠；每轮先把候选
@@ -116,6 +149,8 @@ App 连的是**你自己的 DSH 主机**（`dsh.frankfurtlin.top`，DSH 本体�
 
 - `daily_summary.py` 每天 08:15 / 18:15 从最近 24 小时选出 top 8，写 `pocket/<secret>/summary.json`。
 - App 消息页默认展示当天消息，最上面是可折叠的这份简报；简报和加载不会自动把其它消息标已读。
+- App 只在 `summary.json` 的生成日期（`at`，设备本地日期）是今天时展示每日简报；每天首场
+  08:15 前最新一版还是昨天时，消息页显示「今日简报还没生成」，不把昨天的条目放在顶部。
 - 简报条目除了标题/摘要，还带 `feedAt`、`tags`、`rank`、`aiSummary`、`aiDetail`、`related`，
   这样从简报点进去仍是完整阅读器。改字段或筛选时同步 `tools/pocket/tests/test_daily_summary.py`
   和 App 的 `DigestSummary` 解析。

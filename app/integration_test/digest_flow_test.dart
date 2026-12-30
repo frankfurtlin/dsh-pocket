@@ -10,8 +10,8 @@
 //
 // 不需要 DSH 登录：消息页自己从公开 feed/summary 读（这里把 [DigestApi.native] 关掉，
 // 走 Dart HTTP），所以没有账号也能跑。断言四件事：
-//   1. 首屏是每日简报（真实 summary 已能拉到）；
-//   2. 简报下面直接按日期铺全部消息；
+//   1. 首屏默认当天；当天简报已生成时置顶可折叠，未生成时提示今日简报尚未生成；
+//   2. 切到全部日期后能按日期铺全部消息；
 //   3. 一路往下滑，历史批次被接上、最后出现「已经是全部历史了」；
 //   4. 阅读器没有「译 / 原文」入口（1.4.0 的决定）。
 //
@@ -45,6 +45,22 @@ Future<void> pumpUntil(
   fail(reason ?? 'timed out waiting for $finder');
 }
 
+/// 等任一 finder 出现；真机上的网络与动画都是真实时间，所以每轮都让出一下。
+Future<void> pumpUntilAny(
+  WidgetTester tester,
+  List<Finder> finders, {
+  Duration timeout = const Duration(seconds: 60),
+  String? reason,
+}) async {
+  final deadline = DateTime.now().add(timeout);
+  while (DateTime.now().isBefore(deadline)) {
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    await tester.pump();
+    if (finders.any((finder) => finder.evaluate().isNotEmpty)) return;
+  }
+  fail(reason ?? 'timed out waiting for any of $finders');
+}
+
 Widget _app() => MaterialApp(
   debugShowCheckedModeBanner: false,
   theme: buildLightTheme(),
@@ -57,7 +73,7 @@ Widget _app() => MaterialApp(
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('消息页：首屏默认当天、简报可折，切全部日期后能滑到底', (tester) async {
+  testWidgets('消息页：首屏默认当天、顶部按日期显示简报，切全部日期后能滑到底', (tester) async {
     final zh = lookupL10n(AppLocale.zhCN);
     DigestApi.native = false; // 不依赖 Kotlin 侧的通道
     DigestApi.feedUrl = digestDefaultUrl; // 线上真实 feed
@@ -65,12 +81,22 @@ void main() {
 
     await tester.pumpWidget(_app());
 
-    // 1. 首屏：真实 summary 拉到每日简报。没有简报时页面会退回时间线，
-    //    那不是这条冒烟要测的默认体验，所以这里等到简报标题出现。
-    await pumpUntil(tester, find.byKey(const ValueKey('digest-brief-title')), timeout: const Duration(seconds: 90));
-    expect(find.byType(DigestTile), findsWidgets);
-    expect(find.byKey(const ValueKey('digest-brief-toggle')), findsOneWidget);
+    // 1. 首屏顶部：真实 summary 是今天生成的就显示可折叠的每日简报；首场 08:15
+    //    之前最新一版还是昨天的，就显示今日简报未生成，不能拿昨天的简报顶替。
+    final briefTitle = find.byKey(const ValueKey('digest-brief-title'));
+    final briefPending = find.byKey(const ValueKey('digest-brief-pending'));
+    await pumpUntilAny(
+      tester,
+      [briefTitle, briefPending],
+      timeout: const Duration(seconds: 90),
+      reason: '首屏顶部应显示今日简报或今日简报未生成提示',
+    );
     expect(find.text(zh.digestAllMessages), findsOneWidget);
+    if (briefTitle.evaluate().isNotEmpty) {
+      expect(find.byKey(const ValueKey('digest-brief-toggle')), findsOneWidget);
+    } else {
+      expect(find.byKey(const ValueKey('digest-brief-toggle')), findsNothing);
+    }
 
     // 2. 默认只查当天；点「全部日期」后简报收起，下面按日期铺全部消息。
     final allDates = find.byKey(const ValueKey('digest-date-clear'));
@@ -78,7 +104,11 @@ void main() {
       await tester.tap(allDates);
       await tester.pump(const Duration(milliseconds: 600));
     }
-    expect(find.byKey(const ValueKey('digest-brief-toggle')), findsOneWidget);
+    expect(
+      briefTitle.evaluate().isNotEmpty || briefPending.evaluate().isNotEmpty,
+      isTrue,
+      reason: '切到全部日期后顶部的今日简报或未生成提示仍在',
+    );
 
     // 一路往下滑：历史批次被接上，最后停在「已经是全部历史了」。
     //
@@ -119,6 +149,13 @@ void main() {
     DigestApi.forgetCached();
 
     await tester.pumpWidget(_app());
+    await pumpUntil(tester, find.text(zh.digestAllMessages), timeout: const Duration(seconds: 90));
+    // 当天可能还没有消息（例如凌晨）；阅读器测试不依赖今天，切到全部日期取一条。
+    final allDates = find.byKey(const ValueKey('digest-date-clear'));
+    if (allDates.evaluate().isNotEmpty) {
+      await tester.tap(allDates);
+      await tester.pump(const Duration(milliseconds: 600));
+    }
     await pumpUntil(tester, find.byType(DigestTile), timeout: const Duration(seconds: 90));
 
     await tester.tap(find.byType(DigestTile).first);

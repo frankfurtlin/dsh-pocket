@@ -52,14 +52,19 @@ navigation, so the conversation drawer no longer draws its bottom identity bar (
 Messages, Settings); the persistent sidebar on wide screens keeps it as its only level-1 navigation.
 
 On the Messages tab the daily brief folds itself once every brief item is read, and its search button
-sits at the far right of the date-picker row at the same height. Entering the tab jumps once to the
-first unread message in page order (breaking items and briefing cards in the expanded briefing first,
-then the timeline) when it is below the fold; an already-visible first unread is left alone, and when
-the loaded first page has no unread yet the page pulls further pages (up to 10) until it finds one.
-GitHub Trending has the highest source weight: every fresh trending repo outside the 15-day dedupe is
-included in the digest and marked important, while repos already pushed recently are skipped; Product
-Hunt's source weight is raised too. The same article or the same event rewritten or translated across
-outlets is only pushed once. Each reader has a **share** button in its top bar; on a linked message it
+sits at the far right of the date-picker row at the same height. Only a brief generated today is shown
+as today's brief; before the first daily run at 08:15, if the latest one is still yesterday's, the page
+says today's brief isn't ready instead of showing yesterday's items. Entering the tab jumps once to
+the first unread message in page order (breaking items and briefing cards in the expanded briefing
+first, then the timeline) when it is below the fold; an already-visible first unread is left alone, and
+when the loaded first page has no unread yet the page pulls further pages (up to 10) until it finds one.
+The China high-level meetings source has the highest weight (1.8): every meeting from the last two
+weeks is included and marked important, with a link straight to that meeting's dossier, and each
+meeting is pushed only once; GitHub
+Trending comes next: every fresh trending repo outside the 15-day dedupe is included and marked
+important, while repos already pushed recently are skipped; Product Hunt's source weight is raised
+too. The same article or the same event rewritten or translated across outlets is only pushed once.
+Each reader has a **share** button in its top bar; on a linked message it
 sits left of **new chat with summary** and **open in browser**. Share copies the first paragraph of the
 AI summary, a newline and the original link, then opens the Android system share sheet (QQ, WeChat and
 other installed apps appear there); the message rows themselves no longer have a share button.

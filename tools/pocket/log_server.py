@@ -202,7 +202,8 @@ class Handler(BaseHTTPRequestHandler):
                            'feeds': saved.get('feeds') or [], 'defaultFeeds': defaults,
                            'topics': topics,
                            'builtin': ['AI HOT', 'GitHub Trending', 'Product Hunt', 'Hacker News',
-                                       '知乎日报', 'arXiv', '市场报告']}, ensure_ascii=False).encode()
+                                       '知乎日报', 'arXiv', '市场报告', '中国高层会议']},
+                          ensure_ascii=False).encode()
         self.send_response(200)
         self.send_header('Content-Type', 'application/json')
         self.send_header('Content-Length', str(len(body)))

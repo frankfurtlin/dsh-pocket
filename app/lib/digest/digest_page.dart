@@ -98,6 +98,17 @@ class _DigestPageState extends State<DigestPage> {
   /// what gets sent explicitly, so it is exactly the page's selected day.
   String get _todayQuery => _dateKey(_today);
 
+  bool _summaryIsForToday(DigestSummary summary) {
+    final at = summary.localTime;
+    return at != null && at.year == _today.year && at.month == _today.month && at.day == _today.day;
+  }
+
+  /// 只有今天生成的简报才是今日简报；凌晨首场生成前，最新一期仍是昨天的。
+  bool get _briefIsToday {
+    final summary = _summary;
+    return summary != null && _summaryIsForToday(summary);
+  }
+
   bool get _onlyTodayOrAll => _dateFilter == null || _dateFilter == _today;
 
   @override
@@ -114,7 +125,7 @@ class _DigestPageState extends State<DigestPage> {
     final summary = DigestApi.cachedSummary;
     if (summary != null && !summary.isEmpty) {
       _summary = summary;
-      unawaited(DigestApi.markSummarySeen(summary.id));
+      if (_summaryIsForToday(summary)) unawaited(DigestApi.markSummarySeen(summary.id));
     }
     final cached = DigestApi.cachedTimelineFor(_dateQuery);
     if (cached != null) {
@@ -257,7 +268,7 @@ class _DigestPageState extends State<DigestPage> {
         _autoCollapseReadBrief();
       });
       // 用户已经看到这一版简报；后台之后不必再为它补一条通知。
-      unawaited(DigestApi.markSummarySeen(summary.id));
+      if (_summaryIsForToday(summary)) unawaited(DigestApi.markSummarySeen(summary.id));
     } catch (_) {
       // 摘要不可用时保留手里那份；完全没有就走时间线/旧摘要兜底。
     }
@@ -524,7 +535,7 @@ class _DigestPageState extends State<DigestPage> {
   /// 刷新强行收回，直到简报里又出现未读 / 取消已读，或换了一版。
   void _autoCollapseReadBrief() {
     final summary = _summary;
-    if (summary == null || !_briefAllRead()) {
+    if (summary == null || !_briefIsToday || !_briefAllRead()) {
       _briefAllReadId = null;
       return;
     }
@@ -535,7 +546,7 @@ class _DigestPageState extends State<DigestPage> {
 
   List<DigestItem> get _breaking {
     final summary = _summary;
-    if (summary == null) return const [];
+    if (summary == null || !_briefIsToday) return const [];
     // 看历史日期时，今天的突发不属于这一天；也不该抢在消息前面。
     if (!_onlyTodayOrAll) return const [];
     final summaryIds = _summaryIds;
@@ -557,7 +568,7 @@ class _DigestPageState extends State<DigestPage> {
 
   bool get _hasUnreadToday {
     final summary = _summary;
-    if (summary == null) return false;
+    if (summary == null || !_briefIsToday) return false;
     if (summary.items.any((item) => !_isRead(item))) return true;
     return _breaking.isNotEmpty;
   }
@@ -735,20 +746,24 @@ class _DigestPageState extends State<DigestPage> {
     final summary = _summary;
     final rows = <_FeedRow>[const _DateFilterRow()];
     if (summary != null) {
-      rows.add(_BriefHeaderRow(expanded: _briefExpanded));
-      if (_briefExpanded) {
-        final breaking = _breaking;
-        if (breaking.isNotEmpty) {
-          rows.add(const _SectionRow(_Section.breaking));
-          for (final item in breaking) {
-            rows.add(_ItemRow(item, 'P0', read: false));
+      if (_briefIsToday) {
+        rows.add(_BriefHeaderRow(expanded: _briefExpanded));
+        if (_briefExpanded) {
+          final breaking = _breaking;
+          if (breaking.isNotEmpty) {
+            rows.add(const _SectionRow(_Section.breaking));
+            for (final item in breaking) {
+              rows.add(_ItemRow(item, 'P0', read: false));
+            }
           }
+          final tags = _tagsFor(summary.items);
+          for (final item in summary.items) {
+            rows.add(_ItemRow(item, tags[item.id], read: _isRead(item)));
+          }
+          if (_hasUnreadToday) rows.add(const _ActionRow(_BriefAction.done));
         }
-        final tags = _tagsFor(summary.items);
-        for (final item in summary.items) {
-          rows.add(_ItemRow(item, tags[item.id], read: _isRead(item)));
-        }
-        if (_hasUnreadToday) rows.add(const _ActionRow(_BriefAction.done));
+      } else {
+        rows.add(const _BriefPendingRow());
       }
     }
     rows.add(const _SectionRow(_Section.allMessages));
@@ -797,6 +812,7 @@ class _DigestPageState extends State<DigestPage> {
                 final row = rows[index];
                 if (row is _DateFilterRow) return _dateBar(context);
                 if (row is _BriefHeaderRow) return _briefHeader(context, row.expanded);
+                if (row is _BriefPendingRow) return _briefPending(context);
                 if (row is _SectionRow) return _sectionHeader(context, row.section);
                 if (row is _ActionRow) return _actionRow(context, row.action);
                 if (row is _StatusRow) return _statusRow(context, row.status);
@@ -957,6 +973,27 @@ class _DigestPageState extends State<DigestPage> {
     );
   }
 
+  /// 今天首场简报还没生成：不把昨天那一版当作今天的简报展示。
+  Widget _briefPending(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: 2, bottom: 2),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(l10n.digestBriefTitle, style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600)),
+          const SizedBox(height: 4),
+          Text(
+            l10n.digestBriefPending,
+            key: const ValueKey('digest-brief-pending'),
+            style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+          ),
+        ],
+      ),
+    );
+  }
+
   static String _hhmm(DateTime at) => '${at.hour.toString().padLeft(2, '0')}:${at.minute.toString().padLeft(2, '0')}';
 
   Widget _sectionHeader(BuildContext context, _Section section) {
@@ -1065,6 +1102,10 @@ class _BriefHeaderRow extends _FeedRow {
   const _BriefHeaderRow({required this.expanded});
 
   final bool expanded;
+}
+
+class _BriefPendingRow extends _FeedRow {
+  const _BriefPendingRow();
 }
 
 class _SectionRow extends _FeedRow {

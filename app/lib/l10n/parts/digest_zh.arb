@@ -74,6 +74,7 @@
   "digestSearchFailed": "搜索失败",
   "digestBriefTitle": "每日简报",
   "digestBriefItems": "{count} 条精选",
+  "digestBriefPending": "今日简报还没生成 · 每天 08:15 / 18:15 更新",
   "@digestBriefItems": {
     "placeholders": {
       "count": {

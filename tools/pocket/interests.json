@@ -5,6 +5,8 @@
   "ai_window_hours": 30,
   "_note_arxiv_days": "arXiv 截断天数。2026-11-30 从 3 改到 7：API 的 submittedDate 走美东且周末不更新，3 天在周一必然为空；近 N 天为 0 时代码还会兜底放宽到 14 天取最多 2 条。",
   "arxiv_days": 7,
+  "_note_gov_meetings_window": "中国高层会议来源只取最近 N 天的会议（默认 14）。那个页面是 2012–2026 的全量台账（149 场），不截窗口的话首轮会把一百多场旧会议一起推出来；写坏了/写小了的非正数按 1 天算。上限被代码卡在 STATE_KEEP_DAYS-1=14 天：state 只记 15 天，窗口再长会在状态过期后把同一场会议重推一次，写大也只按 14 天算并 warn。",
+  "gov_meetings_window_days": 14,
   "_note_summary": "AI 中文摘要（2026-12-02 第七批：summary-v3）：提示词、JSON 解析与字数预算都在 digest.py，模型调用直连本机 llm-gateway（127.0.0.1:4010，一次调用同时产出 aiSummary 与 aiDetail），App 端按 items[].aiSummary / items[].aiDetail 渲染，字段缺失时回退。enabled=false 整块关掉（不调用模型、不花钱）；prompt_version 进缓存键，改它等于让旧缓存全部失效；max_items 只给最终入选的前 N 条生成（0 = 不限）；model 会写进 aiSummary.model，必须是 llm-gateway 提供的模型（当前 deepseek-v4.1-flash）。",
   "summary": {
     "enabled": true,
@@ -46,17 +48,18 @@
     "广告"
   ],
   "source_weights": {
-    "_note": "按源质量给的分档倍数；没列到的走 default。GitHub Trending 1.6 高于官方源，Product Hunt 1.4 与官方源同档（原都按 media 1.0）。调质量只改这里的倍数，不用动代码。",
+    "_note": "按源质量给的分档倍数；没列到的走 default。中国高层会议 policy 档 1.8 最高，GitHub Trending 1.6 次之，Product Hunt 1.4 与官方源同档（原都按 media 1.0）。调质量只改这里的倍数，不用动代码。",
     "default": 1.0,
     "official": 1.4,
     "paper": 1.2,
     "media": 1.0,
     "social": 0.8,
     "trending": 1.6,
-    "producthunt": 1.4
+    "producthunt": 1.4,
+    "policy": 1.8
   },
   "source_kinds": {
-    "_note": "具体 source 值 → 分档名（official / paper / media / social / trending / producthunt）。精确匹配优先；未列到的再看 source_kind_prefixes，最后走 source_weights.default。新源在这里加一行即可，source 值必须和抓取结果里的原文一致。",
+    "_note": "具体 source 值 → 分档名（official / policy / paper / media / social / trending / producthunt）。精确匹配优先；未列到的再看 source_kind_prefixes，最后走 source_weights.default。新源在这里加一行即可，source 值必须和抓取结果里的原文一致。",
     "OpenAI：官网动态（RSS · 排除企业/客户案例）": "official",
     "Anthropic：Research（发表成果 · 网页）": "official",
     "Claude：Blog（网页）": "official",
@@ -117,7 +120,8 @@
     "阮一峰": "media",
     "Krebs on Security": "media",
     "腾讯玄武实验室": "media",
-    "Anthropic News": "media"
+    "Anthropic News": "media",
+    "中国高层会议": "policy"
   },
   "source_kind_prefixes": {
     "_note": "按前缀兜底：新出现的 X 账号 / 公众号自动归到 social，不必逐个列；单源上限也按这些前缀归组（X： 整个频道算一个源）。",
@@ -144,9 +148,10 @@
       "GitHub Trending": 4,
       "Product Hunt": 3
     },
-    "_note_always_include": "每轮都必须收的源（15 天状态去重后）：不占 max_items 名额，不参与同事件合并/跨批 simhash 剔除。GitHub 热榜每天整页的项目都要出现；前几天推过的 id 仍按 state 15 天规则跳过。",
+    "_note_always_include": "每轮都必须收的源（15 天状态去重后）：不占 max_items 名额，不参与同事件合并/跨批 simhash 剔除。GitHub 热榜每天整页的项目都要出现；中国高层会议窗口内的每场会议都要出现（同一页面 URL 只差 #m=<id>，不靠 URL 去重）；前几天推过的 id 仍按 state 15 天规则跳过。",
     "always_include": [
-      "GitHub Trending"
+      "GitHub Trending",
+      "中国高层会议"
     ]
   },
   "topics": [

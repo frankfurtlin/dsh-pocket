@@ -76,13 +76,13 @@ String _summaryJson(List<Map<String, Object?>> items) =>
 String _timeline(List<Map<String, Object?>> items, {String? next, bool more = false}) =>
     jsonEncode({'ok': true, 'items': items, 'nextCursor': next, 'hasMore': more});
 
-Widget _app() => MaterialApp(
+Widget _app({DateTime? now}) => MaterialApp(
   debugShowCheckedModeBanner: false,
   theme: buildLightTheme(),
   locale: AppLocale.zhCN,
   supportedLocales: AppLocale.supported,
   localizationsDelegates: appLocalizationsDelegates,
-  home: const DigestPage(),
+  home: DigestPage(now: now),
 );
 
 void main() {
@@ -187,6 +187,39 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('简报第一条'), findsNWidgets(2));
     expect(find.byKey(const ValueKey('digest-brief-done')), findsOneWidget);
+  });
+
+  testWidgets('the daily brief is hidden when it was generated on an earlier day', (tester) async {
+    final now = DateTime(2026, 12, 31, 0, 6);
+    final yesterdayAt = DateTime(2026, 12, 30, 18, 15).toUtc().toIso8601String();
+    final stale = [_item('s0', '昨天的每日简报', feedAt: DateTime(2026, 12, 30, 17).toUtc().toIso8601String())];
+    final dates = <String?>[];
+    DigestApi.jsonFetcher = (url) async {
+      if (url.endsWith('/summary.json')) {
+        return jsonEncode({'schema': 1, 'id': '20261230-18', 'at': yesterdayAt, 'items': stale});
+      }
+      if (url.contains('/timeline')) {
+        dates.add(Uri.parse(url).queryParameters['date']);
+        return _timeline(const []);
+      }
+      if (url == _feedUrl) return jsonEncode({'generatedAt': now.toUtc().toIso8601String(), 'items': const []});
+      throw StateError('unexpected $url');
+    };
+
+    tester.view.physicalSize = const Size(1080, 6000);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(_app(now: now));
+    await tester.pumpAndSettle();
+
+    expect(dates, ['2026-12-31'], reason: '仍按今天查询时间线');
+    expect(find.byKey(const ValueKey('digest-brief-toggle')), findsNothing, reason: '昨天的简报不能当成今天的简报');
+    expect(find.text('昨天的每日简报'), findsNothing);
+    expect(find.byKey(const ValueKey('digest-brief-pending')), findsOneWidget);
+    expect(find.text(zh.digestBriefPending), findsOneWidget);
+    expect(find.byKey(const ValueKey('digest-brief-done')), findsNothing);
+    expect(find.text(zh.digestAllMessages), findsOneWidget);
+    expect(find.text(zh.digestDateEmptyTitle), findsOneWidget);
   });
 
   testWidgets('tapping a date queries it and closes the picker with no confirm', (tester) async {
@@ -315,6 +348,44 @@ void main() {
 
     // 后台不再为这一版补「每日简报」通知；页面进入时已经告知原生侧。
     expect(marked, contains(_summaryId));
+  });
+
+  testWidgets('an older brief is not marked as seen', (tester) async {
+    final now = DateTime(2026, 12, 31, 0, 6);
+    const channel = MethodChannel('top.frankfurtlin.dshpocket/digest');
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final marked = <String?>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      switch (call.method) {
+        case 'load':
+          return {'url': _feedUrl, 'enabled': true, 'json': ''};
+        case 'markSummarySeen':
+          marked.add(call.arguments as String?);
+          return null;
+      }
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    DigestApi.native = true;
+    final staleAt = DateTime(2026, 12, 30, 18, 15).toUtc().toIso8601String();
+    final stale = [_item('s0', '昨天的每日简报', feedAt: DateTime(2026, 12, 30, 17).toUtc().toIso8601String())];
+    DigestApi.jsonFetcher = (url) async {
+      if (url.endsWith('/summary.json')) {
+        return jsonEncode({'schema': 1, 'id': '20261230-18', 'at': staleAt, 'items': stale});
+      }
+      if (url.contains('/timeline')) return _timeline(const []);
+      if (url == _feedUrl) return jsonEncode({'generatedAt': now.toUtc().toIso8601String(), 'items': const []});
+      throw StateError('unexpected $url');
+    };
+
+    tester.view.physicalSize = const Size(1080, 6000);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(_app(now: now));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('digest-brief-pending')), findsOneWidget);
+    expect(marked, isNot(contains('20261230-18')));
   });
 
   testWidgets('Done for today clears the brief and the P0 after it, but not unread history', (tester) async {

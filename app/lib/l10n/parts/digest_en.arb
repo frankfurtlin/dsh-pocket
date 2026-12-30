@@ -53,6 +53,7 @@
   "digestSearchFailed": "Search failed",
   "digestBriefTitle": "Daily brief",
   "digestBriefItems": "{count, plural, =1{1 pick} other{{count} picks}}",
+  "digestBriefPending": "Today's brief isn't ready yet · Updates daily at 08:15 and 18:15",
   "digestBriefNewBreaking": "New breaking",
   "digestBriefExpand": "Show daily brief",
   "digestBriefCollapse": "Hide daily brief",
