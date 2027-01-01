@@ -5305,7 +5305,23 @@ class L10nEn extends L10n {
 
   @override
   String get systemImeMemory =>
-      'Memory only; cleared on restart. A new capture replaces old evidence. Included only in manual AI diagnostics or ZIP exports. Clearing does not retract snapshots or files already exported.';
+      'Memory only; cleared on restart. A new capture replaces old evidence. Included only in manual “One-tap diagnosis” or ZIP exports. Clearing does not retract snapshots or files already exported.';
+
+  @override
+  String get diagnosticsOneTap => 'One-tap diagnosis';
+
+  @override
+  String get diagnosticsOneTapSubtitle => 'Open a new chat with the diagnostics filled in (not sent)';
+
+  @override
+  String get diagnosticsOneTapWorking => 'Collecting diagnostics…';
+
+  @override
+  String get diagnosticsOneTapFailed => 'Couldn’t collect the diagnostics';
+
+  @override
+  String get diagnosticsOneTapPrompt =>
+      'Analyze this DSH Pocket diagnostics data for slowness, duplicate work, memory, battery, or errors, and suggest concrete fixes.';
 
   @override
   String get digestTitle => 'Interests';
@@ -9952,7 +9968,7 @@ class L10nEn extends L10n {
 
   @override
   String get perfHint =>
-      'How long each step of this launch took — names and milliseconds only. Copy it and send it to the agent.';
+      'Timings and resource samples from this launch (CPU, memory, image cache, battery, network and sample intervals) — names, numbers and small counts only. Copy it and send it to the agent.';
 
   @override
   String get performanceTitle => 'Performance';
@@ -14891,7 +14907,7 @@ class L10nEn extends L10n {
       'permissions,grant,overlay,display over other apps,accessibility,background pop-ups,microphone,file access,notification permission,restricted settings';
 
   @override
-  String get searchKwDiagnostics => 'logs,troubleshoot,report,bug,errors';
+  String get searchKwDiagnostics => 'logs,troubleshoot,report,bug,errors,one-tap diagnosis,AI analysis';
 
   @override
   String get searchKwModels => 'model providers,providers,provider,switch model,OpenRouter,ChatGPT,Claude';

@@ -24,5 +24,10 @@
   "systemImePermissions": "Phone-control permissions (optional)",
   "systemImePermissionsHint": "Configure a privileged channel only if you wish; it is not required for diagnostics. Existing phone permissions are not consent for this capture.",
   "systemImeClear": "Clear evidence and cancel capture",
-  "systemImeMemory": "Memory only; cleared on restart. A new capture replaces old evidence. Included only in manual AI diagnostics or ZIP exports. Clearing does not retract snapshots or files already exported."
+  "systemImeMemory": "Memory only; cleared on restart. A new capture replaces old evidence. Included only in manual “One-tap diagnosis” or ZIP exports. Clearing does not retract snapshots or files already exported.",
+  "diagnosticsOneTap": "One-tap diagnosis",
+  "diagnosticsOneTapSubtitle": "Open a new chat with the diagnostics filled in (not sent)",
+  "diagnosticsOneTapWorking": "Collecting diagnostics…",
+  "diagnosticsOneTapFailed": "Couldn’t collect the diagnostics",
+  "diagnosticsOneTapPrompt": "Analyze this DSH Pocket diagnostics data for slowness, duplicate work, memory, battery, or errors, and suggest concrete fixes."
 }

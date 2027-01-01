@@ -57,7 +57,7 @@ Future<String> startConversation(WidgetRef ref, ConversationPlan plan) async {
     id = await ref.read(sessionsProvider.notifier).create();
   } else {
     id = (await conn.client.createSession(workspaceId: plan.workspaceId)).sessionId;
-    unawaited(ref.read(sessionsProvider.notifier).refresh());
+    unawaited(ref.read(sessionsProvider.notifier).refresh(trigger: 'schedule'));
   }
   if (plan.model case final model?) {
     await conn.client.setModel(

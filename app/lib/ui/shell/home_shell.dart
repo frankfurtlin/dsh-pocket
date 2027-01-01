@@ -114,10 +114,10 @@ class _HomeShellState extends ConsumerState<HomeShell> with TickerProviderStateM
     _drawer.addListener(() {
       final open = _drawer.value > 0;
       if (open != _open) {
-        // Every pull of the phone drawer asks the Host for a fresh list; the
-        // controller's background throttle is for passive events, not for a
-        // user opening the drawer to look for a conversation added elsewhere.
-        if (open) unawaited(ref.read(sessionsProvider.notifier).reload());
+        // A phone drawer open asks for a freshness check, not a forced full
+        // read: the mux events already update rows in place, and every open
+        // inside the 20 s throttle must not resend all sessions.
+        if (open) unawaited(ref.read(sessionsProvider.notifier).refresh(trigger: 'drawer'));
         setState(() => _open = open);
       }
     });

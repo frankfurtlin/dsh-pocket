@@ -86,4 +86,41 @@ void main() {
     // for pending timers.
     await tester.pump(const Duration(milliseconds: 500));
   });
+
+  testWidgets('opening a conversation records a resource baseline before the snapshot', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final dir = Directory.systemTemp.createTempSync('dsh-chat-open-baseline-');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final client = _FakeClient();
+    addTearDown(client.closeStreams);
+    final probe = ResourceProbe(
+      read: () async => {'cpuMs': 100, 'pssKb': 50 * 1024},
+    );
+    addTearDown(probe.dispose);
+    final container = ProviderContainer(
+      overrides: [
+        activeHostProvider.overrideWith(_Host.new),
+        activeConnectionProvider.overrideWithValue(
+          AsyncData<HostConnection?>(HostConnection(client: client, kind: HostKind.web, hostId: 'h')),
+        ),
+        transcriptCacheProvider.overrideWithValue(TranscriptCache(directory: () async => dir)),
+        resourceProbeProvider.overrideWithValue(probe),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    final sub = container.listen(chatProvider('a'), (_, _) {});
+    addTearDown(sub.close);
+    await tester.pump(const Duration(milliseconds: 50));
+
+    expect(client.watches['a'], 1);
+    expect(
+      probe.samples.map((sample) => sample.label),
+      contains('open-start'),
+      reason: '打开会话前先取一次基线，才能把打开后的内存涨幅归到这一段',
+    );
+    // Let the local-cache read's timeout settle before the test binding checks
+    // for pending timers.
+    await tester.pump(const Duration(milliseconds: 500));
+  });
 }

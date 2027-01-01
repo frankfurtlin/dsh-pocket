@@ -16,7 +16,7 @@ import 'agent_widgets.dart';
 /// The lineage under [sessionId] as a sheet; a row opens that conversation.
 Future<void> showLineageSheet(BuildContext context, {required String sessionId}) {
   // Fresh activity for the rows (the list hints refresh on status events).
-  ProviderScope.containerOf(context, listen: false).read(sessionsProvider.notifier).refresh().ignore();
+  ProviderScope.containerOf(context, listen: false).read(sessionsProvider.notifier).refresh(trigger: 'lineage').ignore();
   return showAppSheet<void>(context, isScrollControlled: true, builder: (_) => LineageSheet(sessionId: sessionId));
 }
 

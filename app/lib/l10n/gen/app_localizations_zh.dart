@@ -4967,7 +4967,22 @@ class L10nZh extends L10n {
   String get systemImeClear => '清除证据并取消采集';
 
   @override
-  String get systemImeMemory => '证据仅存内存，重启清除；新采集会替换旧证据。仅手动“让 AI 看诊断”或导出 ZIP 时包含。清除不会撤回已写入的快照或导出文件。';
+  String get systemImeMemory => '证据仅存内存，重启清除；新采集会替换旧证据。仅手动“一键诊断”或导出 ZIP 时包含。清除不会撤回已写入的快照或导出文件。';
+
+  @override
+  String get diagnosticsOneTap => '一键诊断';
+
+  @override
+  String get diagnosticsOneTapSubtitle => '带上诊断数据打开新对话（不自动发送）';
+
+  @override
+  String get diagnosticsOneTapWorking => '正在收集诊断数据…';
+
+  @override
+  String get diagnosticsOneTapFailed => '没能收集诊断数据';
+
+  @override
+  String get diagnosticsOneTapPrompt => '帮我分析下面这份 DSH Pocket 诊断数据，找出卡顿、重复请求、内存、耗电或异常的地方，并给出可执行的修复建议。';
 
   @override
   String get digestTitle => '兴趣推送';
@@ -9404,7 +9419,7 @@ class L10nZh extends L10n {
   String get perfEmpty => '还没有数据：正常用一次再回来看';
 
   @override
-  String get perfHint => '本次启动各阶段的耗时，只含名称与毫秒；复制后可以发给 agent 分析';
+  String get perfHint => '本次启动各阶段的耗时与资源取样（CPU、内存、图片缓存、电量、流量与采样间隔），只含名称、数字与少量计数；复制后可以发给 agent 分析';
 
   @override
   String get performanceTitle => '性能';
@@ -14098,7 +14113,7 @@ class L10nZh extends L10n {
   String get searchKwSystemAccess => '权限一览,授权,悬浮窗,无障碍,后台弹出界面,麦克风,文件访问,通知权限,受限制的设置,补开权限';
 
   @override
-  String get searchKwDiagnostics => '日志,排障,诊断包,问题反馈,报错';
+  String get searchKwDiagnostics => '日志,排障,诊断包,问题反馈,报错,一键诊断,AI 分析';
 
   @override
   String get searchKwModels => '模型渠道,渠道,供应商,换模型,OpenRouter,ChatGPT,Claude';

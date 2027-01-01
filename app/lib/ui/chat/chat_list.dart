@@ -1379,7 +1379,7 @@ class _ChatListState extends ConsumerState<ChatList> with SingleTickerProviderSt
   void _openFork(ForkOutcome outcome, ScaffoldMessengerState? messenger, String message) {
     final source = widget.sessionId;
     final current = ref.read(currentSessionProvider.notifier);
-    unawaited(ref.read(sessionsProvider.notifier).refresh());
+    unawaited(ref.read(sessionsProvider.notifier).refresh(trigger: 'fork'));
     current.select(outcome.sessionId);
     final left = outcome.leftQueued;
     final text = left == 0 ? message : appL10n.chatForkQueuedLeft(message, left);

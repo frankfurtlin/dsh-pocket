@@ -123,10 +123,16 @@ class _FakeSessions extends SessionsController {
 }
 
 class _CountingSessions extends _FakeSessions {
+  int refreshes = 0;
   int reloads = 0;
 
   @override
-  Future<void> reload() async {
+  Future<void> refresh({String trigger = 'refresh'}) async {
+    refreshes++;
+  }
+
+  @override
+  Future<void> reload({String trigger = 'reload'}) async {
     reloads++;
   }
 }
@@ -372,22 +378,26 @@ void main() {
     expect(searchTop, lessThan(90), reason: '设置 tab 不再为空顶栏预留 56dp');
   });
 
-  testWidgets('每次划开左侧抽屉都向主机重读会话列表', (tester) async {
+  testWidgets('每次划开左侧抽屉只发一次节流刷新，不强制全量重读', (tester) async {
     final sessions = _CountingSessions();
     await _pumpShell(tester, overrides: [sessionsProvider.overrideWith(() => sessions)]);
-    expect(sessions.reloads, 0, reason: '首屏列表由 provider 自己读，不算抽屉打开');
+    expect(sessions.refreshes, 0, reason: '首屏列表由 provider 自己读，不算抽屉打开');
+    expect(sessions.reloads, 0);
 
     await tester.dragFrom(const Offset(20, 300), const Offset(280, 0));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('brand')), findsOneWidget);
-    expect(sessions.reloads, 1);
+    expect(sessions.refreshes, 1);
+    expect(sessions.reloads, 0, reason: '抽屉打开要走 20 秒节流，只有下拉刷新/错误重试才强制重读');
 
-    // Close it, open again: the next look must ask again, not trust the old list.
+    // Close it, open again: still the throttled path (the controller skips a
+    // second full read inside its throttle window).
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     await tester.dragFrom(const Offset(20, 300), const Offset(280, 0));
     await tester.pumpAndSettle();
-    expect(sessions.reloads, 2);
+    expect(sessions.refreshes, 2);
+    expect(sessions.reloads, 0);
   });
 
   testWidgets('设置 is a root page under the bar, not a pushed one', (tester) async {

@@ -203,7 +203,7 @@ class _SessionBackupPageState extends ConsumerState<SessionBackupPage> {
       rethrow;
     }
     await _recordResult(pending, result, store);
-    if (mounted && !_stopped(session)) unawaited(ref.read(sessionsProvider.notifier).refresh());
+    if (mounted && !_stopped(session)) unawaited(ref.read(sessionsProvider.notifier).refresh(trigger: 'backup'));
   });
 
   Future<void> _check(RemoteHostSession session, BackupRestore pending, SessionBackupStore store) => _run(() async {

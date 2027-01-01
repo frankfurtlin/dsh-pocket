@@ -1068,6 +1068,8 @@ class ChatController extends Notifier<ChatState> {
   void _listen(DshClient client, RunPulse pulse, {bool building = false}) {
     // 打开一个会话：从开始 follow 到第一份快照落地，是「点开会话到有内容」的那一段。
     final openWatch = Stopwatch()..start();
+    // 打开前的基线：和快照落地后的 open 采样一减，就能把内存涨幅归到这一段。
+    ref.read(resourceProbeProvider).sample('open-start', foreground: true);
     var openLogged = false;
     final owner = ref;
     final listener = _listenOwner = Object();

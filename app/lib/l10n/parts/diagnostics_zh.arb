@@ -24,5 +24,10 @@
   "systemImePermissions": "手机操控权限设置（可选）",
   "systemImePermissionsHint": "可自行配置特权通道，无需为诊断强制开启。原有手机授权不代表同意本次采集。",
   "systemImeClear": "清除证据并取消采集",
-  "systemImeMemory": "证据仅存内存，重启清除；新采集会替换旧证据。仅手动“让 AI 看诊断”或导出 ZIP 时包含。清除不会撤回已写入的快照或导出文件。"
+  "systemImeMemory": "证据仅存内存，重启清除；新采集会替换旧证据。仅手动“一键诊断”或导出 ZIP 时包含。清除不会撤回已写入的快照或导出文件。",
+  "diagnosticsOneTap": "一键诊断",
+  "diagnosticsOneTapSubtitle": "带上诊断数据打开新对话（不自动发送）",
+  "diagnosticsOneTapWorking": "正在收集诊断数据…",
+  "diagnosticsOneTapFailed": "没能收集诊断数据",
+  "diagnosticsOneTapPrompt": "帮我分析下面这份 DSH Pocket 诊断数据，找出卡顿、重复请求、内存、耗电或异常的地方，并给出可执行的修复建议。"
 }

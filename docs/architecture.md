@@ -133,7 +133,7 @@ HomeShell = [ChatScreen] + [SessionsDrawer 左] + [QuickPanel 右] + [SystemEntr
 | 主机列表/SSH/ActiveHost/relay 账号 | `state/hosts_state.dart` | 写 prefs + 安全存储；`ActiveHostController` 唯一改当前主机 |
 | 三路连接装配 | `state/connection_state.dart` | `_connectionForHost()` 是唯一装配点（本机/SSH/relay）；`activeConnectionProvider` 给全 App 用 |
 | 单会话聊天 | `state/chat_state.dart` | `autoDispose.family(sessionId)`；mux 事件折叠、发送/停止、审批、inbox；打开时自动补页到上一句用户提问，大快照首屏先画尾部再补全（§5.1） |
-| 会话列表 | `state/sessions_state.dart` | hostEvents 驱动刷新；手机抽屉每次划开强制重读；来源、刷新标记与抽屉只读诊断见 §5.7；删除是占位+确认流 |
+| 会话列表 | `state/sessions_state.dart` | hostEvents 驱动刷新；手机抽屉每次划开走 20 秒节流 refresh（不强制重读）；来源、刷新标记与抽屉只读诊断见 §5.7；删除是占位+确认流 |
 | 设置与密钥 | `state/settings_state.dart` | 普通偏好 prefs；API key/provider key 只走 secure storage |
 | 插件 | `state/plugins_state.dart` + `state/plugins/` | 安装队列、失败归一、市场索引、更新后需重启引擎 |
 | 更新 | `state/update_state.dart` + `update/` | 检查/下载/校验/安装/特权安装 |
@@ -160,7 +160,7 @@ HomeShell = [ChatScreen] + [SessionsDrawer 左] + [QuickPanel 右] + [SystemEntr
 | `plugins/native/` | 原生插件协议客户端（contributions/view/invoke/stream/assets） | `native_state.dart`、`native_surface.dart` |
 | `plugins/seams/` | 原生座位：4 个 adapter（cordis/dsh_ui_panel/pet/schema_config）+ 座位规划 | `seat_planner.dart`、`slot_catalog.dart` |
 | `phone/` | 手机操控 Dart 端（通道/审批/自检/技能录放） | `phone_channel.dart`、`phone_approval.dart` |
-| `diagnostics/` | 诊断快照/zip/脱敏/发布 | `diagnostics_bundle.dart`、`diagnostics_publish.dart` |
+| `diagnostics/` | 诊断快照/zip/脱敏/发布、一键诊断提示词 | `diagnostics_bundle.dart`、`diagnostics_markdown.dart`、`diagnostics_ai.dart` |
 | `share_code/` `share_hosted/` | 分享码/对话导出（打码）；加密托管链接 | `conversation_redact.dart`、`hosted_client.dart` |
 | `remote/` | 远程 UI 侧：链路状态、网络监测、WebRTC peer、SSH 转发 | `relay/relay_backend.dart`、`ssh/local_forward.dart` |
 | `tavern/` `companion/` `pets/` | 酒馆逻辑、伙伴小屋、桌宠 overlay 桥 | 各自 `*_state.dart`/`*_bridge.dart` |
@@ -435,9 +435,14 @@ DSH npm 前缀（runtime/locks）→ rtbuild 按 series 应用目标平台的补
 - `SessionsController` 的 build 先画内存列表或磁盘快照；新鲜快照只有在
   `ReadListCache.current(...)` 仍认当前 client / identity 时才跳过全量 `session/list`，
   否则重读并记一条 `session_list_stale`。列表平时由 hostEvents 增量更新。
-- 手机抽屉每次划开调用 `reload()`：绕过 20 秒后台刷新节流；若首读仍在飞，先等它
-  结束再补一发全量读，避免两发首读并发。宽屏常驻侧栏没有抽屉动作，靠事件、回到
-  前台和空闲刷新。
+- 手机抽屉每次划开调用 `refresh(trigger: 'drawer')`：走 20 秒后台刷新节流，不强制
+  全量重读；下拉刷新、错误重试才用 `reload()`。build 或 refresh 正在飞的读由
+  `_inFlightRead` 记录，缓存快照提前把 state 变成 AsyncData 也不会被误判成「没有读在飞」；
+  后来的 refresh 先等它，成功后复用结果；只有真正要新鲜数据的 `reload()` 或事件变化才在
+  它结束后再补一发，避免并发和作废旧读。宽屏常驻侧栏没有抽屉动作，靠事件、回到前台
+  和空闲刷新。
+- 每次 `session_list` / `session_list_skipped` 记 `trigger`（build / drawer / event / ready /
+  idle / refresh / reload 等）；被更新请求取代的旧读标 `superseded=true`。
 - 全量读的「更新中」标记由 `ReadListCache` 的 refresh revision 持有；当前读结束才
   写回成功 / 失败，被更新的 build 或刷新取代的读会立即收尾自己的标记（旧 revision
   的 `finishRefresh` 不会动到新读），所以不会永久停在「更新中 · 上次结果」。

@@ -2,6 +2,7 @@
 // refresh 标记永久留在 read-list cache 里。
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:dsh_app/diagnostics/perf_trace.dart';
@@ -35,6 +36,8 @@ class _FakeClient extends DshClient {
   bool failNext = false;
   int transportFailures = 0;
   int listCalls = 0;
+  int activeListCalls = 0;
+  int maxActiveListCalls = 0;
 
   @override
   Stream<HostEvent> get hostEvents => events.stream;
@@ -45,20 +48,26 @@ class _FakeClient extends DshClient {
   @override
   Future<List<SessionSummary>> listSessions({Duration? timeout}) async {
     listCalls++;
-    final gate = this.gate;
-    if (gate != null) {
-      this.gate = null;
-      await gate.future;
+    activeListCalls++;
+    if (activeListCalls > maxActiveListCalls) maxActiveListCalls = activeListCalls;
+    try {
+      final gate = this.gate;
+      if (gate != null) {
+        this.gate = null;
+        await gate.future;
+      }
+      if (transportFailures > 0) {
+        transportFailures--;
+        throw const DshTransportException('session/list: background HTTP read timed out');
+      }
+      if (failNext) {
+        failNext = false;
+        throw StateError('list failed');
+      }
+      return List<SessionSummary>.of(rows);
+    } finally {
+      activeListCalls--;
     }
-    if (transportFailures > 0) {
-      transportFailures--;
-      throw const DshTransportException('session/list: background HTTP read timed out');
-    }
-    if (failNext) {
-      failNext = false;
-      throw StateError('list failed');
-    }
-    return List<SessionSummary>.of(rows);
   }
 }
 
@@ -159,6 +168,72 @@ void main() {
 
     expect(client.listCalls, 2, reason: '用户重读不能被首读的失败吞掉');
     expect(container.read(sessionsProvider).value?.map((s) => s.sessionId), ['old']);
+  });
+
+  test('缓存已画出时，首读进行中的 refresh 不并发也不作废首读', () async {
+    SharedPreferences.setMockInitialValues({});
+    final client = _FakeClient([_summary('old')]);
+    final connection = HostConnection(client: client, kind: HostKind.ssh, hostId: 'h');
+    final directory = Directory.systemTemp.createTempSync('dsh-sessions-cached-refresh-');
+    addTearDown(() => directory.deleteSync(recursive: true));
+    final snapshotDir = Directory('${directory.path}/session_list')..createSync(recursive: true);
+    final cached = _summary('old');
+    File('${snapshotDir.path}/ssh-h.json').writeAsStringSync(
+      jsonEncode({
+        'version': 1,
+        // Older than freshSnapshotWindow: the cold build still reads the list,
+        // but the cached rows paint first as AsyncData.
+        'savedAt': DateTime.now().subtract(const Duration(hours: 8)).toUtc().toIso8601String(),
+        'total': 1,
+        'rows': [
+          {
+            'id': cached.sessionId,
+            'updated': cached.updatedAt.millisecondsSinceEpoch,
+            'running': cached.running,
+            'blank': cached.blank,
+            'agent': cached.agentAvailable,
+            'cwd': cached.cwd,
+            'origin': cached.origin,
+            'kind': cached.projectionsKind,
+            'title': cached.title,
+          },
+        ],
+      }),
+    );
+    final container = ProviderContainer(
+      overrides: [
+        activeHostProvider.overrideWith(_Host.new),
+        readListLiveConnectionProvider.overrideWithValue(connection),
+        readListIdentityProvider.overrideWithValue(_testIdentity),
+        sessionRowSnapshotProvider.overrideWithValue(SessionRowSnapshot(directory: () async => directory)),
+      ],
+    );
+    addTearDown(container.dispose);
+    addTearDown(client.events.close);
+
+    final gate = Completer<void>();
+    client.gate = gate;
+    final first = container.read(sessionsProvider.future);
+    for (var i = 0; i < 100 && client.listCalls == 0; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
+    expect(client.listCalls, 1, reason: '冷启动首读已经发出');
+    // The disk snapshot lands as a value while the first read is still out.
+    for (var i = 0; i < 100 && !container.read(sessionsProvider).hasValue; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
+    expect(container.read(sessionsProvider).value?.map((s) => s.sessionId), ['old']);
+
+    // A plain refresh (drawer open) arrives while the cold read is in flight.
+    final refresh = container.read(sessionsProvider.notifier).refresh();
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(client.listCalls, 1, reason: '不能和首读并发再打一发 session/list');
+
+    gate.complete();
+    await first;
+    await refresh;
+    expect(client.listCalls, 1, reason: '首读刚返回的结果足够回答这次 refresh');
+    expect(client.maxActiveListCalls, 1);
   });
 
   test('换了 client 以后，新鲜快照不能把列表留在上一来源的只读态', () async {
@@ -285,5 +360,33 @@ void main() {
     final cache = container.read(readListCacheProvider);
     final all = container.read(sessionsProvider).requireValue;
     expect(cache.refresh(ReadListKind.sessions, _testIdentity, all)?.failed, isTrue);
+  });
+
+  test('session_list 记录触发来源，便于下次诊断区分是谁发起的', () async {
+    SharedPreferences.setMockInitialValues({});
+    PerfTrace.reset();
+    final client = _FakeClient([_summary('old')]);
+    final connection = HostConnection(client: client, kind: HostKind.ssh, hostId: 'h');
+    final directory = Directory.systemTemp.createTempSync('dsh-sessions-trigger-');
+    addTearDown(() => directory.deleteSync(recursive: true));
+    final container = ProviderContainer(
+      overrides: [
+        activeHostProvider.overrideWith(_Host.new),
+        readListLiveConnectionProvider.overrideWithValue(connection),
+        readListIdentityProvider.overrideWithValue(_testIdentity),
+        sessionRowSnapshotProvider.overrideWithValue(SessionRowSnapshot(directory: () async => directory)),
+      ],
+    );
+    addTearDown(container.dispose);
+    addTearDown(client.events.close);
+
+    await container.read(sessionsProvider.future);
+    final buildSpan = PerfTrace.spans.singleWhere((s) => s.name == 'session_list');
+    expect(buildSpan.fields['trigger'], 'build');
+
+    PerfTrace.reset();
+    await container.read(sessionsProvider.notifier).reload(trigger: 'drawer-error');
+    final reloadSpan = PerfTrace.spans.singleWhere((s) => s.name == 'session_list');
+    expect(reloadSpan.fields['trigger'], 'drawer-error');
   });
 }

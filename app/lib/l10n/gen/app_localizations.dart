@@ -9191,8 +9191,38 @@ abstract class L10n {
   /// No description provided for @systemImeMemory.
   ///
   /// In zh, this message translates to:
-  /// **'证据仅存内存，重启清除；新采集会替换旧证据。仅手动“让 AI 看诊断”或导出 ZIP 时包含。清除不会撤回已写入的快照或导出文件。'**
+  /// **'证据仅存内存，重启清除；新采集会替换旧证据。仅手动“一键诊断”或导出 ZIP 时包含。清除不会撤回已写入的快照或导出文件。'**
   String get systemImeMemory;
+
+  /// No description provided for @diagnosticsOneTap.
+  ///
+  /// In zh, this message translates to:
+  /// **'一键诊断'**
+  String get diagnosticsOneTap;
+
+  /// No description provided for @diagnosticsOneTapSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'带上诊断数据打开新对话（不自动发送）'**
+  String get diagnosticsOneTapSubtitle;
+
+  /// No description provided for @diagnosticsOneTapWorking.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在收集诊断数据…'**
+  String get diagnosticsOneTapWorking;
+
+  /// No description provided for @diagnosticsOneTapFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'没能收集诊断数据'**
+  String get diagnosticsOneTapFailed;
+
+  /// No description provided for @diagnosticsOneTapPrompt.
+  ///
+  /// In zh, this message translates to:
+  /// **'帮我分析下面这份 DSH Pocket 诊断数据，找出卡顿、重复请求、内存、耗电或异常的地方，并给出可执行的修复建议。'**
+  String get diagnosticsOneTapPrompt;
 
   /// No description provided for @digestTitle.
   ///
@@ -17375,7 +17405,7 @@ abstract class L10n {
   /// No description provided for @perfHint.
   ///
   /// In zh, this message translates to:
-  /// **'本次启动各阶段的耗时，只含名称与毫秒；复制后可以发给 agent 分析'**
+  /// **'本次启动各阶段的耗时与资源取样（CPU、内存、图片缓存、电量、流量与采样间隔），只含名称、数字与少量计数；复制后可以发给 agent 分析'**
   String get perfHint;
 
   /// No description provided for @performanceTitle.
@@ -25811,7 +25841,7 @@ abstract class L10n {
   /// No description provided for @searchKwDiagnostics.
   ///
   /// In zh, this message translates to:
-  /// **'日志,排障,诊断包,问题反馈,报错'**
+  /// **'日志,排障,诊断包,问题反馈,报错,一键诊断,AI 分析'**
   String get searchKwDiagnostics;
 
   /// No description provided for @searchKwModels.

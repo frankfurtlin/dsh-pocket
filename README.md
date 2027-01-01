@@ -36,10 +36,11 @@ service on the same host, which exposes `phone_*` tools to the agent over MCP.
 
 Nothing needs to be public except the host you already run.
 
-Pulling the phone's left drawer open reloads the session list from the host every time, so newly
-created conversations show up without waiting for a later event. Opening a conversation automatically
-pages older history back to your last user prompt when the first 50-message window cut it off (up to
-10 pages); the view still starts at the latest message, with that history loaded above.
+The session list is updated in place from host events; pulling the phone's left drawer open only
+asks for a throttled refresh (no full re-read within 20 seconds), so newly created conversations
+don't wait for another full list read. Opening a conversation automatically pages older history
+back to your last user prompt when the first 50-message window cut it off (up to 10 pages); the
+view still starts at the latest message, with that history loaded above.
 
 Inside a conversation, swiping in from the right opens that chat's compact info panel: its title
 and usage, then six **Current chat** cards — details, artifacts, files, terminal, jobs and skills —
@@ -73,6 +74,11 @@ composer, unsent. The Messages and Settings tabs start their content directly
 below the status bar,
 with no reserved top-bar row; scrolled titles, the top veil and the back key on pushed Settings pages
 stay as before.
+
+**Settings → Diagnostics** shows connection, performance and resource ledgers (with sample
+intervals, frame counts and image cache size) and exports a redacted bundle. **One-tap diagnosis**
+puts the redacted manual snapshot together with this launch's performance and resource ledgers in
+a new chat's composer — it is not sent automatically, and the entry is hidden in Web mode.
 
 ## Install
 

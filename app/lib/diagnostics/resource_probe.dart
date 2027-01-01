@@ -16,6 +16,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/painting.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -32,6 +33,7 @@ class ResourceSample {
     this.pssKb,
     this.rssKb,
     this.jheapKb,
+    this.imageBytes,
     this.batteryPct,
     this.batteryTempC,
     this.charging,
@@ -60,6 +62,8 @@ class ResourceSample {
 
   /// 平台侧 JVM 堆；对 Flutter 参考意义有限，保留它是为了看得出差别。
   final int? jheapKb;
+  /// Flutter 图片内存缓存当前占用的字节数（不含磁盘缓存）。
+  final int? imageBytes;
   final int? batteryPct;
   final double? batteryTempC;
   final bool? charging;
@@ -87,6 +91,7 @@ class ResourceSample {
     pssKb: pssKb,
     rssKb: rssKb,
     jheapKb: jheapKb,
+    imageBytes: imageBytes,
     batteryPct: batteryPct,
     batteryTempC: batteryTempC,
     charging: charging,
@@ -99,6 +104,8 @@ class ResourceSample {
     dRxBytes: _delta(rxBytes, previous.rxBytes),
     dTxBytes: _delta(txBytes, previous.txBytes),
     foreground: foreground,
+    frames: frames,
+    frameMs: frameMs,
   );
 
   static int? _delta(int? now, int? before) => (now == null || before == null) ? null : now - before;
@@ -108,11 +115,13 @@ class ResourceSample {
     final parts = <String>[label];
     if (cpuMs != null) {
       final share = cpuShare;
-      parts.add(share == null ? 'cpu=${cpuMs}ms' : 'cpu=${(share * 100).toStringAsFixed(1)}%');
+      parts.add(share == null ? 'cpuTotal=${cpuMs}ms' : 'cpu=${(share * 100).toStringAsFixed(1)}%');
     }
+    if (dWallMs != null) parts.add('wall=${(dWallMs! / 1000).toStringAsFixed(1)}s');
     if (pssKb != null) parts.add('pss=${(pssKb! / 1024).toStringAsFixed(0)}MB');
     if (pssKb != null && dPssKb != null) parts.add('Δpss=${_signed((dPssKb! / 1024).round())}MB');
     if (rssKb != null) parts.add('rss=${(rssKb! / 1024).toStringAsFixed(0)}MB');
+    if (imageBytes != null) parts.add('img=${(imageBytes! / 1048576).toStringAsFixed(1)}MB');
     if (batteryPct != null) parts.add('batt=${batteryPct!}%');
     if (batteryPct != null && dBatteryPct != null) parts.add('Δbatt=${_signed(dBatteryPct!)}%');
     if (batteryTempC != null) parts.add('t=${batteryTempC!.toStringAsFixed(1)}°C');
@@ -121,8 +130,10 @@ class ResourceSample {
       parts.add('net=${_mb(dRxBytes)}↓/${_mb(dTxBytes)}↑');
     }
     if (frames != null) {
-      final seconds = dWallMs == null || dWallMs! <= 0 ? 60.0 : dWallMs! / 1000;
-      parts.add('fps=${(frames! / seconds).toStringAsFixed(0)}');
+      parts.add('frames=$frames');
+      if (dWallMs != null && dWallMs! > 0) {
+        parts.add('fps=${(frames! / (dWallMs! / 1000)).toStringAsFixed(0)}');
+      }
     }
     if (frameMs != null) parts.add('frame=${frameMs!.toStringAsFixed(1)}ms');
     if (foreground == false) parts.add('bg');
@@ -232,6 +243,7 @@ class ResourceProbe {
         pssKb: _int(raw?['pssKb']),
         rssKb: _dartRssKb(),
         jheapKb: _int(raw?['jheapKb']),
+        imageBytes: _imageCacheBytes(),
         batteryPct: _int(raw?['batteryPct']),
         batteryTempC: (raw?['batteryTempC'] as num?)?.toDouble(),
         charging: raw?['charging'] as bool?,
@@ -257,6 +269,17 @@ class ResourceProbe {
     if (kIsWeb) return null;
     try {
       return ProcessInfo.currentRss ~/ 1024;
+    } on Object {
+      return null;
+    }
+  }
+
+  /// Flutter 图片内存缓存占用；没有绑定或平台不可用时不给数。
+  int? _imageCacheBytes() {
+    if (kIsWeb) return null;
+    try {
+      SchedulerBinding.instance;
+      return PaintingBinding.instance.imageCache.currentSizeBytes;
     } on Object {
       return null;
     }

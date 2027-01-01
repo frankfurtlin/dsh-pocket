@@ -43,7 +43,43 @@ void main() {
       expect(second.cpuShare, closeTo(0.05, 1e-9));
       expect(second.dPssKb, 10 * 1024);
       expect(second.line, contains('cpu=5.0%'));
+      expect(second.line, contains('wall=10.0s'));
       expect(second.line, contains('pss=110MB'));
+    });
+
+    test('delta samples keep the frames and image cache of the new sample', () {
+      final second = ResourceSample(
+        at: DateTime(2026, 12, 4, 10, 0, 10),
+        label: 'tick',
+        cpuMs: 1500,
+        pssKb: 110 * 1024,
+        imageBytes: 2 * 1024 * 1024,
+        frames: 20,
+        frameMs: 4.5,
+      ).withDeltaFrom(ResourceSample(at: DateTime(2026, 12, 4, 10), label: 'foreground', cpuMs: 1000));
+
+      expect(second.frames, 20);
+      expect(second.frameMs, 4.5);
+      expect(second.imageBytes, 2 * 1024 * 1024);
+      expect(second.line, contains('frames=20'));
+      expect(second.line, contains('fps=2'));
+      expect(second.line, contains('frame=4.5ms'));
+      expect(second.line, contains('img=2.0MB'));
+    });
+
+    test('the first sample labels cumulative CPU and does not invent an fps', () {
+      final first = ResourceSample(
+        at: DateTime(2026, 12, 4),
+        label: 'foreground',
+        cpuMs: 382,
+        frames: 2,
+        frameMs: 3.2,
+      );
+      expect(first.line, contains('cpuTotal=382ms'));
+      expect(first.line, isNot(contains('cpu=')));
+      expect(first.line, contains('frames=2'));
+      expect(first.line, contains('frame=3.2ms'));
+      expect(first.line, isNot(contains('fps=')));
     });
 
     test('missing values are omitted rather than shown as zero', () {

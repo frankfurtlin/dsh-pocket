@@ -144,6 +144,11 @@ class SessionsController extends AsyncNotifier<List<SessionSummary>> {
   ReadListOrigin? _origin;
   Future<List<SessionSummary>>? _buildRead;
 
+  /// 当前正在飞的全量列表读（build 或 refresh）。缓存快照把 state 提前变成
+  /// AsyncData 后，state.isLoading 不再代表「首读还在飞」；后来的 refresh
+  /// 必须先等这一发，不能并发再打一发把它作废。
+  Future<List<SessionSummary>>? _inFlightRead;
+
   /// A refresh asked for while the build's list was being read: it reads
   /// once more after that one ([refresh]).
   Future<void>? _afterBuild;
@@ -281,7 +286,13 @@ class SessionsController extends AsyncNotifier<List<SessionSummary>> {
           // A pre-ready response, newer pending/failing read or later change
           // still needs the existing recovery path.
           if (!change && readyAt != null && _appliedRefreshSeq == _loadSeq && _appliedRefreshSeq > readyAt) return;
-          unawaited(_refresh(afterBuild: change, force: change));
+          unawaited(
+            _refresh(
+              afterBuild: change,
+              force: change,
+              trigger: event is HostReadyEvent ? 'ready' : 'event',
+            ),
+          );
         });
       }
     });
@@ -340,6 +351,7 @@ class SessionsController extends AsyncNotifier<List<SessionSummary>> {
         'rows': _all.length,
         'ageS': _cachedAgeSeconds,
         'reason': 'fresh-snapshot',
+        'trigger': 'build',
       });
       final idle = Timer(idleRefreshDelay, () {
         if (!r.mounted) return;
@@ -350,16 +362,33 @@ class SessionsController extends AsyncNotifier<List<SessionSummary>> {
         // 半夜里为它唤醒一次射频不值得。
         if (!r.read(appForegroundProvider)) return;
         if (r.read(chatOnScreenProvider)) return;
-        unawaited(_refresh(afterBuild: false));
+        unawaited(_refresh(afterBuild: false, trigger: 'idle'));
       });
       ref.onDispose(idle.cancel);
       _buildRead = null;
       return visible;
     }
-    return _buildRead = _load(r, conn.client, seq, identity);
+    return _buildRead = _trackRead(_load(r, conn.client, seq, identity, trigger: 'build'));
   }
 
-  Future<List<SessionSummary>> _load(Ref r, DshClient client, int seq, ReadListIdentity? identity) async {
+  Future<List<SessionSummary>> _trackRead(Future<List<SessionSummary>> read) {
+    _inFlightRead = read;
+    unawaited(
+      read.whenComplete(() {
+        if (identical(_inFlightRead, read)) _inFlightRead = null;
+        if (identical(_buildRead, read)) _buildRead = null;
+      }).then<void>((_) {}, onError: (Object _) {}),
+    );
+    return read;
+  }
+
+  Future<List<SessionSummary>> _load(
+    Ref r,
+    DshClient client,
+    int seq,
+    ReadListIdentity? identity, {
+    String trigger = 'build',
+  }) async {
     final List<SessionSummary> sessions;
     _listsOut++;
     final watch = Stopwatch()..start();
@@ -374,12 +403,12 @@ class SessionsController extends AsyncNotifier<List<SessionSummary>> {
     _lastLoadedClient = client;
     final ms = watch.elapsedMilliseconds;
     if (!r.mounted) {
-      PerfTrace.note('session_list', ms, {'rows': sessions.length});
+      PerfTrace.note('session_list', ms, {'rows': sessions.length, 'trigger': trigger});
       return const [];
     }
     if (seq != _loadSeq) {
       // 这次读已经被更新的 build/refresh 取代：它的行不落地（不是这次的答案）。
-      PerfTrace.note('session_list', ms, {'rows': sessions.length});
+      PerfTrace.note('session_list', ms, {'rows': sessions.length, 'trigger': trigger, 'superseded': true});
       return _visible();
     }
     // 进 App 时最常等的一步：全量 session/list（不分页，含每条会话的投影）。
@@ -398,6 +427,7 @@ class SessionsController extends AsyncNotifier<List<SessionSummary>> {
       'changed': diff.changed,
       'added': diff.added,
       'removed': diff.removed,
+      'trigger': trigger,
     });
     _cachedAgeSeconds = 0;
     // 给下一次冷启动留一份（只存抽屉要显示的字段）。
@@ -729,36 +759,37 @@ class SessionsController extends AsyncNotifier<List<SessionSummary>> {
   /// was asked for before the change that wants this refresh (a conversation
   /// added or started meanwhile), which would otherwise wait for the next
   /// event — a new conversation untitled, or missing, until its turn ends.
-  Future<void> refresh() => _refresh(afterBuild: true);
+  Future<void> refresh({String trigger = 'refresh'}) => _refresh(afterBuild: true, trigger: trigger);
 
-  /// 用户主动要的新鲜数据（下拉刷新、点刷新、切主机回来、每次划开抽屉）：
-  /// 不受节流限制；正在进行的首读会先收尾，再补一次最新的全量读。
-  Future<void> reload() => _refresh(afterBuild: true, force: true);
+  /// 用户主动要的新鲜数据（下拉刷新、点刷新、错误重试）：不受节流限制；
+  /// 正在进行的读会先收尾，再补一次最新的全量读。
+  Future<void> reload({String trigger = 'reload'}) => _refresh(afterBuild: true, force: true, trigger: trigger);
 
   /// [refresh]; without [afterBuild] only the list being read lands (a host
   /// event that changed no conversation).
-  Future<void> _refresh({required bool afterBuild, bool force = false}) async {
+  Future<void> _refresh({required bool afterBuild, bool force = false, String trigger = 'refresh'}) async {
     final r = ref;
     final conn = r.read(readListLiveConnectionProvider);
     if (conn == null) return;
-    if (state.isLoading && _buildRead != null) {
-      var buildFailed = false;
+    final inFlight = _inFlightRead;
+    if (inFlight != null) {
+      var readFailed = false;
       try {
-        await _buildRead;
+        await inFlight;
       } catch (_) {
-        // build owns the AsyncError. Background refreshes (including the
+        // A build read owns the AsyncError. Background refreshes (including the
         // HostReady timer) retain the existing non-throwing refresh contract.
-        buildFailed = true;
+        readFailed = true;
       }
       if (!r.mounted) return;
-      if (buildFailed && !force) return;
+      if (readFailed && !force) return;
       if (!afterBuild) return;
       // Refreshes asked for meanwhile share the one read. A change that
       // landed while the list was loading is newer than that read, so it
       // must not be dropped by the 20 s background-refresh throttle.
-      return _afterBuild ??= _refreshNow(force: force).whenComplete(() => _afterBuild = null);
+      return _afterBuild ??= _refreshNow(force: force, trigger: trigger).whenComplete(() => _afterBuild = null);
     }
-    return _refreshNow(force: force);
+    return _refreshNow(force: force, trigger: trigger);
   }
 
   /// Last successful read, for the refresh throttle. Kept per controller.
@@ -778,7 +809,7 @@ class SessionsController extends AsyncNotifier<List<SessionSummary>> {
   /// 触发 refresh，而列表本身靠 mux 事件增量更新（见 [_applyInPlace]）。
   static const _refreshThrottle = Duration(seconds: 20);
 
-  Future<void> _refreshNow({bool force = false}) async {
+  Future<void> _refreshNow({bool force = false, String trigger = 'refresh'}) async {
     final r = ref;
     final conn = r.read(readListLiveConnectionProvider);
     if (conn == null) return;
@@ -787,7 +818,7 @@ class SessionsController extends AsyncNotifier<List<SessionSummary>> {
         last != null &&
         identical(_lastLoadedClient, conn.client) &&
         DateTime.now().difference(last) < _refreshThrottle) {
-      PerfTrace.note('session_list_skipped', 0);
+      PerfTrace.note('session_list_skipped', 0, {'trigger': trigger});
       return;
     }
     final seq = ++_loadSeq;
@@ -797,7 +828,7 @@ class SessionsController extends AsyncNotifier<List<SessionSummary>> {
     _refreshRevision = activity;
     var finished = false;
     try {
-      final sessions = await _load(r, conn.client, seq, identity);
+      final sessions = await _trackRead(_load(r, conn.client, seq, identity, trigger: trigger));
       if (r.mounted && seq == _loadSeq) {
         // 这一份和屏幕上的一样（`same` 全中）就不重发：抽屉不重建、滚动位置
         // 不动；有变的行才换新列表（行实例只有变的那些是新的）。

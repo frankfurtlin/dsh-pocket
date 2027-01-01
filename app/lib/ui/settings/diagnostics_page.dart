@@ -9,14 +9,19 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/l10n.dart';
+import '../../diagnostics/diagnostics_ai.dart';
 import '../../diagnostics/perf_trace.dart';
 import '../../diagnostics/resource_probe.dart';
 import '../../diagnostics/redact.dart';
 import '../../diagnostics/system_ime_diagnostics.dart';
 import '../../state/android_features.dart';
 import '../../state/app_info.dart';
+import '../../state/compose_inbox.dart';
 import '../../state/connection_state.dart';
+import '../../state/home_tab_state.dart';
+import '../../state/sessions_state.dart' show currentSessionProvider;
 import '../../state/settings_state.dart';
+import '../../state/ui_mode_state.dart';
 import '../common/expand_reveal.dart';
 import '../common/list_page_row.dart';
 import '../common/row_marks.dart';
@@ -24,7 +29,7 @@ import 'diagnostics_export_card.dart';
 import '../shell/page_frame.dart';
 import '../phone/phone_control_screen.dart';
 import '../theme/app_icons.dart';
-import '../theme/theme.dart' show AppType;
+import '../theme/theme.dart' show AppType, DshColors;
 import 'settings_widgets.dart';
 import '../common/brief_notice.dart';
 
@@ -44,6 +49,7 @@ class DiagnosticsPage extends ConsumerWidget {
     final l10n = context.l10n;
     final settings = ref.watch(settingsProvider);
     final conn = ref.watch(activeConnectionProvider);
+    final web = ref.watch(uiModeProvider.select((s) => s.web));
     final connection = switch (conn) {
       AsyncData(:final value) => value == null ? l10n.commonNotConnected : l10n.pluginsConnectedHost(value.label),
       AsyncError(:final error) => l10n.pluginsConnectionError('$error'),
@@ -73,6 +79,7 @@ class DiagnosticsPage extends ConsumerWidget {
         DiagnosticsExportCard(
           title: l10n.pluginsExport,
           extra: [
+            if (!web) const DiagnosticsOneTapRow(),
             ListPageRow(
               icon: AppIcons.copy,
               title: l10n.pluginsCopyDiagnostics,
@@ -85,6 +92,68 @@ class DiagnosticsPage extends ConsumerWidget {
         // it, as groups do.
         const DiagnosticsBundleNote(),
       ],
+    );
+  }
+}
+
+/// 「一键诊断」: collects the manual snapshot and opens a new chat with the
+/// report and this launch's ledgers in the composer. Not sent — the person
+/// reads it before paying for a turn.
+class DiagnosticsOneTapRow extends ConsumerStatefulWidget {
+  const DiagnosticsOneTapRow({super.key});
+
+  @override
+  ConsumerState<DiagnosticsOneTapRow> createState() => _DiagnosticsOneTapRowState();
+}
+
+class _DiagnosticsOneTapRowState extends ConsumerState<DiagnosticsOneTapRow> {
+  bool _busy = false;
+
+  Future<void> _run() async {
+    if (_busy) return;
+    final l10n = context.l10n;
+    final container = ProviderScope.containerOf(context, listen: false);
+    setState(() => _busy = true);
+    try {
+      final snapshot = await container.read(diagnosticsAiSnapshotProvider)(DateTime.now());
+      if (!mounted) return;
+      final prompt = diagnosticsAiPrompt(
+        snapshot: snapshot,
+        intro: l10n.diagnosticsOneTapPrompt,
+        performance: PerfTrace.text(),
+        resources: formatResourceSamples(container.read(resourceProbeProvider).samples),
+      );
+      Navigator.of(context, rootNavigator: true).popUntil((route) => route.isFirst);
+      container.read(homeTabProvider.notifier).showChats();
+      container.read(currentSessionProvider.notifier).select(null);
+      container.read(composeInboxProvider.notifier).push(ComposeRequest(text: prompt));
+    } catch (_) {
+      if (mounted) showBriefNotice(context, l10n.diagnosticsOneTapFailed);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return ListPageRow(
+      key: const ValueKey('diagnostics-one-tap'),
+      icon: AppIcons.askAi,
+      title: l10n.diagnosticsOneTap,
+      subtitle: _busy ? l10n.diagnosticsOneTapWorking : l10n.diagnosticsOneTapSubtitle,
+      trailing: _busy
+          ? SizedBox.square(
+              dimension: 18,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                strokeCap: StrokeCap.round,
+                color: DshColors.of(context).textTertiary,
+              ),
+            )
+          : null,
+      chevron: !_busy,
+      onTap: _busy ? null : _run,
     );
   }
 }

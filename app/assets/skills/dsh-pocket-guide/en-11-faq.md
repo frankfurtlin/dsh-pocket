@@ -15,7 +15,7 @@ Reset and uninstall both delete data on this phone; you rarely need them to fix 
 
 To report a problem, export a diagnostics bundle here. It includes the version, device, bounded engine logs and captured errors, not all system logs or a complete crash history. The app attempts to remove keys and tokens; still inspect the bundle before sharing it.
 
-To let the AI look into it, tap **Let the AI read diagnostics**. The app writes a bounded snapshot for the local engine, then ask the AI to "check the diagnostics". The bundled `dsh-pocket-support` skill walks the symptoms and drafts an issue you can paste.
+To let the AI look into it, tap **One-tap diagnosis**. The app puts a redacted snapshot (environment, connection, settings, any retained system input-method evidence) together with this launch's performance and resource ledgers into a new chat's composer — it does not send it. Review it and send when ready; the AI walks the symptoms and suggests fixes or drafts an issue you can paste.
 
 ### Crashes and automatic failure analysis
 
@@ -35,7 +35,7 @@ After reproducing the problem, use **Capture recent events** under **System inpu
 
 A one-time bounded read of existing fixed-tag system logs retains up to 64 known show/hide requests or input-connection-closed events emitted by this app process from the last two minutes. Typed text, candidates and raw log lines are not exported. Android 12 and some vendor systems may have no matching records; zero events and failures do not prove that the keyboard is healthy. There is no continuous monitoring. Backgrounding the app, leaving Diagnostics or clearing cancels the request. Switching focus in multi-window mode while Diagnostics remains visible does not revoke the one short read already approved.
 
-Results stay in app memory. Only **Let the AI read diagnostics** or a manual bundle export includes them; automatic snapshots do not. Manual AI reports and automatic environment snapshots each atomically replace their own fixed file; neither overwrites the other. Clear the in-memory evidence whenever you want, or restart the app. Clearing cannot retract files already generated or shared.
+Results stay in app memory. Only **One-tap diagnosis** or a manual bundle export includes them; automatic snapshots do not. One-tap diagnosis only fills a new chat's composer; it is not sent automatically and writes no file. Clear the in-memory evidence whenever you want, or restart the app. Clearing cannot retract files already generated or shared.
 
 ## The engine stops in the background, or notifications don't arrive
 
