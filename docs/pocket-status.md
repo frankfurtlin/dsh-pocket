@@ -7,8 +7,8 @@
 
 | 项 | 值 |
 |---|---|
-| 最新发布 | **2.0.5+99**（2026-12-31），36,077,839 B，arm64，`top.frankfurtlin.dshpocket`，sha256 `d37e37af39108cd0cf8b7d8aaf188d4e5f1bfcbe73aedee1348f9d01014dda33`；逐版变更见 [CHANGELOG.md](../CHANGELOG.md) |
-| 开发中 | **2.0.6+100**（修复会话列表并发/重复全量读取；资源账本补采样间隔、帧数、图片缓存与打开前基线；诊断页新增「一键诊断」填入新对话输入框，不自动发送） |
+| 最新发布 | **2.0.6+100**（2027-01-01），36,094,223 B，arm64，`top.frankfurtlin.dshpocket`，sha256 `d6603d62d46ca31c5d5fcaf965a7e8be97137dca262a4b395b9c104ce1893a30`；逐版变更见 [CHANGELOG.md](../CHANGELOG.md) |
+| 开发中 | — |
 | 手机桥 | 26 个 op（含无障碍 8 项），`dsh-pocket-bridge.service` 常开；`/healthz` 的 `phones` 才是真的有手机连着 |
 | 排序/评估 | MMR 多样性重排（`diversity.mmr_lambda=0.65`、重复阈值 0.85、最多换 2 条）+ 离线指标：`python3 tools/pocket/digest.py --evaluate`（baseline vs MMR）、`--evaluate-history N`（回放最近 N 批） |
 | 推送数据 | `tools/pocket/digest.py` **每小时跑、按内容决定发不发**（高分立即 / 攒够 3 条 / 距上次 ≥4h，其余进 pending）；同一 id / 规范化 URL 15 天内不重复；同一新闻话题（跨媒体、跨语言改写与后续讨论）再由本机模型判定，只有 high 置信度才丢、模型失败保留全部；源：AI HOT、GitHub Trending、Product Hunt、Hacker News、arXiv（配额 2）、市场报告、中国高层会议 + **配置里的 feeds（现在 6 路：TechCrunch AI / MIT Tech Review / Ars Technica / OpenAI News / 量子位 / 少数派）**；加源只改 interests.json 的 feeds；`history/` 不按天删；`archive_history.py` 每 6 小时归档 COS `pocket/digest/<secret>/`；**中国高层会议最近 14 天每场会议全收并标「重要」，权重 1.8（2026-12-30）；GitHub Trending 每日新项目（15 天状态去重后）全收并标「重要」，权重 1.6；Product Hunt 权重 1.4（2026-12-27）** |
