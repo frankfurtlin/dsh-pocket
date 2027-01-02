@@ -14249,7 +14249,7 @@ abstract class L10n {
   /// No description provided for @helpChatBody.
   ///
   /// In zh, this message translates to:
-  /// **'底部输入框发送消息，可以带附件、引用上一条内容。新对话页的四张建议卡会结合最近会话、置顶会话和当前工作区在本地生成，点一下把对应历史对话引用和问题填进输入框，不会自动发送；可在 设置 › 界面 › 聊天建议 关闭。一次回复里的工具调用默认折成一段，点开才展开。左下角切会话，长按可重命名或删除。'**
+  /// **'底部输入框发送消息，可以带附件、引用上一条内容。新对话页的四张建议卡会结合最近会话、置顶会话和当前工作区在本地生成，其中「复盘最近」和「给点新点子」只看最近 2 天更新过的会话（每条最多引用 3 条）；点一下把对应历史对话引用和问题填进输入框，不会自动发送；可在 设置 › 界面 › 聊天建议 关闭。一次回复里的工具调用默认折成一段，点开才展开。左下角切会话，长按可重命名或删除。'**
   String get helpChatBody;
 
   /// No description provided for @helpTerminalTitle.
@@ -31961,13 +31961,13 @@ abstract class L10n {
   /// No description provided for @viewSuggestRecapHint.
   ///
   /// In zh, this message translates to:
-  /// **'串起 {count} 条'**
+  /// **'近2天·{count}条'**
   String viewSuggestRecapHint(int count);
 
   /// No description provided for @viewSuggestRecapPrompt.
   ///
   /// In zh, this message translates to:
-  /// **'把最近这几个会话放在一起看：{mentions}。按主题整理我最近在忙什么，找出反复卡住的地方和还没收尾的事，再告诉我今天最值得推进的 3 件事。'**
+  /// **'把我最近 2 天的会话放在一起看：{mentions}。按主题整理我最近在忙什么，找出反复卡住的地方和还没收尾的事，再告诉我今天最值得推进的 3 件事。'**
   String viewSuggestRecapPrompt(String mentions);
 
   /// No description provided for @viewSuggestProject.
@@ -32021,13 +32021,13 @@ abstract class L10n {
   /// No description provided for @viewSuggestIdeasHint.
   ///
   /// In zh, this message translates to:
-  /// **'基于最近工作'**
+  /// **'基于近2天'**
   String get viewSuggestIdeasHint;
 
   /// No description provided for @viewSuggestIdeasPrompt.
   ///
   /// In zh, this message translates to:
-  /// **'参考 {mentions}，给我 3 个能马上动手的新方向或改进点子，按价值和耗时排序，并推荐先做哪一个。'**
+  /// **'基于我最近 2 天的会话：{mentions}。给我 3 个能马上动手的新方向或改进点子，按价值和耗时排序，并推荐先做哪一个。'**
   String viewSuggestIdeasPrompt(String mentions);
 
   /// No description provided for @viewSuggestBuild.

@@ -3,7 +3,7 @@
   "helpConnectTitle": "Connect a host",
   "helpConnectBody": "Add a host in Settings → Remote hosts (SSH or web login). Whichever host is selected supplies chat, terminal, files and settings; the status bar at the top shows whether the link is healthy.",
   "helpChatTitle": "Chat",
-  "helpChatBody": "Send from the composer, with attachments or a quote of an earlier message. On the new-chat screen, four suggestion cards are built locally from recent chats, pinned chats and the current workspace; tapping one fills the composer with the matching chat reference and prompt without sending. Turn them off in Settings › Interface › Chat suggestions. Tool calls in a reply are folded into one block until opened. Switch sessions from the bottom-left; long-press to rename or delete.",
+  "helpChatBody": "Send from the composer, with attachments or a quote of an earlier message. On the new-chat screen, four suggestion cards are built locally from recent chats, pinned chats and the current workspace; Recap and Fresh ideas only look at chats updated in the last 2 days (up to 3 references each); tapping one fills the composer with the matching chat reference and prompt without sending. Turn them off in Settings › Interface › Chat suggestions. Tool calls in a reply are folded into one block until opened. Switch sessions from the bottom-left; long-press to rename or delete.",
   "helpTerminalTitle": "Terminal and files",
   "helpTerminalBody": "The agent can run commands in a session, and the sidebar terminal connects straight to the current host. The files page browses the host workspace, previews and downloads files without a separate SSH client.",
   "helpPhoneTitle": "Phone control",

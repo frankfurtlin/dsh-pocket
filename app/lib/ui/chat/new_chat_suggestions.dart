@@ -17,6 +17,10 @@ import 'empty_state.dart';
 /// 卡片副标题的最大视觉宽度（全角按 2、半角按 1 计）：两列时保证详情一行放得下。
 const suggestionDetailUnits = 14;
 
+/// 「复盘最近」和「给点新点子」只看最近两天的会话；Host 每条消息最多带 3 条会话引用。
+const suggestionRecentWindow = Duration(hours: 48);
+const suggestionMaxSessionRefs = 3;
+
 /// 把会话标题/工作区名压成副标题长度；放不下时截断并补省略号。
 String compactSuggestionText(String text, {int maxUnits = suggestionDetailUnits}) {
   final cleaned = text.replaceAll(RegExp(r'\s+'), ' ').trim();
@@ -101,9 +105,12 @@ List<ChatSuggestion> buildNewChatSuggestions({
   List<String> pinnedSessionIds = const [],
   bool canReferenceSessions = false,
   L10n? l10n,
+  DateTime? now,
 }) {
   final l = l10n ?? appL10n;
+  final nowDt = now ?? DateTime.now();
   final titled = _titledSessions(sessions);
+  final recent = titled.where((s) => nowDt.difference(s.updatedAt) <= suggestionRecentWindow).toList();
   final drafts = <_Draft>[];
   final usedLabels = <String>{};
 
@@ -140,7 +147,7 @@ List<ChatSuggestion> buildNewChatSuggestions({
       );
     }
 
-    final recapPool = titled.take(3).toList();
+    final recapPool = recent.take(suggestionMaxSessionRefs).toList();
     if (recapPool.length >= 2) {
       add(
         _Draft(
@@ -183,15 +190,17 @@ List<ChatSuggestion> buildNewChatSuggestions({
       );
     }
 
-    final ideaPool = titled.take(2).toList();
-    add(
-      _Draft(
-        AppIcons.tip,
-        l.viewSuggestIdeas,
-        l.viewSuggestIdeasPrompt(_mentionsOf(ideaPool, canonical: canReferenceSessions, l: l)),
-        detail: l.viewSuggestIdeasHint,
-      ),
-    );
+    final ideaPool = recent.take(suggestionMaxSessionRefs).toList();
+    if (ideaPool.isNotEmpty) {
+      add(
+        _Draft(
+          AppIcons.tip,
+          l.viewSuggestIdeas,
+          l.viewSuggestIdeasPrompt(_mentionsOf(ideaPool, canonical: canReferenceSessions, l: l)),
+          detail: l.viewSuggestIdeasHint,
+        ),
+      );
+    }
 
     if (drafts.length < 4) {
       add(_Draft(AppIcons.tool, l.viewSuggestBuild, l.viewSuggestBuildPrompt, detail: l.viewSuggestBuildHint));

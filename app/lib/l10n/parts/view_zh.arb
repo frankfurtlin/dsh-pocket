@@ -609,7 +609,7 @@
     }
   },
   "viewSuggestRecap": "复盘最近",
-  "viewSuggestRecapHint": "串起 {count} 条",
+  "viewSuggestRecapHint": "近2天·{count}条",
   "@viewSuggestRecapHint": {
     "placeholders": {
       "count": {
@@ -617,7 +617,7 @@
       }
     }
   },
-  "viewSuggestRecapPrompt": "把最近这几个会话放在一起看：{mentions}。按主题整理我最近在忙什么，找出反复卡住的地方和还没收尾的事，再告诉我今天最值得推进的 3 件事。",
+  "viewSuggestRecapPrompt": "把我最近 2 天的会话放在一起看：{mentions}。按主题整理我最近在忙什么，找出反复卡住的地方和还没收尾的事，再告诉我今天最值得推进的 3 件事。",
   "@viewSuggestRecapPrompt": {
     "placeholders": {
       "mentions": {
@@ -647,8 +647,8 @@
   "viewSuggestInspectHint": "结构和最近改动",
   "viewSuggestInspectPrompt": "先看看当前工作区：列出主要目录和最近改动，说明这个项目在做什么，并指出最值得先动的一处。",
   "viewSuggestIdeas": "给点新点子",
-  "viewSuggestIdeasHint": "基于最近工作",
-  "viewSuggestIdeasPrompt": "参考 {mentions}，给我 3 个能马上动手的新方向或改进点子，按价值和耗时排序，并推荐先做哪一个。",
+  "viewSuggestIdeasHint": "基于近2天",
+  "viewSuggestIdeasPrompt": "基于我最近 2 天的会话：{mentions}。给我 3 个能马上动手的新方向或改进点子，按价值和耗时排序，并推荐先做哪一个。",
   "@viewSuggestIdeasPrompt": {
     "placeholders": {
       "mentions": {

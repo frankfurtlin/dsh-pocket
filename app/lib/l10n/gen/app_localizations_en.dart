@@ -8195,7 +8195,7 @@ class L10nEn extends L10n {
 
   @override
   String get helpChatBody =>
-      'Send from the composer, with attachments or a quote of an earlier message. On the new-chat screen, four suggestion cards are built locally from recent chats, pinned chats and the current workspace; tapping one fills the composer with the matching chat reference and prompt without sending. Turn them off in Settings › Interface › Chat suggestions. Tool calls in a reply are folded into one block until opened. Switch sessions from the bottom-left; long-press to rename or delete.';
+      'Send from the composer, with attachments or a quote of an earlier message. On the new-chat screen, four suggestion cards are built locally from recent chats, pinned chats and the current workspace; Recap and Fresh ideas only look at chats updated in the last 2 days (up to 3 references each); tapping one fills the composer with the matching chat reference and prompt without sending. Turn them off in Settings › Interface › Chat suggestions. Tool calls in a reply are folded into one block until opened. Switch sessions from the bottom-left; long-press to rename or delete.';
 
   @override
   String get helpTerminalTitle => 'Terminal and files';
@@ -18611,12 +18611,12 @@ class L10nEn extends L10n {
 
   @override
   String viewSuggestRecapHint(int count) {
-    return 'Recap $count chats';
+    return '2d, $count chats';
   }
 
   @override
   String viewSuggestRecapPrompt(String mentions) {
-    return 'Look at these recent conversations together: $mentions. Group what I\'ve been working on, call out repeated blockers and loose ends, and give me the top 3 things worth pushing today.';
+    return 'Look at my conversations from the last 2 days together: $mentions. Group what I\'ve been working on, call out repeated blockers and loose ends, and give me the top 3 things worth pushing today.';
   }
 
   @override
@@ -18649,11 +18649,11 @@ class L10nEn extends L10n {
   String get viewSuggestIdeas => 'Fresh ideas';
 
   @override
-  String get viewSuggestIdeasHint => 'Based on work';
+  String get viewSuggestIdeasHint => 'Last 2 days';
 
   @override
   String viewSuggestIdeasPrompt(String mentions) {
-    return 'Based on $mentions, give me 3 new directions or improvement ideas I can start right away, ranked by value and effort, and recommend the first one.';
+    return 'Based on my conversations from the last 2 days: $mentions. Give me 3 new directions or improvement ideas I can start right away, ranked by value and effort, and recommend the first one.';
   }
 
   @override

@@ -7737,7 +7737,7 @@ class L10nZh extends L10n {
 
   @override
   String get helpChatBody =>
-      '底部输入框发送消息，可以带附件、引用上一条内容。新对话页的四张建议卡会结合最近会话、置顶会话和当前工作区在本地生成，点一下把对应历史对话引用和问题填进输入框，不会自动发送；可在 设置 › 界面 › 聊天建议 关闭。一次回复里的工具调用默认折成一段，点开才展开。左下角切会话，长按可重命名或删除。';
+      '底部输入框发送消息，可以带附件、引用上一条内容。新对话页的四张建议卡会结合最近会话、置顶会话和当前工作区在本地生成，其中「复盘最近」和「给点新点子」只看最近 2 天更新过的会话（每条最多引用 3 条）；点一下把对应历史对话引用和问题填进输入框，不会自动发送；可在 设置 › 界面 › 聊天建议 关闭。一次回复里的工具调用默认折成一段，点开才展开。左下角切会话，长按可重命名或删除。';
 
   @override
   String get helpTerminalTitle => '终端与文件';
@@ -17547,12 +17547,12 @@ class L10nZh extends L10n {
 
   @override
   String viewSuggestRecapHint(int count) {
-    return '串起 $count 条';
+    return '近2天·$count条';
   }
 
   @override
   String viewSuggestRecapPrompt(String mentions) {
-    return '把最近这几个会话放在一起看：$mentions。按主题整理我最近在忙什么，找出反复卡住的地方和还没收尾的事，再告诉我今天最值得推进的 3 件事。';
+    return '把我最近 2 天的会话放在一起看：$mentions。按主题整理我最近在忙什么，找出反复卡住的地方和还没收尾的事，再告诉我今天最值得推进的 3 件事。';
   }
 
   @override
@@ -17584,11 +17584,11 @@ class L10nZh extends L10n {
   String get viewSuggestIdeas => '给点新点子';
 
   @override
-  String get viewSuggestIdeasHint => '基于最近工作';
+  String get viewSuggestIdeasHint => '基于近2天';
 
   @override
   String viewSuggestIdeasPrompt(String mentions) {
-    return '参考 $mentions，给我 3 个能马上动手的新方向或改进点子，按价值和耗时排序，并推荐先做哪一个。';
+    return '基于我最近 2 天的会话：$mentions。给我 3 个能马上动手的新方向或改进点子，按价值和耗时排序，并推荐先做哪一个。';
   }
 
   @override

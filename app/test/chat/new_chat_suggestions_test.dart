@@ -19,6 +19,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+final _now = DateTime(2027, 1, 2, 12);
+
 SessionSummary _session(
   String id,
   String title, {
@@ -27,7 +29,7 @@ SessionSummary _session(
   bool agentAvailable = true,
 }) => SessionSummary(
   sessionId: id,
-  updatedAt: DateTime(2027, 1, 2, 12).subtract(Duration(minutes: minutesAgo)),
+  updatedAt: _now.subtract(Duration(minutes: minutesAgo)),
   running: running,
   blank: false,
   agentAvailable: agentAvailable,
@@ -122,13 +124,14 @@ void main() {
     );
 
     final suggestions = buildNewChatSuggestions(
+      now: _now,
       sessions: [latest, second, third],
       currentWorkspace: workspace,
       canReferenceSessions: true,
     );
 
     expect(suggestions.map((s) => s.label).toList(), ['接着上次', '复盘最近', '回到项目', '给点新点子']);
-    expect(suggestions.map((s) => s.detail).toList(), ['修复登录回传', '串起 3 条', 'dsh-pocket', '基于最近工作']);
+    expect(suggestions.map((s) => s.detail).toList(), ['修复登录回传', '近2天·3条', 'dsh-pocket', '基于近2天']);
     expect(suggestions[0].prompt, contains(formatSessionMention('s1', '修复登录回传')));
     expect(suggestions[1].prompt, contains(formatSessionMention('s1', '修复登录回传')));
     expect(suggestions[1].prompt, contains(formatSessionMention('s2', '补消息源')));
@@ -141,6 +144,7 @@ void main() {
   test('running latest session becomes a progress card', () {
     final running = _session('s1', '跑一轮回归', minutesAgo: 5, running: true);
     final suggestions = buildNewChatSuggestions(
+      now: _now,
       sessions: [running],
       currentWorkspace: null,
       canReferenceSessions: true,
@@ -162,6 +166,7 @@ void main() {
     );
 
     final suggestions = buildNewChatSuggestions(
+      now: _now,
       sessions: [latest, pinned],
       currentWorkspace: workspace,
       pinnedSessionIds: ['s2'],
@@ -178,6 +183,7 @@ void main() {
 
   test('no history shows four grounded fallbacks', () {
     final suggestions = buildNewChatSuggestions(
+      now: _now,
       sessions: const [],
       currentWorkspace: null,
       canReferenceSessions: true,
@@ -195,6 +201,66 @@ void main() {
     expect(compact.length, lessThan('APP端新会话推荐的四个问题太笨了'.length));
     expect(compactSuggestionText('补消息源'), '补消息源');
     expect(compactSuggestionText('a\n b\tc'), 'a b c');
+  });
+
+  test('recap and ideas only use sessions updated in the last 48 hours', () {
+    final recentA = _session('s1', '近两天甲', minutesAgo: 30);
+    final recentB = _session('s2', '近两天乙', minutesAgo: 60 * 20);
+    final old = _session('s3', '三天前旧会话', minutesAgo: 60 * 72);
+    final suggestions = buildNewChatSuggestions(
+      now: _now,
+      sessions: [old, recentB, recentA],
+      currentWorkspace: null,
+      canReferenceSessions: true,
+    );
+
+    expect(suggestions.map((s) => s.label).toList(), ['接着上次', '复盘最近', '看看这里', '给点新点子']);
+    expect(suggestions[1].detail, '近2天·2条');
+    for (final index in [1, 3]) {
+      final prompt = suggestions[index].prompt;
+      expect(prompt, contains(formatSessionMention('s1', '近两天甲')));
+      expect(prompt, contains(formatSessionMention('s2', '近两天乙')));
+      expect(prompt, isNot(contains('三天前旧会话')));
+    }
+  });
+
+  test('the 48-hour window keeps at most three most recent session references', () {
+    final first = _session('s1', '最近一', minutesAgo: 10);
+    final second = _session('s2', '最近二', minutesAgo: 60 * 8);
+    final third = _session('s3', '最近三', minutesAgo: 60 * 30);
+    final fourth = _session('s4', '最近四', minutesAgo: 60 * 47);
+    final suggestions = buildNewChatSuggestions(
+      now: _now,
+      sessions: [fourth, third, second, first],
+      currentWorkspace: null,
+      canReferenceSessions: true,
+    );
+
+    final recap = suggestions.firstWhere((s) => s.label == '复盘最近');
+    final ideas = suggestions.firstWhere((s) => s.label == '给点新点子');
+    expect(recap.detail, '近2天·3条');
+    for (final prompt in [recap.prompt, ideas.prompt]) {
+      for (final session in [first, second, third]) {
+        expect(prompt, contains(formatSessionMention(session.sessionId, session.title!)));
+      }
+      expect(prompt, isNot(contains('最近四')));
+    }
+  });
+
+  test('recap and ideas disappear when nothing was updated in the last 48 hours', () {
+    final oldA = _session('s1', '旧会话甲', minutesAgo: 60 * 72);
+    final oldB = _session('s2', '旧会话乙', minutesAgo: 60 * 96);
+    final suggestions = buildNewChatSuggestions(
+      now: _now,
+      sessions: [oldA, oldB],
+      currentWorkspace: null,
+      canReferenceSessions: true,
+    );
+
+    expect(suggestions.map((s) => s.label).toList(), ['接着上次', '看看这里', '找点活干', '检查 Git']);
+    for (final suggestion in suggestions.where((s) => s.label != '接着上次')) {
+      expect(suggestion.prompt, isNot(contains('dsh-session:')));
+    }
   });
 
   test('suggestion prompt fills a session reference chip, also over an existing draft', () {
@@ -233,13 +299,14 @@ void main() {
     );
 
     final suggestions = buildNewChatSuggestions(
+      now: _now,
       sessions: [latest, second],
       currentWorkspace: workspace,
       canReferenceSessions: true,
     );
 
     expect(suggestions.map((s) => s.label).toList(), ['Pick up', 'Recap', 'Project', 'Fresh ideas']);
-    expect(suggestions.map((s) => s.detail).toList(), ['Fix login', 'Recap 2 chats', 'dsh-pocket', 'Based on work']);
+    expect(suggestions.map((s) => s.detail).toList(), ['Fix login', '2d, 2 chats', 'dsh-pocket', 'Last 2 days']);
     expect(suggestions[0].prompt, contains(formatSessionMention('s1', 'Fix login')));
   });
 
@@ -268,6 +335,7 @@ void main() {
     await container.read(sessionsProvider.future);
     final inputs = container.read(newChatSuggestionInputsProvider);
     final suggestions = buildNewChatSuggestions(
+      now: _now,
       sessions: inputs.sessions,
       currentWorkspace: inputs.currentWorkspace,
       pinnedSessionIds: inputs.pinnedSessionIds,
@@ -390,6 +458,7 @@ void main() {
       sessionIds: ['s1'],
     );
     final suggestions = buildNewChatSuggestions(
+      now: _now,
       sessions: [latest],
       currentWorkspace: workspace,
       canReferenceSessions: true,
@@ -403,6 +472,7 @@ void main() {
     final older = _session('s-old', '旧会话', minutesAgo: 120);
     final newest = _session('s-new', '修复 ] 问题', minutesAgo: 5);
     final suggestions = buildNewChatSuggestions(
+      now: _now,
       sessions: [older, newest],
       currentWorkspace: null,
       canReferenceSessions: true,
@@ -413,6 +483,7 @@ void main() {
     AppLocale.use(AppLocale.en);
     addTearDown(() => AppLocale.use(AppLocale.zhCN));
     final plain = buildNewChatSuggestions(
+      now: _now,
       sessions: [newest],
       currentWorkspace: null,
       canReferenceSessions: false,
@@ -447,6 +518,7 @@ void main() {
     final en = lookupL10n(AppLocale.en);
     final latest = _session('s1', 'Fix login', minutesAgo: 10);
     final suggestions = buildNewChatSuggestions(
+      now: _now,
       sessions: [latest],
       currentWorkspace: null,
       canReferenceSessions: true,
@@ -471,6 +543,7 @@ void main() {
               builder: (context) => Column(
                 children: [
                   for (final suggestion in buildNewChatSuggestions(
+      now: _now,
                     sessions: [latest],
                     currentWorkspace: null,
                     canReferenceSessions: true,
@@ -503,6 +576,7 @@ void main() {
       sessionIds: ['s1', 's2'],
     );
     final suggestions = buildNewChatSuggestions(
+      now: _now,
       sessions: [latest, second],
       currentWorkspace: workspace,
       canReferenceSessions: true,

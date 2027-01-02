@@ -83,7 +83,12 @@ App 连的是**你自己的 DSH 主机**（`dsh.frankfurtlin.top`，DSH 本体�
   来源列表里，可单独开关（保存在该密钥的 `sources.json`，下一轮生效）：
   - 柳叶刀（The Lancet，RSS 1.0/RDF）：`thelancet.com/rssfeed/lancet_current.xml`，`journal` 档 1.3。
   - 机器人 / 具身智能：IEEE Spectrum Robotics、量子位机器人/具身智能标签（量子位多路按前缀合并计数）。
-  - 雪球：今日话题、热帖（`social` 档 0.8，两路按前缀合并计数）。
+  - 雪球：今日话题、热帖（`social` 档 0.8，两路按前缀合并计数；这两路把整段正文塞进
+    title，配置 `title_summary: true` + `title_max: 30`：抓取时先用 `shorten_title`
+    压出一个不超过 30 字的兜底标题（优先句末，其次逗号/空格，截断补「…」）用于打分和
+    候选日志；最终入选后在摘要同一次模型调用里额外生成 2-24 字的概括式 `title`（建议 12-20 字，简体中文，
+    自己总结、不照抄或截取原文开头、不用省略号）替换推送标题，摘要与正文仍用完整
+    `description`）。
   - 东方财富：策略研报、券商晨报（`research` 档 1.1）与黄金白银/工业金属搜索（RSSHub）；
     这几路不按东方财富前缀合并计数，避免研报挤掉黄金/工业金属。
   - 同花顺 7×24 快讯、财联社电报：走现有方向词过滤，不把整屏地缘快讯全收进来。
@@ -122,9 +127,12 @@ App 连的是**你自己的 DSH 主机**（`dsh.frankfurtlin.top`，DSH 本体�
 - 消息里的 **AI 摘要**（`aiSummary` 的 `tldr/points/why`）和 **AI 全文提炼**
   （`aiDetail.sections[].h/p`）都必须是**简体中文**，不管原文是英语、日语还是中文；
   只有模型名、产品名、数据集名、版本号等专有名词可以保留原文。
+- `title_summary: true` 的来源（当前是两路雪球）由同一份摘要回答带一个 `title`，也必须是
+  简体中文且 2-24 字（建议 12-20 字）；第一次校验不合格会带修复指令重试，重试仍不合格则保留抓取时的截断
+  标题兜底，不丢摘要。普通来源的提示词不要求 `title`，缓存键也保持不变。
 - 提示词要求中文不够，`digest.py` 必须在第一次返回、重试（`strict=false` 也不放松）、
-  缓存命中三条路径都校验语言；英文结果不落库。App 没有 `aiSummary` 时退回的是原文摘要，
-  不能拿它当 AI 摘要。
+  缓存命中三条路径都校验语言（标题同样校验中文）；英文结果不落库。App 没有 `aiSummary`
+  时退回的是原文摘要，不能拿它当 AI 摘要。
 - 改 `summary-v3` 提示词 / 校验 / 缓存时同步跑 `tools/pocket/tests/test_digest_summary.py`；
   该测试会检查顶层定义不重复、只有一个 `__main__`（cron 跑脚本，测试 import，必须是同一份）。
 - 模型通道：`digest.py` 直连本机 `llm-gateway`（OpenAI 兼容 `/v1`，默认
@@ -162,7 +170,8 @@ App 连的是**你自己的 DSH 主机**（`dsh.frankfurtlin.top`，DSH 本体�
   `pocket/digest/<secret>/`，按本地记录的字节数跳过没变的文件；本地一份都不删，
   App 始终读本地。
 - 已经发出去的批次缺 `aiSummary` / `aiDetail` 时，用 `python3 backfill_summary.py`
-  回填（`--dry-run` 先看，`--limit N` 试水）：它只补模型字段，不动条目与排序。
+  回填（`--dry-run` 先看，`--limit N` 试水）：它只补模型字段，回填缺摘要的
+  `title_summary` 来源时也会把截断标题换成概括式标题，不动条目与排序。
 - 链接下钻规则升级后（例如新增 X / 知乎解析），用 `python3 backfill_summary.py --refresh-links`
   重写当前批次的 X/知乎条目；加 `--history N` 连同最近 N 批历史。抓不到正文时不清空旧摘要。
 

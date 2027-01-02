@@ -132,7 +132,7 @@ def main() -> int:
         target = stored.get(str(item.get('id')))
         if target is None:
             continue
-        for field in ('aiSummary', 'aiDetail'):
+        for field in ('title', 'aiSummary', 'aiDetail'):
             if item.get(field):
                 target[field] = item[field]
     digest._write_atomic(history_path, batch)
@@ -218,7 +218,7 @@ def refresh_link_items(digest, root: str, *, history_rounds: int = 0,
                 for item in payload.get('items') or []:
                     target = stored.get(str(item.get('id')))
                     if isinstance(target, dict):
-                        for field in ('aiSummary', 'aiDetail'):
+                        for field in ('title', 'aiSummary', 'aiDetail'):
                             if item.get(field):
                                 target[field] = item[field]
                 digest._write_atomic(history_path, batch)

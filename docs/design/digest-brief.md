@@ -160,6 +160,15 @@
   「机器人与具身智能」「医学与健康」「黄金白银」「工业金属」，资源品关键词从「A 股与资源品」
   拆出；`_parse_feed` 支持 RSS 1.0（RDF）与 `dc:date`；回归测试见
   `tools/pocket/tests/test_digest_new_sources.py` 与 `test_sources_api.py`。
+- 雪球两路 feed 的 title 是整段正文，配置 `title_summary: true` + `title_max: 30`：
+  抓取阶段用 `shorten_title` 压出不超过 30 字的占位/兜底标题（优先句末，其次逗号/顿号/
+  冒号/空格，最后硬截并补「…」），用于打分、去重与候选日志；最终入选后在摘要同一次
+  模型调用里额外生成 2-24 字（建议 12-20 字）的简体中文概括式 `title`（自己总结，不照抄
+  或截取原文开头，不用省略号，不带来源模板），校验通过后替换 `item.title` 再写 digest /
+  history。标题首次不合格会重试，重试仍不合格、摘要被禁用或条目超出 `summary.max_items`
+  时退回占位短标题；摘要与正文仍用完整 `description`。普通来源不要求 `title`，提示词与
+  缓存键不变；需要标题的条目缓存键额外带 `title-v1`，缓存命中时恢复标题，缓存里缺标题
+  会重新生成。回归测试见 `test_digest_summary.py` 与 `test_digest_new_sources.py`。
 - 中国高层会议（2026-12-30）：内置源「中国高层会议」读取中国高层会议体系页面的会议台账，
   只取最近 `gov_meetings_window_days`（默认 14）天的会议，一场会议一条（链接带 `#m=<id>`
   直达该场档案）。`source_kinds` 记为 `policy` 档（权重 1.8，全站最高），并进

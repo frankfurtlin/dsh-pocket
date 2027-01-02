@@ -7,7 +7,7 @@
   "arxiv_days": 7,
   "_note_gov_meetings_window": "中国高层会议来源只取最近 N 天的会议（默认 14）。那个页面是 2012–2026 的全量台账（149 场），不截窗口的话首轮会把一百多场旧会议一起推出来；写坏了/写小了的非正数按 1 天算。上限被代码卡在 STATE_KEEP_DAYS-1=14 天：state 只记 15 天，窗口再长会在状态过期后把同一场会议重推一次，写大也只按 14 天算并 warn。",
   "gov_meetings_window_days": 14,
-  "_note_summary": "AI 中文摘要（2026-12-02 第七批：summary-v3）：提示词、JSON 解析与字数预算都在 digest.py，模型调用直连本机 llm-gateway（127.0.0.1:4010，一次调用同时产出 aiSummary 与 aiDetail），App 端按 items[].aiSummary / items[].aiDetail 渲染，字段缺失时回退。enabled=false 整块关掉（不调用模型、不花钱）；prompt_version 进缓存键，改它等于让旧缓存全部失效；max_items 只给最终入选的前 N 条生成（0 = 不限）；model 会写进 aiSummary.model，必须是 llm-gateway 提供的模型（当前 deepseek-v4.1-flash）。",
+  "_note_summary": "AI 中文摘要（2026-12-02 第七批：summary-v3）：提示词、JSON 解析与字数预算都在 digest.py，模型调用直连本机 llm-gateway（127.0.0.1:4010，一次调用同时产出 aiSummary 与 aiDetail），App 端按 items[].aiSummary / items[].aiDetail 渲染，字段缺失时回退。enabled=false 整块关掉（不调用模型、不花钱）；prompt_version 进缓存键，改它等于让旧缓存全部失效；max_items 只给最终入选的前 N 条生成（0 = 不限）；model 会写进 aiSummary.model，必须是 llm-gateway 提供的模型（当前 deepseek-v4.1-flash）。feeds 里标 title_summary=true 的来源（当前是两路雪球）会要求模型额外生成 2-24 字（建议 12-20 字）的概括式 title 替换 title_max 截断兜底标题；标题生成失败或摘要被跳过时仍用截断标题。",
   "summary": {
     "enabled": true,
     "prompt_version": "summary-v3-zh",
@@ -692,14 +692,18 @@
       "url": "https://rsshub.bestblogs.dev/xueqiu/today",
       "base": 5,
       "topic": "A 股与资源品",
-      "max": 10
+      "max": 10,
+      "title_max": 30,
+      "title_summary": true
     },
     {
       "name": "雪球：热帖",
       "url": "https://rsshub.bestblogs.dev/xueqiu/hots",
       "base": 4,
       "topic": "A 股与资源品",
-      "max": 10
+      "max": 10,
+      "title_max": 30,
+      "title_summary": true
     },
     {
       "name": "东方财富：策略研报",

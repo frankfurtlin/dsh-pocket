@@ -9,6 +9,7 @@
   校验：3-5 条要点、空字段、坏类型；超 5 条截断
   生成：aiSummary 字段齐全（tldr/points/why/lang/model/at）、成功计数
   缓存：二次运行 0 次模型调用、prompt_version 变更后重新调用、7 天过期
+  概括式标题：title_summary 来源由模型生成 title 并替换截断兜底；普通来源不变
   失败隔离：单条失败只缺该条 aiSummary，其它条目照常、统计 failed=1
   dry-run：完全不调用模型，只打印「将生成 n 条摘要，dry-run 跳过」
   通道：直连 llm-gateway 的请求结构/鉴权、缺 key 时不可用、HTTP 错误不泄露 key
@@ -63,10 +64,17 @@ SUMMARY = {
 }
 
 CFG = {'summary': {'enabled': True, 'prompt_version': 'summary-v3-zh', 'max_items': 12, 'model': 'deepseek-v4.1-flash'}}
+TITLE_SOURCE = '雪球：今日话题'
+CFG_TITLE = {'summary': dict(CFG['summary']), 'feeds': [
+    {'name': TITLE_SOURCE, 'title_summary': True},
+]}
+FALLBACK_TITLE = '我上个月说过27年开始，铝的做空逻辑…'
+SUMMARY_TITLE = '2027年铝做空逻辑将被逐一证伪'
 
 
-def item(item_id: str, title: str = '标题', body: str = '正文内容') -> dict:
-    return {'id': item_id, 'title': title, 'summary': body, 'source': '媒体'}
+def item(item_id: str, title: str = '标题', body: str = '正文内容',
+         source: str = '媒体') -> dict:
+    return {'id': item_id, 'title': title, 'summary': body, 'source': source}
 
 
 class FakeChannel:
@@ -103,6 +111,23 @@ class FakeChannel:
 
     def model_calls(self) -> int:
         return len(self.calls)
+
+
+class SequenceChannel(FakeChannel):
+    """按调用顺序返回回答，用来模拟第一次不合格、重试合格。"""
+
+    def __init__(self, responses: list[dict], **kwargs):
+        super().__init__({}, **kwargs)
+        self.responses = list(responses)
+
+    def complete(self, system, messages):
+        user_text = messages[0]['content'][0]['text']
+        self.calls.append((system, user_text))
+        if not self.responses:
+            raise digest.SummaryError('没有更多预设回答')
+        value = self.responses.pop(0)
+        return {'text': json.dumps(value, ensure_ascii=False), 'usage': {}, 'finish': 'stop'}
+
 
 def capture_stderr(fn, *args, **kwargs):
     buffer = io.StringIO()
@@ -161,6 +186,11 @@ class CacheKeyTest(SummaryTestCase):
         self.assertNotEqual(base, digest.summary_cache_key('标题2', '正文', 'summary-v1'))
         self.assertNotEqual(base, digest.summary_cache_key('标题', '正文2', 'summary-v1'))
         self.assertNotEqual(base, digest.summary_cache_key('标题', '正文', 'summary-v2'))
+        self.assertNotEqual(
+            base,
+            digest.summary_cache_key('标题', '正文', 'summary-v1', title_prompt='title-v1'),
+            '需要概括式标题的条目单独成键，不污染普通条目缓存',
+        )
 
 
 class ValidateTest(SummaryTestCase):
@@ -334,6 +364,92 @@ class GenerateTest(SummaryTestCase):
         self.assertNotIn('broken', kept)
         self.assertIn('new', kept)
 
+    def test_title_summary_replaces_truncated_title_and_is_cached(self) -> None:
+        items = [item('x', title=FALLBACK_TITLE, body='正文铝', source=TITLE_SOURCE)]
+        channel = FakeChannel({'正文铝': dict(SUMMARY, title=SUMMARY_TITLE)})
+        stats, _ = capture_stderr(digest.generate_summaries, items, CFG_TITLE, channel)
+        self.assertEqual(stats['generated'], 1)
+        self.assertEqual(items[0]['title'], SUMMARY_TITLE)
+        system = channel.calls[0][0]
+        self.assertIn('"title": string', system)
+        self.assertIn('不要照抄原文开头', system)
+        self.assertIn('不要用省略号', system)
+        self.assertIn('不要以「雪球用户」', system)
+
+        with open(os.path.join(self.tmp.name, 'summary.json'), encoding='utf-8') as handle:
+            entry = next(iter(json.load(handle)['entries'].values()))
+        self.assertEqual(entry['title'], SUMMARY_TITLE)
+
+        again = [item('x', title=FALLBACK_TITLE, body='正文铝', source=TITLE_SOURCE)]
+        second = FakeChannel({})
+        stats2, _ = capture_stderr(digest.generate_summaries, again, CFG_TITLE, second)
+        self.assertEqual(second.model_calls(), 0, '标题也走缓存，二次运行不重复调模型')
+        self.assertEqual(stats2['cached'], 1)
+        self.assertEqual(again[0]['title'], SUMMARY_TITLE)
+
+    def test_ordinary_source_ignores_model_title_and_keeps_prompt(self) -> None:
+        items = [item('a', title='原标题', body='正文甲')]
+        channel = FakeChannel({'正文甲': dict(SUMMARY, title='模型多给的标题')})
+        stats = digest.generate_summaries(items, CFG, channel)
+        self.assertEqual(stats['generated'], 1)
+        self.assertEqual(items[0]['title'], '原标题', '普通源不启用概括式标题')
+        self.assertNotIn('"title": string', channel.calls[0][0])
+
+    def test_title_summary_retries_when_title_is_missing(self) -> None:
+        items = [item('x', title=FALLBACK_TITLE, body='正文铝', source=TITLE_SOURCE)]
+        channel = SequenceChannel([
+            SUMMARY,
+            dict(SUMMARY, title=SUMMARY_TITLE),
+        ])
+        stats, _ = capture_stderr(digest.generate_summaries, items, CFG_TITLE, channel)
+        self.assertEqual(stats['generated'], 1)
+        self.assertEqual(stats['failed'], 0)
+        self.assertEqual(channel.model_calls(), 2)
+        self.assertEqual(items[0]['title'], SUMMARY_TITLE)
+        self.assertIn('title', channel.calls[1][1], '重试指令要求补上 title')
+
+    def test_title_summary_falls_back_without_losing_summary(self) -> None:
+        items = [item('x', title=FALLBACK_TITLE, body='正文铝', source=TITLE_SOURCE)]
+        channel = SequenceChannel([
+            dict(SUMMARY, title='Aluminum short thesis gets disproved in 2027'),
+            dict(SUMMARY, title='Aluminum short thesis gets disproved in 2027'),
+        ])
+        stats, _ = capture_stderr(digest.generate_summaries, items, CFG_TITLE, channel)
+        self.assertEqual(stats['generated'], 1)
+        self.assertEqual(stats['failed'], 0)
+        self.assertEqual(channel.model_calls(), 2)
+        self.assertEqual(items[0]['title'], FALLBACK_TITLE, '标题不合格时保留截断兜底')
+        self.assertIn('aiSummary', items[0])
+
+        with open(os.path.join(self.tmp.name, 'summary.json'), encoding='utf-8') as handle:
+            entry = next(iter(json.load(handle)['entries'].values()))
+        self.assertNotIn('title', entry)
+
+        # 缓存里没有合格标题时，下次运行重新生成，而不是一直用截断标题。
+        again = [item('x', title=FALLBACK_TITLE, body='正文铝', source=TITLE_SOURCE)]
+        retry = FakeChannel({'正文铝': dict(SUMMARY, title=SUMMARY_TITLE)})
+        stats2 = digest.generate_summaries(again, CFG_TITLE, retry)
+        self.assertEqual(retry.model_calls(), 1)
+        self.assertEqual(stats2['cached'], 0)
+        self.assertEqual(again[0]['title'], SUMMARY_TITLE)
+
+    def test_title_summary_overlong_retry_keeps_fallback_title(self) -> None:
+        overlong = '铝做空逻辑将被逐一证伪' + '很长' * 15
+        items = [item('x', title=FALLBACK_TITLE, body='正文铝', source=TITLE_SOURCE)]
+        channel = SequenceChannel([
+            dict(SUMMARY, title=overlong),
+            dict(SUMMARY, title=overlong),
+        ])
+        stats, _ = capture_stderr(digest.generate_summaries, items, CFG_TITLE, channel)
+        self.assertEqual(stats['generated'], 1)
+        self.assertEqual(stats['failed'], 0)
+        self.assertEqual(channel.model_calls(), 2)
+        self.assertEqual(items[0]['title'], FALLBACK_TITLE, '超长标题不截断，直接退回兜底标题')
+        self.assertIn('aiSummary', items[0])
+        with open(os.path.join(self.tmp.name, 'summary.json'), encoding='utf-8') as handle:
+            entry = next(iter(json.load(handle)['entries'].values()))
+        self.assertNotIn('title', entry)
+
 
 class GatewayChannelTest(unittest.TestCase):
     """直连 llm-gateway 的通道：请求形状、鉴权、错误。"""
@@ -417,6 +533,38 @@ class ParseTest(unittest.TestCase):
         repaired = digest.build_summary_messages('标题甲', '正文乙', repair=True)
         self.assertIn('上一次输出不合格', repaired)
         self.assertIn('500', repaired)
+
+        title_prompt = digest.build_summary_system_prompt(with_title=True)
+        self.assertIn('"title": string', title_prompt)
+        self.assertIn('概括', title_prompt)
+        self.assertIn('不要照抄原文开头', title_prompt)
+        self.assertNotIn('"title": string', prompt, '普通来源的提示词不要求 title')
+        title_repair = digest.build_summary_repair(with_title=True)
+        self.assertIn('title（字符串', title_repair)
+        self.assertIn('概括式短标题', title_repair)
+        self.assertIn('title', digest.build_summary_messages(
+            '标题甲', '正文乙', repair=True, with_title=True))
+
+    def test_title_summary_validation_and_lenient_fallback(self) -> None:
+        valid = digest.parse_summary_answer(
+            json.dumps(dict(SUMMARY, title='标题：**铝做空逻辑将被逐一证伪**。'), ensure_ascii=False),
+            CFG, basis='summary', require_title=True, require_detail=True)
+        self.assertEqual(valid['title'], '铝做空逻辑将被逐一证伪')
+        normal = digest.parse_summary_answer(json.dumps(SUMMARY, ensure_ascii=False), CFG, basis='summary')
+        self.assertNotIn('title', normal)
+        for bad in (None, '', 'Aluminum short thesis gets disproved in 2027', 'AI Daily',
+                    '铝做空逻辑…', '铝做空逻辑…将被证伪', '标题…', '短',
+                    '一' * (digest.SUMMARY_TITLE_MAX + 1)):
+            with self.assertRaises(digest.SummaryPayloadError) as caught:
+                digest.parse_summary_answer(
+                    json.dumps(dict(SUMMARY, title=bad), ensure_ascii=False),
+                    CFG, basis='summary', strict=True, require_title=True)
+            self.assertEqual(caught.exception.field, 'title', bad)
+            lenient = digest.parse_summary_answer(
+                json.dumps(dict(SUMMARY, title=bad), ensure_ascii=False),
+                CFG, basis='summary', strict=False, require_title=True)
+            self.assertIsNone(lenient['title'], bad)
+            self.assertIn('tldr', lenient)
 
     def test_prompts_treat_source_text_as_data_not_instructions(self) -> None:
         summary = digest.build_summary_system_prompt()
