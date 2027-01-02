@@ -30,7 +30,7 @@ App 连的是**你自己的 DSH 主机**（`dsh.frankfurtlin.top`，DSH 本体�
 - GitHub Trending 是重点源：`interests.json` 的 `source_kinds` 映射到 `trending`
   （源质量倍数 1.6，高于 official 1.4）；Product Hunt 映射到 `producthunt`（1.4），
   两者都不再按 `media` 的 1.0 计。
-- `quotas.always_include` 目前是 `["GitHub Trending"]`：state 15 天去重后的每个新项目
+- `quotas.always_include` 目前是 `["GitHub Trending", "中国高层会议"]`：state 15 天去重后的每个新项目
   都进本批，不占 `max_items` 名额；同事件合并、跨批 simhash、相关性清零、pending 截断
   和多样性换条都不丢它，GitHub 条目之间也不互相合并。所有 GitHub 条目固定 `tier=P1`
   （App 的「重要」），优先进入每日简报，而且不占其它源每天两条普通 P1 名额。
@@ -76,6 +76,27 @@ App 连的是**你自己的 DSH 主机**（`dsh.frankfurtlin.top`，DSH 本体�
 - 测试：`python3 tools/pocket/tests/test_digest_china_gov_meetings.py`（解析/窗口与
   上限/深链/权重/全收/关闭源/页内重复/发布后不再入选/状态过期不复活）；
   `test_digest_trending.py` 的 always_include 断言同步。
+
+## 默认订阅源新增（2027-01-02）
+
+- `interests.json` 的 `feeds` 从 20 路扩到 32 路，全部自动出现在 App「设置 → 订阅源」的内置
+  来源列表里，可单独开关（保存在该密钥的 `sources.json`，下一轮生效）：
+  - 柳叶刀（The Lancet，RSS 1.0/RDF）：`thelancet.com/rssfeed/lancet_current.xml`，`journal` 档 1.3。
+  - 机器人 / 具身智能：IEEE Spectrum Robotics、量子位机器人/具身智能标签（量子位多路按前缀合并计数）。
+  - 雪球：今日话题、热帖（`social` 档 0.8，两路按前缀合并计数）。
+  - 东方财富：策略研报、券商晨报（`research` 档 1.1）与黄金白银/工业金属搜索（RSSHub）；
+    这几路不按东方财富前缀合并计数，避免研报挤掉黄金/工业金属。
+  - 同花顺 7×24 快讯、财联社电报：走现有方向词过滤，不把整屏地缘快讯全收进来。
+- 新方向：机器人与具身智能、医学与健康、黄金白银、工业金属；原「A 股与资源品」保留 A 股/宏观
+  关键词，资源品关键词拆到两个新方向，并新增开户/荐股/加群/扫码负向词。
+- `_parse_feed` 支持 Atom、RSS 2.0 与 RSS 1.0/RDF（按本地名找 item，日期认 `pubDate`/`dc:date`），
+  RSS 标题去 HTML 标签但不插空格（避免 `<b>黄金</b>、白银` 变成「黄金 、白银」）；
+  `log_server._test_feed` 同步接受 RSS 1.0。
+- 除柳叶刀直连外，雪球/东方财富/同花顺/财联社走 RSSHub 公共实例 `rsshub.bestblogs.dev`；
+  抓取失败只 warn 并返回 0 条，不影响其他源。2027-01-02 已在本机实测 12 路均可抓取/解析，
+  `digest.py --dry-run` 新源均能进入候选与入选。
+- 测试：`tools/pocket/tests/test_digest_new_sources.py`（RSS 1.0 解析、标题清洗、配置/方向/
+  分档、关闭源）与 `test_sources_api.py`（RSS 1.0 自检接受）。
 
 ## 去重：同 URL 与同一新闻话题（2026-12-28）
 

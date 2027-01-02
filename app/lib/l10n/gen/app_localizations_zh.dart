@@ -7736,7 +7736,8 @@ class L10nZh extends L10n {
   String get helpChatTitle => '对话';
 
   @override
-  String get helpChatBody => '底部输入框发送消息，可以带附件、引用上一条内容。一次回复里的工具调用默认折成一段，点开才展开。左下角切会话，长按可重命名或删除。';
+  String get helpChatBody =>
+      '底部输入框发送消息，可以带附件、引用上一条内容。新对话页的四张建议卡会结合最近会话、置顶会话和当前工作区在本地生成，点一下把对应历史对话引用和问题填进输入框，不会自动发送；可在 设置 › 界面 › 聊天建议 关闭。一次回复里的工具调用默认折成一段，点开才展开。左下角切会话，长按可重命名或删除。';
 
   @override
   String get helpTerminalTitle => '终端与文件';
@@ -17518,40 +17519,104 @@ class L10nZh extends L10n {
   String get viewUiMultiple => '可多选';
 
   @override
-  String get viewSuggestWorkspace => '看看工作区';
+  String viewSuggestPlainTitle(String title) {
+    return '「$title」';
+  }
 
   @override
-  String get viewSuggestWorkspacePrompt => '看看工作区里现在有哪些文件和项目，简单介绍一下。';
+  String get viewSuggestContinue => '接着上次';
 
   @override
-  String get viewSuggestWordCount => '写个小脚本';
+  String viewSuggestContinuePrompt(String mention) {
+    return '接着 $mention 的进度继续：先概述已经完成的部分和还没收尾的差事，再问我下一步先做哪件。';
+  }
 
   @override
-  String get viewSuggestWordCountPrompt => '写一个 Python 脚本：统计一个文本文件里出现最多的 20 个词，并运行一次给我看结果。';
+  String get viewSuggestRunning => '盯下进度';
 
   @override
-  String get viewSuggestNode => '新建项目';
+  String get viewSuggestRunningHint => '有会话正在跑';
 
   @override
-  String get viewSuggestNodePrompt => '在工作区新建一个 Node.js 项目，配好 TypeScript 和一个最小的单元测试。';
+  String viewSuggestRunningPrompt(String mention) {
+    return '参考 $mention 正在跑的任务，帮我汇总目前进展、可能的风险和需要我决定的事。';
+  }
 
   @override
-  String get viewSuggestGit => '讲讲 Git';
+  String get viewSuggestRecap => '复盘最近';
 
   @override
-  String get viewSuggestGitPrompt => '用一个具体例子解释 git rebase 和 git merge 的区别，各自什么时候用。';
+  String viewSuggestRecapHint(int count) {
+    return '串起 $count 条';
+  }
 
   @override
-  String get viewSuggestWorkspaceHint => '列出文件和项目';
+  String viewSuggestRecapPrompt(String mentions) {
+    return '把最近这几个会话放在一起看：$mentions。按主题整理我最近在忙什么，找出反复卡住的地方和还没收尾的事，再告诉我今天最值得推进的 3 件事。';
+  }
 
   @override
-  String get viewSuggestWordCountHint => '统计词频并跑一次';
+  String get viewSuggestProject => '回到项目';
 
   @override
-  String get viewSuggestNodeHint => 'Node.js 带测试';
+  String viewSuggestProjectPrompt(String workspace) {
+    return '回到当前工作区「$workspace」：先看看这里的文件、git 状态和最近改动，总结现在做到哪了，再给我下一步建议。';
+  }
 
   @override
-  String get viewSuggestGitHint => 'rebase 和 merge';
+  String get viewSuggestPinned => '回看置顶';
+
+  @override
+  String viewSuggestPinnedPrompt(String mention) {
+    return '翻一下我置顶的 $mention：总结它的目标、已经做到哪、还差什么，再给我下一步建议。';
+  }
+
+  @override
+  String get viewSuggestInspect => '看看这里';
+
+  @override
+  String get viewSuggestInspectHint => '结构和最近改动';
+
+  @override
+  String get viewSuggestInspectPrompt => '先看看当前工作区：列出主要目录和最近改动，说明这个项目在做什么，并指出最值得先动的一处。';
+
+  @override
+  String get viewSuggestIdeas => '给点新点子';
+
+  @override
+  String get viewSuggestIdeasHint => '基于最近工作';
+
+  @override
+  String viewSuggestIdeasPrompt(String mentions) {
+    return '参考 $mentions，给我 3 个能马上动手的新方向或改进点子，按价值和耗时排序，并推荐先做哪一个。';
+  }
+
+  @override
+  String get viewSuggestBuild => '找点活干';
+
+  @override
+  String get viewSuggestBuildHint => '可上手的改进点';
+
+  @override
+  String get viewSuggestBuildPrompt => '根据当前工作区，给我 3 个可以马上上手的小改进，按价值和耗时排序，并推荐先做哪一个。';
+
+  @override
+  String get viewSuggestGitCheck => '检查 Git';
+
+  @override
+  String get viewSuggestGitCheckHint => '状态与最近提交';
+
+  @override
+  String get viewSuggestGitCheckPrompt => '检查当前工作区的 git 状态、最近提交和未提交改动，总结现在做到哪了，并提醒我有没有该拆的提交或该补的测试。';
+
+  @override
+  String get viewSuggestScript => '写个小脚本';
+
+  @override
+  String get viewSuggestScriptHint => '统计词频并运行';
+
+  @override
+  String get viewSuggestScriptPrompt => '在当前工作区写一个 Python 脚本：统计一个文本文件里出现最多的 20 个词，运行一次并给我看结果。';
 
   @override
   String get viewTipNext => '下一条小技巧';

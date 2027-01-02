@@ -76,6 +76,7 @@ import 'dock/chat_dock.dart';
 import 'dock/dock_stack.dart';
 import 'empty_state.dart';
 import 'new_chat_options.dart';
+import 'new_chat_suggestions.dart';
 import 'media/generate_mode.dart';
 import 'media/generate_sheet.dart';
 import 'media/media_card.dart' show MediaCardActions, mediaItemBytes;
@@ -1569,6 +1570,18 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     final workspace =
         ref.watch(selectedWorkspaceProvider) ?? (newChat ? ref.watch(recentWorkspaceForNewChatProvider) : null);
     final inHostDefault = newChat && workspace == null && ref.watch(newChatInHostDefaultProvider);
+    final suggestionInputs = newChat && ref.watch(settingsProvider.select((s) => s.chatSuggestions))
+        ? ref.watch(newChatSuggestionInputsProvider)
+        : null;
+    final suggestions = suggestionInputs != null && suggestionInputs.sessionsReady
+        ? buildNewChatSuggestions(
+            sessions: suggestionInputs.sessions,
+            currentWorkspace: suggestionInputs.currentWorkspace,
+            pinnedSessionIds: suggestionInputs.pinnedSessionIds,
+            canReferenceSessions: suggestionInputs.canReferenceSessions,
+            l10n: l10n,
+          )
+        : const <ChatSuggestion>[];
     // A one-shot subagent takes no messages: DSH Web shows it read-only.
     final readOnly =
         sessionId != null &&
@@ -1663,9 +1676,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
                                   children: [
                                     ChatEmptyState(
                                       connected: connected,
-                                      suggestions: ref.watch(settingsProvider.select((s) => s.chatSuggestions))
-                                          ? defaultSuggestions
-                                          : const [],
+                                      suggestions: suggestions,
                                       connecting: connAsync.isLoading,
                                       starting: starting,
                                       tidying: tidying,

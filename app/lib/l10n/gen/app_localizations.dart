@@ -14249,7 +14249,7 @@ abstract class L10n {
   /// No description provided for @helpChatBody.
   ///
   /// In zh, this message translates to:
-  /// **'底部输入框发送消息，可以带附件、引用上一条内容。一次回复里的工具调用默认折成一段，点开才展开。左下角切会话，长按可重命名或删除。'**
+  /// **'底部输入框发送消息，可以带附件、引用上一条内容。新对话页的四张建议卡会结合最近会话、置顶会话和当前工作区在本地生成，点一下把对应历史对话引用和问题填进输入框，不会自动发送；可在 设置 › 界面 › 聊天建议 关闭。一次回复里的工具调用默认折成一段，点开才展开。左下角切会话，长按可重命名或删除。'**
   String get helpChatBody;
 
   /// No description provided for @helpTerminalTitle.
@@ -31916,77 +31916,173 @@ abstract class L10n {
   /// **'可多选'**
   String get viewUiMultiple;
 
-  /// No description provided for @viewSuggestWorkspace.
+  /// No description provided for @viewSuggestPlainTitle.
   ///
   /// In zh, this message translates to:
-  /// **'看看工作区'**
-  String get viewSuggestWorkspace;
+  /// **'「{title}」'**
+  String viewSuggestPlainTitle(String title);
 
-  /// No description provided for @viewSuggestWorkspacePrompt.
+  /// No description provided for @viewSuggestContinue.
   ///
   /// In zh, this message translates to:
-  /// **'看看工作区里现在有哪些文件和项目，简单介绍一下。'**
-  String get viewSuggestWorkspacePrompt;
+  /// **'接着上次'**
+  String get viewSuggestContinue;
 
-  /// No description provided for @viewSuggestWordCount.
+  /// No description provided for @viewSuggestContinuePrompt.
+  ///
+  /// In zh, this message translates to:
+  /// **'接着 {mention} 的进度继续：先概述已经完成的部分和还没收尾的差事，再问我下一步先做哪件。'**
+  String viewSuggestContinuePrompt(String mention);
+
+  /// No description provided for @viewSuggestRunning.
+  ///
+  /// In zh, this message translates to:
+  /// **'盯下进度'**
+  String get viewSuggestRunning;
+
+  /// No description provided for @viewSuggestRunningHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'有会话正在跑'**
+  String get viewSuggestRunningHint;
+
+  /// No description provided for @viewSuggestRunningPrompt.
+  ///
+  /// In zh, this message translates to:
+  /// **'参考 {mention} 正在跑的任务，帮我汇总目前进展、可能的风险和需要我决定的事。'**
+  String viewSuggestRunningPrompt(String mention);
+
+  /// No description provided for @viewSuggestRecap.
+  ///
+  /// In zh, this message translates to:
+  /// **'复盘最近'**
+  String get viewSuggestRecap;
+
+  /// No description provided for @viewSuggestRecapHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'串起 {count} 条'**
+  String viewSuggestRecapHint(int count);
+
+  /// No description provided for @viewSuggestRecapPrompt.
+  ///
+  /// In zh, this message translates to:
+  /// **'把最近这几个会话放在一起看：{mentions}。按主题整理我最近在忙什么，找出反复卡住的地方和还没收尾的事，再告诉我今天最值得推进的 3 件事。'**
+  String viewSuggestRecapPrompt(String mentions);
+
+  /// No description provided for @viewSuggestProject.
+  ///
+  /// In zh, this message translates to:
+  /// **'回到项目'**
+  String get viewSuggestProject;
+
+  /// No description provided for @viewSuggestProjectPrompt.
+  ///
+  /// In zh, this message translates to:
+  /// **'回到当前工作区「{workspace}」：先看看这里的文件、git 状态和最近改动，总结现在做到哪了，再给我下一步建议。'**
+  String viewSuggestProjectPrompt(String workspace);
+
+  /// No description provided for @viewSuggestPinned.
+  ///
+  /// In zh, this message translates to:
+  /// **'回看置顶'**
+  String get viewSuggestPinned;
+
+  /// No description provided for @viewSuggestPinnedPrompt.
+  ///
+  /// In zh, this message translates to:
+  /// **'翻一下我置顶的 {mention}：总结它的目标、已经做到哪、还差什么，再给我下一步建议。'**
+  String viewSuggestPinnedPrompt(String mention);
+
+  /// No description provided for @viewSuggestInspect.
+  ///
+  /// In zh, this message translates to:
+  /// **'看看这里'**
+  String get viewSuggestInspect;
+
+  /// No description provided for @viewSuggestInspectHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'结构和最近改动'**
+  String get viewSuggestInspectHint;
+
+  /// No description provided for @viewSuggestInspectPrompt.
+  ///
+  /// In zh, this message translates to:
+  /// **'先看看当前工作区：列出主要目录和最近改动，说明这个项目在做什么，并指出最值得先动的一处。'**
+  String get viewSuggestInspectPrompt;
+
+  /// No description provided for @viewSuggestIdeas.
+  ///
+  /// In zh, this message translates to:
+  /// **'给点新点子'**
+  String get viewSuggestIdeas;
+
+  /// No description provided for @viewSuggestIdeasHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'基于最近工作'**
+  String get viewSuggestIdeasHint;
+
+  /// No description provided for @viewSuggestIdeasPrompt.
+  ///
+  /// In zh, this message translates to:
+  /// **'参考 {mentions}，给我 3 个能马上动手的新方向或改进点子，按价值和耗时排序，并推荐先做哪一个。'**
+  String viewSuggestIdeasPrompt(String mentions);
+
+  /// No description provided for @viewSuggestBuild.
+  ///
+  /// In zh, this message translates to:
+  /// **'找点活干'**
+  String get viewSuggestBuild;
+
+  /// No description provided for @viewSuggestBuildHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'可上手的改进点'**
+  String get viewSuggestBuildHint;
+
+  /// No description provided for @viewSuggestBuildPrompt.
+  ///
+  /// In zh, this message translates to:
+  /// **'根据当前工作区，给我 3 个可以马上上手的小改进，按价值和耗时排序，并推荐先做哪一个。'**
+  String get viewSuggestBuildPrompt;
+
+  /// No description provided for @viewSuggestGitCheck.
+  ///
+  /// In zh, this message translates to:
+  /// **'检查 Git'**
+  String get viewSuggestGitCheck;
+
+  /// No description provided for @viewSuggestGitCheckHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'状态与最近提交'**
+  String get viewSuggestGitCheckHint;
+
+  /// No description provided for @viewSuggestGitCheckPrompt.
+  ///
+  /// In zh, this message translates to:
+  /// **'检查当前工作区的 git 状态、最近提交和未提交改动，总结现在做到哪了，并提醒我有没有该拆的提交或该补的测试。'**
+  String get viewSuggestGitCheckPrompt;
+
+  /// No description provided for @viewSuggestScript.
   ///
   /// In zh, this message translates to:
   /// **'写个小脚本'**
-  String get viewSuggestWordCount;
+  String get viewSuggestScript;
 
-  /// No description provided for @viewSuggestWordCountPrompt.
+  /// No description provided for @viewSuggestScriptHint.
   ///
   /// In zh, this message translates to:
-  /// **'写一个 Python 脚本：统计一个文本文件里出现最多的 20 个词，并运行一次给我看结果。'**
-  String get viewSuggestWordCountPrompt;
+  /// **'统计词频并运行'**
+  String get viewSuggestScriptHint;
 
-  /// No description provided for @viewSuggestNode.
+  /// No description provided for @viewSuggestScriptPrompt.
   ///
   /// In zh, this message translates to:
-  /// **'新建项目'**
-  String get viewSuggestNode;
-
-  /// No description provided for @viewSuggestNodePrompt.
-  ///
-  /// In zh, this message translates to:
-  /// **'在工作区新建一个 Node.js 项目，配好 TypeScript 和一个最小的单元测试。'**
-  String get viewSuggestNodePrompt;
-
-  /// No description provided for @viewSuggestGit.
-  ///
-  /// In zh, this message translates to:
-  /// **'讲讲 Git'**
-  String get viewSuggestGit;
-
-  /// No description provided for @viewSuggestGitPrompt.
-  ///
-  /// In zh, this message translates to:
-  /// **'用一个具体例子解释 git rebase 和 git merge 的区别，各自什么时候用。'**
-  String get viewSuggestGitPrompt;
-
-  /// No description provided for @viewSuggestWorkspaceHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'列出文件和项目'**
-  String get viewSuggestWorkspaceHint;
-
-  /// No description provided for @viewSuggestWordCountHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'统计词频并跑一次'**
-  String get viewSuggestWordCountHint;
-
-  /// No description provided for @viewSuggestNodeHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'Node.js 带测试'**
-  String get viewSuggestNodeHint;
-
-  /// No description provided for @viewSuggestGitHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'rebase 和 merge'**
-  String get viewSuggestGitHint;
+  /// **'在当前工作区写一个 Python 脚本：统计一个文本文件里出现最多的 20 个词，运行一次并给我看结果。'**
+  String get viewSuggestScriptPrompt;
 
   /// No description provided for @viewTipNext.
   ///

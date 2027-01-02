@@ -365,8 +365,12 @@ def _test_feed(url: str) -> int | None:
         return None
     if root.tag == '{http://www.w3.org/2005/Atom}feed':
         return len(root.findall('{http://www.w3.org/2005/Atom}entry'))
-    items = root.findall('.//item')
-    return len(items) if items or root.tag == 'rss' else None
+    # RSS 1.0（RDF）的 item 带 {http://purl.org/rss/1.0/} 命名空间，按本地名找兼容 1.0/2.0。
+    items = [el for el in root.iter() if el.tag.rsplit('}', 1)[-1] == 'item']
+    if items:
+        return len(items)
+    root_name = root.tag.rsplit('}', 1)[-1]
+    return 0 if root_name.lower() in ('rss', 'rdf') else None
 
 
 def _query_int(path: str, cursor_key: str, limit_key: str) -> tuple[str | None, int]:

@@ -8195,7 +8195,7 @@ class L10nEn extends L10n {
 
   @override
   String get helpChatBody =>
-      'Send from the composer, with attachments or a quote of an earlier message. Tool calls in a reply are folded into one block until opened. Switch sessions from the bottom-left; long-press to rename or delete.';
+      'Send from the composer, with attachments or a quote of an earlier message. On the new-chat screen, four suggestion cards are built locally from recent chats, pinned chats and the current workspace; tapping one fills the composer with the matching chat reference and prompt without sending. Turn them off in Settings › Interface › Chat suggestions. Tool calls in a reply are folded into one block until opened. Switch sessions from the bottom-left; long-press to rename or delete.';
 
   @override
   String get helpTerminalTitle => 'Terminal and files';
@@ -18583,44 +18583,108 @@ class L10nEn extends L10n {
   String get viewUiMultiple => 'Select multiple';
 
   @override
-  String get viewSuggestWorkspace => 'Explore workspace';
+  String viewSuggestPlainTitle(String title) {
+    return '\"$title\"';
+  }
 
   @override
-  String get viewSuggestWorkspacePrompt =>
-      'Check what files and projects are in the workspace and give me a brief overview.';
+  String get viewSuggestContinue => 'Pick up';
 
   @override
-  String get viewSuggestWordCount => 'Write a script';
+  String viewSuggestContinuePrompt(String mention) {
+    return 'Continue from $mention: summarize what is already done and what still needs finishing, then ask me what to tackle next.';
+  }
 
   @override
-  String get viewSuggestWordCountPrompt =>
-      'Write a Python script that finds the 20 most frequent words in a text file, then run it and show me the results.';
+  String get viewSuggestRunning => 'Running';
 
   @override
-  String get viewSuggestNode => 'New project';
+  String get viewSuggestRunningHint => 'Chat is running';
 
   @override
-  String get viewSuggestNodePrompt =>
-      'Create a Node.js project in the workspace with TypeScript and a minimal unit test.';
+  String viewSuggestRunningPrompt(String mention) {
+    return 'Look at the task running in $mention: summarize its progress, possible risks, and anything that needs my decision.';
+  }
 
   @override
-  String get viewSuggestGit => 'Explain Git';
+  String get viewSuggestRecap => 'Recap';
 
   @override
-  String get viewSuggestGitPrompt =>
-      'Use a concrete example to explain the difference between git rebase and git merge, and when to use each.';
+  String viewSuggestRecapHint(int count) {
+    return 'Recap $count chats';
+  }
 
   @override
-  String get viewSuggestWorkspaceHint => 'List files and projects';
+  String viewSuggestRecapPrompt(String mentions) {
+    return 'Look at these recent conversations together: $mentions. Group what I\'ve been working on, call out repeated blockers and loose ends, and give me the top 3 things worth pushing today.';
+  }
 
   @override
-  String get viewSuggestWordCountHint => 'Count words, then run it';
+  String get viewSuggestProject => 'Project';
 
   @override
-  String get viewSuggestNodeHint => 'Node.js with tests';
+  String viewSuggestProjectPrompt(String workspace) {
+    return 'Back to the current workspace \"$workspace\": inspect its files, git status and recent changes here, summarize where things stand, and suggest the next step.';
+  }
 
   @override
-  String get viewSuggestGitHint => 'Rebase or merge?';
+  String get viewSuggestPinned => 'Pinned';
+
+  @override
+  String viewSuggestPinnedPrompt(String mention) {
+    return 'Revisit my pinned conversation $mention: summarize its goal, how far it got, what\'s still missing, and suggest the next step.';
+  }
+
+  @override
+  String get viewSuggestInspect => 'Look here';
+
+  @override
+  String get viewSuggestInspectHint => 'Files & changes';
+
+  @override
+  String get viewSuggestInspectPrompt =>
+      'Take a look at the current workspace: list the main directories and recent changes, explain what this project does, and point out the one thing most worth doing next.';
+
+  @override
+  String get viewSuggestIdeas => 'Fresh ideas';
+
+  @override
+  String get viewSuggestIdeasHint => 'Based on work';
+
+  @override
+  String viewSuggestIdeasPrompt(String mentions) {
+    return 'Based on $mentions, give me 3 new directions or improvement ideas I can start right away, ranked by value and effort, and recommend the first one.';
+  }
+
+  @override
+  String get viewSuggestBuild => 'Quick wins';
+
+  @override
+  String get viewSuggestBuildHint => 'Quick wins here';
+
+  @override
+  String get viewSuggestBuildPrompt =>
+      'Based on the current workspace, give me 3 small improvements I can start right away, ranked by value and effort, and recommend the first one.';
+
+  @override
+  String get viewSuggestGitCheck => 'Check Git';
+
+  @override
+  String get viewSuggestGitCheckHint => 'Git & commits';
+
+  @override
+  String get viewSuggestGitCheckPrompt =>
+      'Check the current workspace\'s git status, recent commits and uncommitted changes, summarize where things stand, and point out any commit worth splitting or test worth adding.';
+
+  @override
+  String get viewSuggestScript => 'Script';
+
+  @override
+  String get viewSuggestScriptHint => 'Count & run';
+
+  @override
+  String get viewSuggestScriptPrompt =>
+      'In the current workspace, write a Python script that finds the 20 most frequent words in a text file, then run it and show me the results.';
 
   @override
   String get viewTipNext => 'Next tip';

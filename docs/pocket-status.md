@@ -8,13 +8,14 @@
 | 项 | 值 |
 |---|---|
 | 最新发布 | **2.0.6+100**（2027-01-01），36,094,223 B，arm64，`top.frankfurtlin.dshpocket`，sha256 `d6603d62d46ca31c5d5fcaf965a7e8be97137dca262a4b395b9c104ce1893a30`；逐版变更见 [CHANGELOG.md](../CHANGELOG.md) |
-| 开发中 | — |
+| 开发中 | **2.0.7+101**（2027-01-02，新对话建议结合最近会话/置顶/当前工作区，未发版） |
 | 手机桥 | 26 个 op（含无障碍 8 项），`dsh-pocket-bridge.service` 常开；`/healthz` 的 `phones` 才是真的有手机连着 |
 | 排序/评估 | MMR 多样性重排（`diversity.mmr_lambda=0.65`、重复阈值 0.85、最多换 2 条）+ 离线指标：`python3 tools/pocket/digest.py --evaluate`（baseline vs MMR）、`--evaluate-history N`（回放最近 N 批） |
-| 推送数据 | `tools/pocket/digest.py` **每小时跑、按内容决定发不发**（高分立即 / 攒够 3 条 / 距上次 ≥4h，其余进 pending）；同一 id / 规范化 URL 15 天内不重复；同一新闻话题（跨媒体、跨语言改写与后续讨论）再由本机模型判定，只有 high 置信度才丢、模型失败保留全部；源：AI HOT、GitHub Trending、Product Hunt、Hacker News、arXiv（配额 2）、市场报告、中国高层会议 + **配置里的 feeds（现在 6 路：TechCrunch AI / MIT Tech Review / Ars Technica / OpenAI News / 量子位 / 少数派）**；加源只改 interests.json 的 feeds；`history/` 不按天删；`archive_history.py` 每 6 小时归档 COS `pocket/digest/<secret>/`；**中国高层会议最近 14 天每场会议全收并标「重要」，权重 1.8（2026-12-30）；GitHub Trending 每日新项目（15 天状态去重后）全收并标「重要」，权重 1.6；Product Hunt 权重 1.4（2026-12-27）** |
+| 推送数据 | `tools/pocket/digest.py` **每小时跑、按内容决定发不发**（高分立即 / 攒够 3 条 / 距上次 ≥4h，其余进 pending）；同一 id / 规范化 URL 15 天内不重复；同一新闻话题（跨媒体、跨语言改写与后续讨论）再由本机模型判定，只有 high 置信度才丢、模型失败保留全部；源：AI HOT、GitHub Trending、Product Hunt、Hacker News、arXiv（配额 2）、市场报告、中国高层会议 + **配置里的 feeds（现在 32 路，2027-01-02 新增柳叶刀 / 机器人具身智能 / 雪球 / 东方财富 / 同花顺 / 黄金白银 / 工业金属 / 财联社）**；加源只改 interests.json 的 feeds；`history/` 不按天删；`archive_history.py` 每 6 小时归档 COS `pocket/digest/<secret>/`；**中国高层会议最近 14 天每场会议全收并标「重要」，权重 1.8（2026-12-30）；GitHub Trending 每日新项目（15 天状态去重后）全收并标「重要」，权重 1.6；Product Hunt 权重 1.4（2026-12-27）** |
 | 摘要 / 全文提炼 | `tools/pocket/digest.py` 直连本机 `llm-gateway`（OpenAI `/v1`，模型 `deepseek-v4.1-flash`）；prompt ≤ 18000 字；**AI 摘要与 AI 全文提炼都必须简体中文**（英文原文也不例外，缓存/重试同样校验） |
 | 阅读器翻译 | **没有**（1.4.0 起，2026-12-10 再次确认）：摘要与提炼已是中文，要看原文点「阅读原文」 |
 | 消息页 / 阅读器 | 进入消息页自动定位第一篇未读；首屏已读时最多自动补 10 页再定位。每日简报只显示生成日期是今天的版本；首场 08:15 前最新一版仍是昨天时显示「今日简报还没生成」，不展示昨天的条目。阅读器顶栏从左到右是分享、「用摘要开新对话」、「在浏览器打开」：分享复制 AI 摘要第一段+原文链接并唤起系统分享（QQ/微信）；新对话带标题、AI 摘要（缺失用原文摘要）和原文链接进新对话输入框，不发送、不先建空会话。消息列表卡片上不再单独放分享按钮 |
+| 新对话建议 | 四张建议卡按最近会话、置顶会话和当前工作区生成（不调模型、不访问外网，只向当前主机探测一次引用能力）：接着上次/盯下进度、复盘最近 3 个会话、回到当前工作区/回看置顶、给点新点子；无历史时用看看这里/找点活干/检查 Git/写个小脚本兜底。点一下把问题填进输入框、不自动发送；历史会话写成规范 `@[标题](dsh-session:…)` 引用并解析成 chip，不支持引用的旧主机退回「标题」纯文本。可在 设置 › 界面 › 聊天建议 关闭；详见 [docs/design/new-chat-suggestions.md](design/new-chat-suggestions.md) |
 
 > **命名约定（2026-12-27，2.0.0）**：所有产品标识、包名、签名证书、分享格式、主机桥路由与配置路径统一为 DSH Pocket；新包为 `top.frankfurtlin.dshpocket`，全新安装，不保留旧包/旧协议兼容。
 
@@ -170,7 +171,7 @@ https://static.frankfurtlin.top/apps/pocket/apk/dsh-pocket-1.7.2-39-arm64.apk
 Anthropic News（RSSHub bestblogs）、Simon Willison、GitHub Blog、Cloudflare Blog、
 Stripe Blog、36氪、IT之家、InfoQ 中文、爱范儿、张鑫旭、阮一峰、Krebs on Security、
 腾讯玄武实验室。都在 App「设置 → 订阅源」里，可单独关闭。
-`from_config_feeds` 改为并发抓取（每轮 20 路约 6 秒），单源失败只 warn。
+`from_config_feeds` 改为并发抓取（8 线程、单路 20 秒超时），单源失败只 warn。
 
 2026-12-30 新增内置源「中国高层会议」（不是 feeds）：抓
 `johnjohnjohnjohn.com/tools/china-gov-meetings/raw`，只取最近 14 天的会议；权重 1.8
@@ -178,3 +179,11 @@ Stripe Blog、36氪、IT之家、InfoQ 中文、爱范儿、张鑫旭、阮一�
 「设置 → 订阅源」里可单独关闭（关闭后自动移出 `always_include`）。同一场会议发布后
 15 天内不重复推送；窗口上限被卡在 `STATE_KEEP_DAYS-1`（14 天），配置写大也不会在
 去重状态过期后重推。
+
+2027-01-02 再新增 12 路默认 feeds（共 32 路）：柳叶刀（The Lancet，RSS 1.0，`journal` 档 1.3）、
+IEEE Spectrum Robotics、量子位机器人/具身智能标签、雪球今日话题/热帖、东方财富策略研报/券商晨报/
+黄金白银/工业金属、同花顺 7×24 快讯、财联社电报；新增「机器人与具身智能」「医学与健康」
+「黄金白银」「工业金属」四个方向，资源品关键词从「A 股与资源品」拆出。雪球/东方财富/同花顺/
+财联社经 RSSHub `rsshub.bestblogs.dev`；单源抓取失败只 warn 返回 0 条，不影响其他源。
+`_parse_feed` 新增 RSS 1.0（RDF）与命名空间解析，RSS 标题去 HTML 标签。全部只在服务端生效，
+App「设置 → 订阅源」自动出现，不需要新 APK。

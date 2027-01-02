@@ -581,18 +581,90 @@
   "viewUiExpired": "已失效",
   "viewUiNotStarted": "未开始",
   "viewUiMultiple": "可多选",
-  "viewSuggestWorkspace": "看看工作区",
-  "viewSuggestWorkspacePrompt": "看看工作区里现在有哪些文件和项目，简单介绍一下。",
-  "viewSuggestWordCount": "写个小脚本",
-  "viewSuggestWordCountPrompt": "写一个 Python 脚本：统计一个文本文件里出现最多的 20 个词，并运行一次给我看结果。",
-  "viewSuggestNode": "新建项目",
-  "viewSuggestNodePrompt": "在工作区新建一个 Node.js 项目，配好 TypeScript 和一个最小的单元测试。",
-  "viewSuggestGit": "讲讲 Git",
-  "viewSuggestGitPrompt": "用一个具体例子解释 git rebase 和 git merge 的区别，各自什么时候用。",
-  "viewSuggestWorkspaceHint": "列出文件和项目",
-  "viewSuggestWordCountHint": "统计词频并跑一次",
-  "viewSuggestNodeHint": "Node.js 带测试",
-  "viewSuggestGitHint": "rebase 和 merge",
+  "viewSuggestPlainTitle": "「{title}」",
+  "@viewSuggestPlainTitle": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "viewSuggestContinue": "接着上次",
+  "viewSuggestContinuePrompt": "接着 {mention} 的进度继续：先概述已经完成的部分和还没收尾的差事，再问我下一步先做哪件。",
+  "@viewSuggestContinuePrompt": {
+    "placeholders": {
+      "mention": {
+        "type": "String"
+      }
+    }
+  },
+  "viewSuggestRunning": "盯下进度",
+  "viewSuggestRunningHint": "有会话正在跑",
+  "viewSuggestRunningPrompt": "参考 {mention} 正在跑的任务，帮我汇总目前进展、可能的风险和需要我决定的事。",
+  "@viewSuggestRunningPrompt": {
+    "placeholders": {
+      "mention": {
+        "type": "String"
+      }
+    }
+  },
+  "viewSuggestRecap": "复盘最近",
+  "viewSuggestRecapHint": "串起 {count} 条",
+  "@viewSuggestRecapHint": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "viewSuggestRecapPrompt": "把最近这几个会话放在一起看：{mentions}。按主题整理我最近在忙什么，找出反复卡住的地方和还没收尾的事，再告诉我今天最值得推进的 3 件事。",
+  "@viewSuggestRecapPrompt": {
+    "placeholders": {
+      "mentions": {
+        "type": "String"
+      }
+    }
+  },
+  "viewSuggestProject": "回到项目",
+  "viewSuggestProjectPrompt": "回到当前工作区「{workspace}」：先看看这里的文件、git 状态和最近改动，总结现在做到哪了，再给我下一步建议。",
+  "@viewSuggestProjectPrompt": {
+    "placeholders": {
+      "workspace": {
+        "type": "String"
+      }
+    }
+  },
+  "viewSuggestPinned": "回看置顶",
+  "viewSuggestPinnedPrompt": "翻一下我置顶的 {mention}：总结它的目标、已经做到哪、还差什么，再给我下一步建议。",
+  "@viewSuggestPinnedPrompt": {
+    "placeholders": {
+      "mention": {
+        "type": "String"
+      }
+    }
+  },
+  "viewSuggestInspect": "看看这里",
+  "viewSuggestInspectHint": "结构和最近改动",
+  "viewSuggestInspectPrompt": "先看看当前工作区：列出主要目录和最近改动，说明这个项目在做什么，并指出最值得先动的一处。",
+  "viewSuggestIdeas": "给点新点子",
+  "viewSuggestIdeasHint": "基于最近工作",
+  "viewSuggestIdeasPrompt": "参考 {mentions}，给我 3 个能马上动手的新方向或改进点子，按价值和耗时排序，并推荐先做哪一个。",
+  "@viewSuggestIdeasPrompt": {
+    "placeholders": {
+      "mentions": {
+        "type": "String"
+      }
+    }
+  },
+  "viewSuggestBuild": "找点活干",
+  "viewSuggestBuildHint": "可上手的改进点",
+  "viewSuggestBuildPrompt": "根据当前工作区，给我 3 个可以马上上手的小改进，按价值和耗时排序，并推荐先做哪一个。",
+  "viewSuggestGitCheck": "检查 Git",
+  "viewSuggestGitCheckHint": "状态与最近提交",
+  "viewSuggestGitCheckPrompt": "检查当前工作区的 git 状态、最近提交和未提交改动，总结现在做到哪了，并提醒我有没有该拆的提交或该补的测试。",
+  "viewSuggestScript": "写个小脚本",
+  "viewSuggestScriptHint": "统计词频并运行",
+  "viewSuggestScriptPrompt": "在当前工作区写一个 Python 脚本：统计一个文本文件里出现最多的 20 个词，运行一次并给我看结果。",
   "viewTipNext": "下一条小技巧",
   "viewTipLabel": "小技巧：{value}",
   "@viewTipLabel": {

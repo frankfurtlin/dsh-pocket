@@ -12,58 +12,16 @@ import 'widgets/whale_tail.dart';
 
 /// 一条建议:一枚带色底的线性小图标 + 标题 + 一行说明,点了把 [prompt] 填进输入条。
 class ChatSuggestion {
-  const ChatSuggestion(this.icon, String label, String prompt, {this._detail, this.tint = SuggestionTint.blue})
-    : _label = label,
-      _prompt = prompt,
-      _defaultIndex = null;
-
-  const ChatSuggestion._default(this.icon, this._defaultIndex, this.tint)
-    : _label = null,
-      _prompt = null,
-      _detail = null;
+  const ChatSuggestion(this.icon, this.label, this.prompt, {this.detail, this.tint = SuggestionTint.blue});
 
   final IconData icon;
   final SuggestionTint tint;
-  final String? _label;
-  final String? _prompt;
-  final String? _detail;
-  final int? _defaultIndex;
-
-  String get label =>
-      _label ??
-      switch (_defaultIndex) {
-        0 => appL10n.viewSuggestWorkspace,
-        1 => appL10n.viewSuggestWordCount,
-        2 => appL10n.viewSuggestNode,
-        _ => appL10n.viewSuggestGit,
-      };
+  final String label;
 
   /// One line under the title: what the suggestion will do.
-  String? get detail => _defaultIndex == null
-      ? _detail
-      : switch (_defaultIndex) {
-          0 => appL10n.viewSuggestWorkspaceHint,
-          1 => appL10n.viewSuggestWordCountHint,
-          2 => appL10n.viewSuggestNodeHint,
-          _ => appL10n.viewSuggestGitHint,
-        };
-
-  String get prompt =>
-      _prompt ??
-      switch (_defaultIndex) {
-        0 => appL10n.viewSuggestWorkspacePrompt,
-        1 => appL10n.viewSuggestWordCountPrompt,
-        2 => appL10n.viewSuggestNodePrompt,
-        _ => appL10n.viewSuggestGitPrompt,
-      };
+  final String? detail;
+  final String prompt;
 }
-
-const defaultSuggestions = <ChatSuggestion>[
-  ChatSuggestion._default(AppIcons.folderOpen, 0, SuggestionTint.teal),
-  ChatSuggestion._default(AppIcons.code, 1, SuggestionTint.violet),
-  ChatSuggestion._default(AppIcons.terminal, 2, SuggestionTint.amber),
-  ChatSuggestion._default(AppIcons.tip, 3, SuggestionTint.blue),
-];
 
 /// Tips about using DSH Pocket, one at a time under the suggestions. Each names
 /// a gesture or entry the app really has (see the handlers it describes).
@@ -131,10 +89,10 @@ String greetingFor(DateTime now) {
 ///         ( ▢ 在「dsh-app」中 ⌄ )        ← 断线时这里换成主色「重新连接」
 ///      ( ⚒ 标准模式 ⌄ ) ( ⛨ 完全权限 ⌄ )
 ///
-///   ┌ ▣ 看看工作区   ┐ ┌ ▣ 写个小脚本    ┐
-///   └ 列出文件和项目 ┘ └ 统计词频并跑一次 ┘
-///   ┌ ▣ 新建项目     ┐ ┌ ▣ 讲讲 Git      ┐
-///   └ Node.js + TS   ┘ └ rebase 和 merge ┘
+///   ┌ ▣ 接着上次     ┐ ┌ ▣ 复盘最近      ┐
+///   └ 修复登录回传   ┘ └ 串起 3 条       ┘
+///   ┌ ▣ 回到项目     ┐ ┌ ▣ 给点新点子    ┐
+///   └ dsh-pocket    ┘ └ 基于最近工作     ┘
 ///    💡 输入 @ 可以引用工作区里的文件…   3/12 ›
 /// ```
 ///
@@ -151,7 +109,7 @@ class ChatEmptyState extends StatelessWidget {
     this.onReconnect,
     this.idle,
     this.now,
-    this.suggestions = defaultSuggestions,
+    this.suggestions = const [],
     this.workspace,
     this.onWorkspace,
     this.options,

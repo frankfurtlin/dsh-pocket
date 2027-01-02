@@ -38,7 +38,9 @@ Nothing needs to be public except the host you already run.
 
 The session list is updated in place from host events; pulling the phone's left drawer open only
 asks for a throttled refresh (no full re-read within 20 seconds), so newly created conversations
-don't wait for another full list read. Opening a conversation automatically pages older history
+don't wait for another full list read. The new-chat screen's four suggestion cards are built
+locally from recent and pinned conversations plus the current workspace; tapping one fills the
+composer with a session reference and a prompt, unsent. Opening a conversation automatically pages older history
 back to your last user prompt when the first 50-message window cut it off (up to 10 pages); the
 view still starts at the latest message, with that history loaded above.
 
@@ -64,7 +66,9 @@ weeks is included and marked important, with a link straight to that meeting's d
 meeting is pushed only once; GitHub
 Trending comes next: every fresh trending repo outside the 15-day dedupe is included and marked
 important, while repos already pushed recently are skipped; Product Hunt's source weight is raised
-too. The same article or the same event rewritten or translated across outlets is only pushed once.
+too. Sources cover The Lancet, robotics and embodied AI, Xueqiu, Eastmoney, 10jqka, gold/silver
+and industrial metals. The same article or the same event rewritten or translated across outlets
+is only pushed once.
 Each reader has a **share** button in its top bar; on a linked message it
 sits left of **new chat with summary** and **open in browser**. Share copies the first paragraph of the
 AI summary, a newline and the original link, then opens the Android system share sheet (QQ, WeChat and

@@ -43,7 +43,7 @@
 ## 相关文档
 
 - 全局代码地图：[docs/architecture.md](architecture.md)
-- 子系统设计：[docs/design/](design/)、[docs/design/bridge-contract.md](design/bridge-contract.md)、[docs/design/privileged-paths.md](design/privileged-paths.md)、[docs/design/background-execution.md](design/background-execution.md)
+- 子系统设计：[docs/design/](design/)、[docs/design/bridge-contract.md](design/bridge-contract.md)、[docs/design/privileged-paths.md](design/privileged-paths.md)、[docs/design/background-execution.md](design/background-execution.md)、[docs/design/new-chat-suggestions.md](design/new-chat-suggestions.md)
 - 验证：[docs/testing.md](testing.md)、[docs/verify.md](verify.md)、[docs/regression-checklist.md](regression-checklist.md)
 - 安全：[SECURITY.md](../SECURITY.md)、[docs/security/threat-model.md](security/threat-model.md)
 - 构建/发布：[docs/build.md](build.md)、[docs/release.md](release.md)

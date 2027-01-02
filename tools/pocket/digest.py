@@ -215,7 +215,8 @@ DETAIL_SUMMARY_SECTION_MIN = 80   # 只有摘要（没有正文）时每段字�
 DETAIL_SUMMARY_TOTAL_MIN = 240     # 只有摘要时 detail 总字数下限（信息少也要能出中文提炼）
 DETAIL_MIN_BODY = 200        # 抓回纯文本少于这个字数算抓取失败（反爬壳页）
 DETAIL_RELATED_BATCHES = 30  # 延伸阅读候选：最近 30 批 history
-DETAIL_TIER = {'official': 3, 'paper': 3, 'policy': 3, 'media': 2, 'social': 1}
+DETAIL_TIER = {'official': 3, 'paper': 3, 'journal': 3, 'policy': 3, 'media': 2,
+               'research': 2, 'social': 1}
 
 HISTORY_DIR = 'history'
 # 2026-12-10：历史不再按天删。用户要求「保留所有推送」——App 的消息页直接往下滑
@@ -323,6 +324,8 @@ DEFAULT_INTERESTS = {
         'default': 1.0,
         'official': 1.4,
         'paper': 1.2,
+        'journal': 1.3,
+        'research': 1.1,
         'media': 1.0,
         'social': 0.8,
         'policy': 1.8,
@@ -911,10 +914,12 @@ def source_weight(source: str, cfg: dict) -> float:
     return _as_float(weights.get(kind), default)
 
 
-SECTION_BY_KIND = {'official': '官方', 'policy': '官方', 'paper': '论文', 'media': '媒体',
+SECTION_BY_KIND = {'official': '官方', 'policy': '官方', 'paper': '论文', 'journal': '论文',
+                   'research': '市场', 'media': '媒体',
                    'social': '社交', 'market': '市场', 'trending': '媒体',
                    'producthunt': '媒体'}
 WHY_BY_KIND = {'official': '一手官方', 'policy': '高层会议通稿', 'paper': '预印本论文',
+               'journal': '期刊论文', 'research': '券商研报',
                'media': '媒体报道', 'social': '社交源', 'market': '自家日报',
                'trending': 'GitHub 今日热榜', 'producthunt': 'Product Hunt 热榜'}
 
@@ -1238,6 +1243,11 @@ def _strip_tags(text: str) -> str:
     return ' '.join(html.unescape(re.sub(r'<[^>]+>', ' ', text or '')).split())
 
 
+def _strip_title(text: str) -> str:
+    """RSS 标题去 HTML 标签：不插空格，避免 <b>黄金</b>、白银 变成「黄金 、白银」。"""
+    return ' '.join(html.unescape(re.sub(r'<[^>]+>', '', text or '')).split())
+
+
 def _iso_stamp(raw: str) -> str:
     """RSS 的 RFC 822 / Atom 的 ISO 都归一成 ISO；解析不了就原样返回（下游按无时间处理）。"""
     text = (raw or '').strip()
@@ -1259,7 +1269,7 @@ def _feed_entry(title: str, url: str, published: str, summary: str,
                 source: str, prefix: str, cfg: dict, now_dt: datetime | None = None,
                 base: int = 0, default_tags: tuple[str, ...] = ()) -> dict | None:
     """把一条 RSS/Atom 条目变成候选；不相关（score=0）或没有链接的丢掉。"""
-    title = ' '.join((title or '').split())
+    title = _strip_title(title or '')
     if not title or not url:
         return None
     summary = clip_summary(_strip_tags(summary))
@@ -1282,10 +1292,30 @@ def _feed_entry(title: str, url: str, published: str, summary: str,
     }
 
 
+def _xml_local_name(tag: str) -> str:
+    """XML 标签的本地名：兼容 RSS 1.0 / dc / Atom 的命名空间写法。"""
+    return tag.rsplit('}', 1)[-1] if '}' in tag else tag
+
+
+def _xml_child_text(element, names: tuple[str, ...]) -> str:
+    """按本地名取第一个非空子元素文本：RSS 2.0 无命名空间、RSS 1.0 带命名空间都认。"""
+    wanted = set(names)
+    for child in element:
+        if _xml_local_name(child.tag) in wanted:
+            text = (child.text or '').strip()
+            if text:
+                return text
+    return ''
+
+
 def _parse_feed(raw: bytes, source: str, prefix: str, cfg: dict,
                 now_dt: datetime | None = None, base: int = 0,
                 default_tags: tuple[str, ...] = ()) -> list[dict]:
-    """解析 RSS 2.0 或 Atom 的公开订阅；结构不认识就返回空列表。"""
+    """解析 Atom、RSS 2.0 或 RSS 1.0（RDF）的公开订阅；结构不认识就返回空列表。
+
+    RSS 1.0 的 item/title/link/description 都带 {http://purl.org/rss/1.0/} 命名空间，
+    日期常在 dc:date，不能按无命名空间的 'item' 找（柳叶刀就是这个格式）。
+    """
     try:
         root = ET.fromstring(raw)
     except ET.ParseError:
@@ -1309,12 +1339,14 @@ def _parse_feed(raw: bytes, source: str, prefix: str, cfg: dict,
             if item:
                 out.append(item)
     else:
-        for entry in root.iter('item'):
+        for entry in root.iter():
+            if _xml_local_name(entry.tag) != 'item':
+                continue
             item = _feed_entry(
-                entry.findtext('title', '') or '',
-                entry.findtext('link', '') or '',
-                entry.findtext('pubDate', '') or '',
-                (entry.findtext('description', '') or entry.findtext('content:encoded', '') or ''),
+                _xml_child_text(entry, ('title',)),
+                _xml_child_text(entry, ('link',)),
+                _xml_child_text(entry, ('pubDate', 'date', 'published', 'updated')),
+                _xml_child_text(entry, ('description', 'encoded', 'content', 'summary')),
                 source, prefix, cfg, now_dt, base, default_tags,
             )
             if item:
