@@ -9,7 +9,7 @@
 An Android client for DeepSeek Harness. Connect to your own host over SSH, chat in a native app, and let the agent drive the phone itself.
 
 [![License](https://img.shields.io/badge/license-AGPL--3.0-blue)](LICENSE)
-[![Version](https://img.shields.io/badge/version-2.0.7-orange)](app/pubspec.yaml)
+[![Version](https://img.shields.io/badge/version-2.0.8-orange)](app/pubspec.yaml)
 [![Platform](https://img.shields.io/badge/platform-Android-3ddc84)](https://developer.android.com)
 [![Flutter](https://img.shields.io/badge/Flutter-3.50-02569b)](https://flutter.dev)
 [![Status](https://img.shields.io/badge/status-in%20development-yellow)](#状态)
@@ -81,7 +81,7 @@ DeepSeek Harness（下称 DSH）跑在你自己的服务器上，平时通过浏
 直接装 APK（自建分发，腾讯云 COS + EdgeOne）：
 
 ```
-https://static.frankfurtlin.top/apps/pocket/apk/dsh-pocket-2.0.7-101-arm64.apk
+https://static.frankfurtlin.top/apps/pocket/apk/dsh-pocket-2.0.8-102-arm64.apk
 ```
 
 链接里的版本号随发版变化：最新以 [Releases](https://github.com/frankfurtlin/dsh-pocket/releases/latest)
@@ -142,7 +142,7 @@ docs/                    构建、架构、设计与运维文档
 开发中，自用为主。
 
 - **已真机验证（1.x 版本）**：安装与覆盖升级、SSH 远程主机、登录令牌、11 种文件预览、宠物包、
-  兴趣推送、自动更新；2.0.x 已通过自动测试与 CNB 构建，2.0.7 尚无真机验证记录
+  兴趣推送、自动更新；2.0.x 已通过自动测试与 CNB 构建，2.0.8 尚无真机验证记录
 - **尚未验证**：手机桥长连的功耗、无障碍自动化的长期稳定性
 
 ## 许可

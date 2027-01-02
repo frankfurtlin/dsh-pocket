@@ -91,7 +91,7 @@ a new chat's composer — it is not sent automatically, and the entry is hidden 
 Download the APK (self-hosted, served from Tencent COS behind EdgeOne):
 
 ```bash
-curl -LO https://static.frankfurtlin.top/apps/pocket/apk/dsh-pocket-2.0.7-101-arm64.apk
+curl -LO https://static.frankfurtlin.top/apps/pocket/apk/dsh-pocket-2.0.8-102-arm64.apk
 ```
 
 The filename carries the version: the current build is whatever
@@ -159,7 +159,7 @@ service. `app/assets/skills/` ships skill bundles that get installed into your h
 In development, primarily built for personal use. Verified on a real device (1.x line): install
 and in-place upgrade, SSH remote host, login token, eleven file-preview formats, pet packs, the
 interest digest and the in-app updater. The 2.0.x line is covered by automated tests and the CNB
-build; 2.0.7 has not been verified on a physical device yet. Not yet verified: power draw of a
+build; 2.0.8 has not been verified on a physical device yet. Not yet verified: power draw of a
 long-lived bridge connection, and long-term stability of the accessibility automation.
 
 ## Docs
